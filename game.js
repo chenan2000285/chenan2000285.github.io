@@ -836,6 +836,8 @@
     energy: 0, // 本星球的技能能量：点一下星球 +1，满 100 可以放技能
     // 星尘赌局：跨星球保留（和共振、宠物一样属于账号数据）
     risk: { at: 0, wins: 0, losses: 0, best: 0, net: 0 },
+    // 星尘宝箱：跨星球保留的开箱统计（pity = 连续没出稀有的次数，到 10 保底）
+    chest: { n: 0, rare: 0, legend: 0, pity: 0, best: '' },
 
     // ===== 跨星球保留的四大系统 =====
     mini: { day: '', today: 0, wins: 0, plays: 0, badges: 0, best: {} },
@@ -956,7 +958,10 @@
     buffTitle: $('buffTitle'),
     buffList: $('buffList'),
     riskTip: $('riskTip'),
-    riskBtns: document.querySelectorAll('.risk-btns [data-pct]')
+    riskBtns: document.querySelectorAll('.risk-btns [data-pct]'),
+    chestLayer: $('chestLayer'),
+    chestTip: $('chestTip'),
+    chestShop: $('chestShop')
   };
 
   /* ===================== 3. 计算 ===================== */
@@ -1465,6 +1470,11 @@
     state.stats = Object.assign(base.stats, d.stats || {});
     // 赌局是跨星球的；流派与能量跟着星球快照走（下面 loadPlanet 会以快照为准）
     state.risk = Object.assign(base.risk, d.risk || {});
+    state.chest = Object.assign(base.chest, d.chest || {});
+    // count 是对象，必须深拷一份，否则新旧存档会共用同一个引用
+    state.chest.count = Object.assign({}, (d.chest && d.chest.count) || {});
+    state.chest.n = num(state.chest.n);
+    state.chest.pity = clamp(num(state.chest.pity), 0, CHEST_PITY);
     state.buff = typeof d.buff === 'string' ? d.buff : '';
     state.energy = clamp(num(d.energy), 0, ENERGY_MAX);
 
@@ -1911,7 +1921,7 @@
 
   el.stage.addEventListener('pointerdown', e => {
     // 技能按钮、风暴提示这些是界面控件，不能当成「点星球」
-    if (e.target.closest('.chip, .skill-hud, .storm-chip')) return;
+    if (e.target.closest('.chip, .skill-hud, .storm-chip, .chest')) return;
     e.preventDefault();
     // 点过跃迁/购买之类的按钮后，焦点留在按钮上会让后续键盘全部失效
     const a = document.activeElement;
@@ -2146,6 +2156,197 @@
         doBet(Number(b.getAttribute('data-pct')) || 0);
       });
     });
+  }
+
+  /* ---- 星尘宝箱：舞台上不定时飘来的限时宝箱 ----
+     纯手动玩法：不花钱、不影响挂机，只在场上待 9 秒。
+     收益按 clickPower 算（它已经含 3 秒自动产出），所以前期后期都合适。 */
+  const CHEST_LIFE = 9000; // 在场上待 9 秒
+  const CHEST_GAP_MIN = 52000; // 两只箱子之间至少 52 秒
+  const CHEST_GAP_MAX = 98000;
+  const CHEST_PITY = 10; // 连续 10 只没出稀有，下一只必保底
+
+  const CHESTS = [
+    { id: 'common', name: '普通宝箱', icon: '🎁', w: 65, dust: 40, energy: 0, frenzy: 0, cls: 'c1' },
+    { id: 'fine', name: '精良宝箱', icon: '🎁', w: 25, dust: 160, energy: 25, frenzy: 0, cls: 'c2' },
+    { id: 'rare', name: '稀有宝箱', icon: '🎁', w: 8, dust: 700, energy: 0, frenzy: 8000, cls: 'c3' },
+    { id: 'legend', name: '传说宝箱', icon: '🎁', w: 2, dust: 3000, energy: 100, frenzy: 12000, cls: 'c4' }
+  ];
+  let chestNode = null;
+  let chestPos = { x: 0, y: 0 };
+  let chestUntil = 0;
+  let chestNextAt = 0;
+  let chestSig = '';
+
+  function chestInfo(id) {
+    for (let i = 0; i < CHESTS.length; i++) if (CHESTS[i].id === id) return CHESTS[i];
+    return CHESTS[0];
+  }
+
+  // 抽稀有度：pity 到 7 就不给普通，到 10 只给稀有/传说
+  function rollChest() {
+    const pity = num(state.chest && state.chest.pity);
+    let pool = CHESTS.slice();
+    if (pity >= CHEST_PITY - 3) pool = pool.filter(c => c.id !== 'common');
+    if (pity >= CHEST_PITY) pool = pool.filter(c => c.id === 'rare' || c.id === 'legend');
+    let total = 0;
+    for (let i = 0; i < pool.length; i++) total += pool[i].w;
+    let r = Math.random() * total;
+    for (let i = 0; i < pool.length; i++) {
+      r -= pool[i].w;
+      if (r <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+  }
+
+  function removeChestNode() {
+    if (chestNode) {
+      const n = chestNode;
+      chestNode = null;
+      if (n.parentNode) n.parentNode.removeChild(n);
+    }
+    chestUntil = 0;
+  }
+
+  function spawnChest(now) {
+    if (!el.chestLayer) return;
+    const c = rollChest();
+    const w = el.stage.clientWidth || 320;
+    const h = el.stage.clientHeight || 320;
+    // 只在上半场飘：不挡宠物气泡、连锁条和右下角的能量环
+    const x = 56 + Math.random() * Math.max(40, w - 112);
+    const y = h * (0.16 + Math.random() * 0.3);
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'chest ' + c.cls;
+    node.setAttribute('aria-label', c.name);
+    node.innerHTML = '<span>' + c.icon + '</span><i><s></s></i>';
+    node.dataset.chest = c.id;
+    node.style.left = Math.round(x) + 'px';
+    node.style.top = Math.round(y) + 'px';
+    const life = node.querySelector('s');
+    if (life) life.style.animationDuration = CHEST_LIFE + 'ms';
+    node.addEventListener('pointerdown', e => e.stopPropagation());
+    node.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openChest(node);
+    });
+    el.chestLayer.appendChild(node);
+    chestNode = node;
+    chestPos = { x: x, y: y };
+    chestUntil = now + CHEST_LIFE;
+    toast('🎁 ' + c.name + '出现了，9 秒内点它', 2200);
+    try {
+      if (window.DDFX) DDFX.sfx.world();
+    } catch (_) {}
+  }
+
+  function openChest(node) {
+    if (!node || node !== chestNode) return;
+    const c = chestInfo(node.dataset.chest);
+    const px = chestPos.x;
+    const py = chestPos.y;
+    removeChestNode();
+
+    const P = Math.max(1, clickPower());
+    const gain = Math.floor(P * c.dust);
+    state.dust += gain;
+    state.total += gain;
+    if (c.energy > 0) state.energy = clamp(state.energy + c.energy, 0, ENERGY_MAX);
+    if (c.frenzy > 0) frenzyUntil = Math.max(frenzyUntil, Date.now() + c.frenzy);
+
+    const s = state.chest || (state.chest = { n: 0, pity: 0, count: {}, best: '' });
+    if (!s.count || typeof s.count !== 'object') s.count = {};
+    s.n = num(s.n) + 1;
+    s.count[c.id] = num(s.count[c.id]) + 1;
+    if (c.id === 'rare' || c.id === 'legend') {
+      s.pity = 0;
+      s.best = c.id;
+    } else {
+      s.pity = Math.min(CHEST_PITY, num(s.pity) + 1);
+    }
+
+    node.classList.add('pop');
+    setTimeout(function () {
+      if (node.parentNode) node.parentNode.removeChild(node);
+    }, 420);
+
+    spawnFloatAt(c.icon + ' ' + c.name + ' +' + fmt(gain), true, px, py - 6, 'loot');
+    if (c.energy > 0) spawnFloatAt('⚡ +' + c.energy, false, px + 28, py + 24);
+    spawnConfetti(c.id === 'legend' ? 36 : c.id === 'rare' ? 24 : 12);
+    if (c.frenzy > 0) {
+      toast('🔥 ' + Math.round(c.frenzy / 1000) + ' 秒狂热！' + c.name + ' +' + fmt(gain), 2600);
+    } else {
+      toast(c.icon + ' ' + c.name + '：+' + fmt(gain) + ' 星尘', 2400);
+    }
+    try {
+      if (window.DDFX) DDFX.sfx.rank();
+    } catch (_) {}
+    renderChest();
+    render();
+    save();
+
+    // 双黄蛋：普通/精良箱子有 10% 概率当场再掉一只，稀有以上不再连
+    if ((c.id === 'common' || c.id === 'fine') && Math.random() < 0.1) {
+      toast('🍀 双黄！又掉了一只', 1800);
+      setTimeout(function () {
+        if (!chestNode) spawnChest(Date.now());
+      }, 700);
+    }
+  }
+
+  function chestTick(now) {
+    if (!chestNextAt) chestNextAt = now + 40000; // 进游戏先等 40 秒
+    if (chestNode) {
+      if (now >= chestUntil) {
+        const gx = chestPos.x;
+        const gy = chestPos.y;
+        removeChestNode();
+        spawnFloatAt('⏳ 宝箱溜走了', false, gx, gy);
+        chestNextAt = now + CHEST_GAP_MIN + Math.random() * (CHEST_GAP_MAX - CHEST_GAP_MIN);
+      }
+      return;
+    }
+    if (now >= chestNextAt) {
+      spawnChest(now);
+      chestNextAt = now + CHEST_GAP_MIN + Math.random() * (CHEST_GAP_MAX - CHEST_GAP_MIN);
+    }
+  }
+
+  function renderChest() {
+    const s = state.chest || {};
+    const count = s.count || {};
+    const sig =
+      num(s.n) + '|' + num(s.pity) + '|' + num(count.common) + '|' + num(count.fine) + '|' + num(count.rare) + '|' + num(count.legend);
+    if (sig === chestSig) return;
+    chestSig = sig;
+    if (el.chestShop) {
+      el.chestShop.innerHTML = CHESTS.map(function (c) {
+        const got = num(count[c.id]);
+        return (
+          '<span class="' +
+          (got > 0 ? 'on' : '') +
+          '">' +
+          c.icon +
+          ' ' +
+          c.name +
+          ' ' +
+          (got > 0 ? '×' + got : '·') +
+          '</span>'
+        );
+      }).join('');
+    }
+    if (el.chestTip) {
+      const n = num(s.n);
+      const pity = num(s.pity);
+      const txt = n
+        ? '已开 ' +
+          n +
+          ' 只 · ' +
+          (pity >= CHEST_PITY ? '下一只必出稀有！' : '再开 ' + (CHEST_PITY - pity) + ' 只保底稀有')
+        : '还没开过箱子';
+      if (el.chestTip.textContent !== txt) setText(el.chestTip, txt);
+    }
   }
 
   /* 标签页 */
@@ -3324,6 +3525,7 @@
     renderEnergy();
     renderStorm();
     renderRisk();
+    renderChest();
     if (pvIndex >= 0) updatePreviewGo();
   }
 
@@ -3635,6 +3837,7 @@
     if (!document.hidden) {
       rainTick(nowMs);
       stormTick(nowMs);
+      chestTick(nowMs);
     }
     markBests();
     render();

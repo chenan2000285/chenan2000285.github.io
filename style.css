@@ -3062,6 +3062,150 @@ body.lite *::after {
    第 4 轮：点击玩法（星尘风暴 / 技能能量 / 流派 / 赌局）
    ============================================================ */
 
+/* 星尘宝箱：舞台上不定时飘来的限时点击目标 */
+.chest-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+.chest {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 31px;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  transition: transform 0.14s ease;
+  animation:
+    ddChestIn 0.3s ease forwards,
+    ddChestFloat 2.6s 0.3s ease-in-out infinite;
+  -webkit-tap-highlight-color: transparent;
+}
+.chest:active {
+  transform: scale(0.88);
+}
+.chest::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--chest-glow, rgba(255, 214, 106, 0.6));
+  box-shadow:
+    0 0 16px var(--chest-glow, rgba(255, 214, 106, 0.5)),
+    inset 0 0 10px var(--chest-glow, rgba(255, 214, 106, 0.35));
+  animation: ddChestRing 1.8s ease-in-out infinite;
+}
+/* 生命条：从满到空，和 9 秒寿命对齐 */
+.chest i {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: -11px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.chest i s {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--chest-glow, rgba(255, 214, 106, 0.9));
+  transform-origin: 0 50%;
+  animation: ddChestLife 9s linear forwards;
+}
+.chest.c1 {
+  --chest-glow: rgba(224, 196, 140, 0.6);
+}
+.chest.c2 {
+  --chest-glow: rgba(112, 200, 255, 0.78);
+}
+.chest.c3 {
+  --chest-glow: rgba(192, 132, 255, 0.85);
+}
+.chest.c4 {
+  --chest-glow: rgba(255, 132, 196, 0.9);
+}
+.chest.c4::before {
+  border-width: 3px;
+  animation-duration: 0.85s;
+}
+.chest.pop {
+  pointer-events: none;
+  animation: none;
+  transform: scale(1.7);
+  opacity: 0;
+  transition:
+    transform 0.34s ease-out,
+    opacity 0.34s ease-out;
+}
+@keyframes ddChestIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ddChestFloat {
+  0%,
+  100% {
+    transform: translateY(-5px);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+@keyframes ddChestRing {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 0.55;
+  }
+}
+@keyframes ddChestLife {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+/* 玩法页的宝箱图鉴 */
+.chest-shop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chest-shop span {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #d9cfbc;
+}
+.chest-shop span.on {
+  color: #1a1206;
+  background: linear-gradient(135deg, #ffd66a, #ffb03a);
+  border-color: transparent;
+}
+
 /* 星尘风暴提示：只提示手动点击翻倍 */
 .storm-chip {
   position: absolute;
