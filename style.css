@@ -3692,6 +3692,19 @@ body.u2 #reso {
   background: rgba(255, 255, 255, 0.14);
 }
 
+.fb-src {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(127, 214, 161, 0.35);
+  background: rgba(127, 214, 161, 0.1);
+  color: #7fd6a1;
+  font-size: 10.5px;
+  font-style: normal;
+  vertical-align: 1px;
+}
+
 .fb-text {
   display: block;
   width: 100%;

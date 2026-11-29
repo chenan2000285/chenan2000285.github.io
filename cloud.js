@@ -1260,6 +1260,12 @@
       head.className = 'fb-item-head';
       const nm = document.createElement('b');
       nm.textContent = r.name || '（无名）';
+      if (r.source === 'settings') {
+        const tag = document.createElement('em');
+        tag.className = 'fb-src';
+        tag.textContent = '设置补提';
+        nm.append(' ', tag);
+      }
       const at = document.createElement('span');
       at.textContent = r.at || '';
       head.append(nm, at);
