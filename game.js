@@ -1106,19 +1106,25 @@
   const buffCritAdd = () => (state.buff === 'crit' ? 0.2 : 0);
   const buffCritMul = () => (state.buff === 'crit' ? 2 / 3 : 1);
 
-  // 点击不再是「只靠点击升级加算」的孤岛：每点一下额外算 1.5 秒自动产出。
-  // 16 次/秒 × 1.5 = 24 倍/秒，仍然低于短途探索的 60 倍/秒，
-  // 所以探索照样是最快的路，游戏总时长不会被点击拉短。
-  const CLICK_CPS = 1.5;
-  const clickPower = () =>
-    ((1 + sumUp('click')) *
-      (1 + sumUp('mult')) *
-      W().gain *
-      Math.pow(RANK_CLICK, state.rank) *
-      resoMult() *
-      sysMult()) *
-      buffClick() +
-    cps() * CLICK_CPS * buffClick();
+  // 点击不再是「只靠点击升级加算」的孤岛：每点一下额外算 3 秒自动产出。
+  // 正常手速 6 次/秒 ≈ 18 倍/秒，极限连点 16 次/秒 ≈ 48 倍/秒；
+  // 而探索单槽是 60（短途）～120（长途）倍/秒，三只宠物同时跑还要再乘 3——
+  // 点击追到了同一数量级，但永远超不过探索，所以游戏总时长不会被点击拉短。
+  const CLICK_CPS = 3;
+  // 点击力拆成两段：
+  // base = 升级/身份/共振给的（前期主力）
+  // cpsPart = 3 秒自动产出（后期主力，让点击不掉队）
+  // 风暴与狂热只放大 base，所以前期爽、后期也不会被限时倍率吹到离谱。
+  const baseClickPower = () =>
+    (1 + sumUp('click')) *
+    (1 + sumUp('mult')) *
+    W().gain *
+    Math.pow(RANK_CLICK, state.rank) *
+    resoMult() *
+    sysMult() *
+    buffClick();
+  const cpsClickPower = () => cps() * CLICK_CPS * buffClick();
+  const clickPower = () => baseClickPower() + cpsClickPower();
 
   const cps = () =>
     sumUp('cps') *
@@ -1840,9 +1846,12 @@
     // 虚空潮汐（第 6 颗星球起）：只给点击收益翻倍。
     // 以前是 fx.js 每 1.2 秒拿「星尘差值」再补一份，卖股票的本金会被一起翻倍。
     if (window.DDFX && window.DDFX.tideOn && window.DDFX.tideOn()) gain *= 2;
-    // 风暴与狂热：同样只放大手动点击
-    if (stormOn()) gain *= STORM_MULT;
-    if (frenzyOn()) gain *= FRENZY_MULT;
+    // 风暴与狂热：只放大「升级带来的基础点击」那一段，两者取较大值不叠加。
+    // 后期点击主要吃自动产出那部分，所以她们不会把总时长吹短。
+    if (stormOn() || frenzyOn()) {
+      const mult = Math.max(stormOn() ? STORM_MULT : 1, frenzyOn() ? FRENZY_MULT : 1);
+      gain += baseClickPower() * (1 + chainBonus()) * (mult - 1);
+    }
     let crit = false;
     if (Math.random() < critChance()) {
       gain *= CRIT_MULTI * buffCritMul();
