@@ -453,15 +453,7 @@
     { name: '中子星', emoji: '💫', need0: 8000, ratio: 5.1 },
     { name: '黑洞', emoji: '🕳️', need0: 18000, ratio: 5.45 },
     { name: '曜金星球', emoji: '💰', need0: 40000, ratio: 5.7 },
-    { name: '终焉星球', emoji: '♾️', need0: 90000, ratio: 6.05 },
-    // ---- 第二宇宙 ----
-    // 第二宇宙的规模系数每颗星 ×100：到了这里，最基础的单位都是「京」起步
-    { name: '引力星', emoji: '🌑', need0: 1e8, ratio: 6.2, law: 'gravity' },
-    { name: '熵增星', emoji: '🔥', need0: 1e10, ratio: 6.25, law: 'entropy' },
-    { name: '潮汐星', emoji: '🌊', need0: 1e12, ratio: 6.3, law: 'tide' },
-    { name: '镜像星', emoji: '🪞', need0: 1e14, ratio: 6.35, law: 'mirror' },
-    { name: '逆熵星', emoji: '❄️', need0: 1e16, ratio: 6.4, law: 'negentropy' },
-    { name: '殖民星', emoji: '🛰️', need0: 1e18, ratio: 6.45, law: 'colony' }
+    { name: '终焉星球', emoji: '♾️', need0: 90000, ratio: 6.05 }
   ];
   const UNI2_FIRST = 8;
   const isUni2 = wi => wi >= UNI2_FIRST;
@@ -1363,29 +1355,35 @@
      质量从 1e15 起算，所以界面上天生就是「京」级的数字。
      星尘还在，但只用来养宠物（质量换成一点零头）。 */
 
-  const U2_UNIT = 1e17; // 一个质量单位：界面上天生就是「京」级
+  const U2_UNIT = 1e16; // 1 京 = 1e16：第二宇宙的数字天生就是京级
   /* 六颗法则星球各有各的脾气，参数表按世界序号取：
-       引力星  点击更狠
-       熵增星  挂机快、星尘少
-       潮汐星  门槛更低、节奏更密
-       镜像星  需求砍半、产出也砍半（双倍节奏）
-       逆熵星  层数越高，自动越快
+       引力星  点得更狠
+       熵增星  自动更快
+       潮汐星  门槛更低
+       镜像星  门槛最低、自动最慢
+       逆熵星  层数越高自动越快
        殖民星  宠物加成翻倍 */
   const U2_TUNING = [
-    { rate: 1, click: 1.8, need: 1, pet: 1, ramp: 0 },
-    { rate: 1.5, click: 1, need: 1, pet: 1, dust: 0.5, ramp: 0 },
-    { rate: 1, click: 1, need: 0.75, pet: 1, ramp: 0 },
-    { rate: 0.6, click: 1, need: 0.45, pet: 1, ramp: 0 },
-    { rate: 1, click: 1, need: 1, pet: 1, ramp: 0.16 },
-    { rate: 0.85, click: 1, need: 1, pet: 2, ramp: 0 }
+    { rate: 1, click: 1.7, need: 1, pet: 1, ramp: 0 },
+    { rate: 1.45, click: 1, need: 1, pet: 1, ramp: 0 },
+    { rate: 1, click: 1, need: 0.8, pet: 1, ramp: 0 },
+    { rate: 0.8, click: 1, need: 0.55, pet: 1, ramp: 0 },
+    { rate: 1, click: 1, need: 1, pet: 1, ramp: 0.1 },
+    { rate: 0.9, click: 1, need: 1, pet: 2, ramp: 0 }
   ];
   const u2Tune = () => U2_TUNING[clamp(state.world - UNI2_FIRST, 0, 5)] || U2_TUNING[0];
-  const U2_NEED0 = 40; // 第 1 层要 40 单位
-  const U2_NEED_MUL = 2.3; // 每层需求涨 2.3 倍
-  const U2_RATE0 = 1; // 第 1 层每秒 +1 单位
-  const U2_RATE_MUL = 2; // 每层自动率涨 2 倍（比需求慢，越往后越久）
+
+  /* 一颗星要坍缩 9 层，一层 = 一个身份。
+     第 1 层要 150 京，之后每层需求 ×2.2、自动引力 ×2.05：
+     每层耗时只比上一层多 7%，第 1 层约两分半，挂满一颗星半小时左右。
+     点击一次只值 0.22 秒的自动量 —— 手速再快也就 2~3 倍，
+     想靠连点通关是点不完的，只能省一部分时间。 */
+  const U2_NEED0 = 150;
+  const U2_NEED_MUL = 2.2;
+  const U2_RATE0 = 1;
+  const U2_RATE_MUL = 2.05;
   const U2_SURGE = 2.4; // 每坍缩一层的展示倍率
-  const U2_DUST = 0.01; // 质量里抽出 1% 作为星尘（买宠物用）
+  const U2_CLICK_TAU = 0.22; // 点一下 = 0.22 秒的自动质量
 
   function u2State() {
     if (!state.u2 || typeof state.u2 !== 'object') state.u2 = {};
@@ -1429,7 +1427,6 @@
   const u2PetClick = () => 1 + u2PetBonus().click;
   const u2PetDust = () => 1 + u2PetBonus().dust;
   const u2PetNeed = () => 1 - u2PetBonus().need;
-  const u2DustRatio = () => U2_DUST * u2PetDust() * (u2Tune().dust || 1);
 
   // 下一层需要多少质量（宠物 s3 会压低门槛）
   const u2NeedMass = () =>
@@ -1442,15 +1439,28 @@
     u2PetRate() *
     u2Tune().rate *
     (1 + u2Tune().ramp * u2Layer());
-  // 点一下灌多少：约 2.5 秒的自动量，至少是当前一层的 4%，保证前期不磨手
-  const u2ClickMass = () =>
-    Math.max(u2Rate() * 2.5, u2NeedMass() * 0.04) * u2PetClick() * u2Tune().click;
+  // 点一下灌多少：只有 0.22 秒的自动量。点击是「帮一把」，不是「按键通关」。
+  const u2ClickMass = () => u2Rate() * U2_CLICK_TAU * u2PetClick() * u2Tune().click;
   // 展示用：坍缩带来的全产出倍率
   const u2Mul = () => (isU2() ? Math.pow(U2_SURGE, u2Layer()) : 1);
   const u2Fill = () => {
     const U = u2State();
     return clamp(U.mass / Math.max(1, u2NeedMass()), 0, 1);
   };
+
+  // 预计还要多久（秒）：当前层剩余 + 之后每层，按需求/引力的增速折算
+  function u2Eta() {
+    if (!isU2()) return 0;
+    const cap = W().ranks.length;
+    const U = u2State();
+    if (U.layers >= cap) return 0;
+    const cur = u2NeedMass() / Math.max(1, u2Rate()); // 这一层整层的秒数
+    const rest = Math.max(0, u2NeedMass() - U.mass) / Math.max(1, u2Rate());
+    const q = U2_NEED_MUL / U2_RATE_MUL; // 每层比上一层多熬 7%
+    let sum = rest;
+    for (let k = 1; k <= cap - 1 - U.layers; k++) sum += cur * Math.pow(q, k);
+    return sum;
+  }
 
   // 往质量池里灌 mass；灌满了就连着坍缩
   function u2Grow(mass) {
@@ -1479,7 +1489,18 @@
       }
     }
     if (collapsed > 0) {
-      toast('🌌 坍缩 ' + collapsed + ' 层 → 第 ' + U.layers + ' 层\n全产出 ×' + u2Mul().toFixed(1), 2600);
+      const cap = W().ranks.length;
+      toast(
+        '🌌 坍缩 ' +
+          collapsed +
+          ' 层 → 第 ' +
+          U.layers +
+          '/' +
+          cap +
+          ' 层' +
+          (U.layers >= cap ? '\n这颗星已经被压成奇点' : '\n自动引力 ×' + u2Mul().toFixed(1)),
+        2600
+      );
       checkRanks();
       save();
     }
@@ -2363,31 +2384,34 @@
     comboStep();
 
     let gain = clickPower() * (1 + chainBonus());
-    // 第二宇宙的点击不是「星尘」，而是往坍缩核心灌质量；飘字显示换算出来的星尘
+    // 第二宇宙的点击不产星尘，只往坍缩核心灌质量（飘字直接显示质量）
+    const u2q = isU2() ? u2ClickMass() : 0;
     if (isU2()) {
-      const q = u2ClickMass();
-      u2Grow(q);
-      gain = q * u2DustRatio();
-    }
-    // 虚空潮汐（第 6 颗星球起）：只给点击收益翻倍。
-    // 以前是 fx.js 每 1.2 秒拿「星尘差值」再补一份，卖股票的本金会被一起翻倍。
-    if (window.DDFX && window.DDFX.tideOn && window.DDFX.tideOn()) gain *= 2;
-    // 风暴与狂热：只放大「升级带来的基础点击」那一段，两者取较大值不叠加。
-    // 后期点击主要吃自动产出那部分，所以她们不会把总时长吹短。
-    if (stormOn() || frenzyOn()) {
-      const mult = Math.max(stormOn() ? STORM_MULT : 1, frenzyOn() ? FRENZY_MULT : 1);
-      gain += baseClickPower() * (1 + chainBonus()) * (mult - 1);
+      u2Grow(u2q);
+      gain = 0;
+    } else {
+      // 虚空潮汐（第 6 颗星球起）：只给点击收益翻倍。
+      // 以前是 fx.js 每 1.2 秒拿「星尘差值」再补一份，卖股票的本金会被一起翻倍。
+      if (window.DDFX && window.DDFX.tideOn && window.DDFX.tideOn()) gain *= 2;
+      // 风暴与狂热：只放大「升级带来的基础点击」那一段，两者取较大值不叠加。
+      // 后期点击主要吃自动产出那部分，所以她们不会把总时长吹短。
+      if (stormOn() || frenzyOn()) {
+        const mult = Math.max(stormOn() ? STORM_MULT : 1, frenzyOn() ? FRENZY_MULT : 1);
+        gain += baseClickPower() * (1 + chainBonus()) * (mult - 1);
+      }
     }
     let crit = false;
-    if (Math.random() < critChance()) {
+    if (!isU2() && Math.random() < critChance()) {
       gain *= CRIT_MULTI * buffCritMul();
       crit = true;
     }
 
     state.clicks += 1;
     state.wclicks += 1;
-    state.dust += gain;
-    state.total += gain;
+    if (!isU2()) {
+      state.dust += gain;
+      state.total += gain;
+    }
 
 
     // 技能能量：点一下 +1，满了提醒一次
@@ -2415,7 +2439,12 @@
         setTimeout(() => el.stage.classList.remove('shake'), 260);
       }
     }
-    spawnFloatAt((crit ? '暴击 +' : '+') + fmt(gain), crit, x, y);
+    spawnFloatAt(
+      isU2() ? '+' + fmt(u2q) + ' 质量' : (crit ? '暴击 +' : '+') + fmt(gain),
+      crit,
+      x,
+      y
+    );
 
     // 每 10 连：星尘爆发
     if (combo >= 10 && combo % 10 === 0) {
@@ -3453,24 +3482,11 @@
   function onWorldDone() {
     checkAchs();
     if (isLastWorld()) {
-      if (isU2()) {
-        if (!state.cleared2) {
-          state.cleared2 = true;
-          state.shard = num(state.shard) + 20;
-        }
-        save();
-        setTimeout(() => showClear('u2'), 800);
-      } else {
-        state.cleared = true;
-        save();
-        setTimeout(() => showClear('u1'), 800);
-      }
-    } else if (!isU2() && state.world === UNI2_FIRST - 1 && !state.cleared) {
-      // 第一宇宙最后一颗（终焉）刷满：这是第一宇宙的通关
+      // 终焉星球身份全满 = 通关，整款游戏到这里结束
       state.cleared = true;
       save();
       spawnConfetti(80);
-      setTimeout(() => showClear('u1'), 800);
+      setTimeout(() => showClear(), 800);
     } else {
       save();
       spawnConfetti(60);
@@ -3566,23 +3582,18 @@
   }
 
   let clearMode = '';
-  function showClear(mode) {
-    clearMode = mode || 'u1';
-    const u2 = clearMode === 'u2';
-    el.clearEmoji.textContent = u2 ? '🌌' : '🏆';
-    el.clearTitle.textContent = u2 ? '第二宇宙通关！' : '第一宇宙通关！';
-    el.clearSub.textContent = u2
-      ? '六条法则都被你踩在脚下。宇宙之外，还有宇宙之外的宇宙。'
-      : '从一粒尘埃到宇宙之王，八颗星球都被你点亮了。';
+  function showClear() {
+    clearMode = 'u1';
+    el.clearEmoji.textContent = '🏆';
+    el.clearTitle.textContent = '恭喜通关！';
+    el.clearSub.textContent = '从一粒尘埃到宇宙之王，八颗星球都被你点亮了。';
 
     const mins = Math.max(1, Math.floor((Date.now() - state.startedAt) / 60000));
     el.clearStats.innerHTML =
+      '<div><b>8</b>星球</div>' +
       '<div><b>' +
-      (u2 ? 6 : 8) +
-      '</b>星球</div>' +
-      '<div><b>' +
-      fmt(state.shard) +
-      '</b>宇宙碎片</div>' +
+      fmt(badges()) +
+      '</b>星章</div>' +
       '<div><b>' +
       fmt(state.stats.trades) +
       '</b>交易</div>' +
@@ -3590,8 +3601,6 @@
       mins +
       ' 分钟</b>用时</div>';
 
-    const uniBtn = $('clearUni');
-    if (uniBtn) uniBtn.classList.toggle('hidden', u2);
     spawnConfetti(90);
     el.clear.classList.remove('hidden');
   }
@@ -4633,13 +4642,7 @@
     state.cleared = true;
     save();
     checkAchs();
-    setTimeout(() => showClear('u1'), 700);
-  }
-  if (state.worldDone && isLastWorld() && !state.cleared2) {
-    state.cleared2 = true;
-    save();
-    checkAchs();
-    setTimeout(() => showClear('u2'), 700);
+    setTimeout(() => showClear(), 700);
   }
   renderUni();
 

@@ -8,7 +8,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=2.10" />
+    <link rel="stylesheet" href="style.css?v=2.11" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -111,7 +111,6 @@
         </div>
         <div class="collapse-pets" id="collapsePets">🐾 宠物加成：还没有宠物上班</div>
         <div class="loom-tip" id="loomTip">点星球或挂着等，质量攒满就坍缩；坍缩一层自动升一个身份。</div>
-        <button id="u2Back" class="collapse-back" type="button">← 回第一宇宙</button>
       </section>
 
       <section class="reso" id="reso">
@@ -259,15 +258,6 @@
           <div class="chest-shop" id="chestShop"></div>
           <p class="panel-tip small" id="chestTip">还没开过箱子</p>
         </div>
-
-        <h2>🌌 第二宇宙</h2>
-        <div class="risk-card">
-          <p class="panel-tip" id="uniTip">
-            通关第一宇宙（八颗星球全部身份刷满）后解锁：六颗星球各带一条改变打法的「法则」。
-          </p>
-          <div class="uni-stats" id="uniStats"></div>
-          <div class="uni-actions" id="uniActions"></div>
-        </div>
       </section>
 
       <section class="panel" id="panel-leader">
@@ -328,7 +318,7 @@
 
       <footer class="bottom">
         <span id="saveTip" class="tip">进度自动保存</span>
-        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.9</span>
+        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.10</span>
         <span class="tip">© 晨安 · AI 辅助</span>
         <button id="reset" class="reset" type="button">重置</button>
       </footer>
@@ -426,10 +416,6 @@
             项升级、7 种资产，正常玩到通关要好几天。
           </li>
           <li>
-            通关后解锁<b>第二宇宙</b>：六颗星球各带一条「法则」，换的是打法不只数字——引力下自动产出
-            ×3 但点击打折、熵增每秒烧掉一点钱包、潮汐让收益周期性起伏……还能殖民升级、用宇宙碎片点跨宇宙天赋。
-          </li>
-          <li>
             <b>账号与存档：</b
             >不登录不能玩。登录老账号时，服务器上的存档会<b>整份覆盖</b>这台手机的进度（离线玩的进度会丢，这是故意的，绝不合并）；注册新账号则把这台手机的进度整份写进新号。登录后每
             10 秒自动上传一次完整存档。
@@ -505,7 +491,6 @@
         <h2 id="clearTitle">恭喜通关！</h2>
         <p class="clear-sub" id="clearSub"></p>
         <div class="clear-stats" id="clearStats"></div>
-        <button id="clearUni" class="primary hidden" type="button">🌌 奇点跃迁 · 进入第二宇宙</button>
         <button id="clearOk" class="ghost" type="button">继续玩</button>
       </div>
     </div>
@@ -587,11 +572,11 @@
     <!-- 脚本用静态标签 + defer：浏览器并行下载、按顺序执行，
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
-    <script defer src="scene.js?v=2.10"></script>
-    <script defer src="pets.js?v=2.10"></script>
-    <script defer src="game.js?v=2.10"></script>
-    <script defer src="systems.js?v=2.10"></script>
-    <script defer src="fx.js?v=2.10"></script>
-    <script defer src="cloud.js?v=2.10"></script>
+    <script defer src="scene.js?v=2.11"></script>
+    <script defer src="pets.js?v=2.11"></script>
+    <script defer src="game.js?v=2.11"></script>
+    <script defer src="systems.js?v=2.11"></script>
+    <script defer src="fx.js?v=2.11"></script>
+    <script defer src="cloud.js?v=2.11"></script>
   </body>
 </html>
