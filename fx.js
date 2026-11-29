@@ -42,9 +42,7 @@
     { type: 'square', base: 760, bright: 2.2, decay: 0.16, cut: 8000 }, // 4 量子 · 电流
     { type: 'sine', base: 110, bright: 1.2, decay: 0.6, cut: 1800 }, // 5 虚空 · 深空
     { type: 'triangle', base: 520, bright: 2.2, decay: 0.34, cut: 6200 }, // 6 曜金 · 金币
-    { type: 'sine', base: 880, bright: 1.8, decay: 0.52, cut: 9000 }, // 7 幻梦 · 风铃
-    { type: 'sine', base: 340, bright: 3.0, decay: 0.44, cut: 5200 }, // 8 时序 · 钟摆
-    { type: 'sawtooth', base: 72, bright: 1.4, decay: 0.72, cut: 1400 } // 9 终焉 · 低鸣
+    { type: 'sawtooth', base: 72, bright: 1.4, decay: 0.72, cut: 1400 } // 7 终焉 · 低鸣
   ];
   function toneOf(w) {
     return TONE[w] || TONE[0];
@@ -208,9 +206,7 @@
     { color: '#8ff0ff', shape: 'arc', size: [2, 4], spd: [2, 5.5], grav: 0, life: 620 }, // 电弧
     { color: '#c6a8ff', shape: 'void', size: [2, 5], spd: [0.6, 2.2], grav: -0.01, life: 1400 }, // 虚空
     { color: '#ffd98a', shape: 'shard', size: [2, 4.5], spd: [1.2, 3.6], grav: 0.05, life: 1000 }, // 金屑
-    { color: '#ffc9ec', shape: 'dot', size: [1.5, 4], spd: [0.8, 2.8], grav: -0.03, life: 1300 }, // 梦屑
-    { color: '#8ffce0', shape: 'arc', size: [2, 4.5], spd: [1.6, 4.6], grav: 0, life: 700 }, // 时针
-    { color: '#ff8a7a', shape: 'ember', size: [2, 5], spd: [0.9, 2.8], grav: -0.04, life: 1250 } // 余烬
+    { color: '#ff8a7a', shape: 'ember', size: [2, 5], spd: [0.9, 2.8], grav: -0.04, life: 1250 } // 7 终焉 · 余烬
   ];
   function theme() {
     return THEME[S().world] || THEME[0];
