@@ -3381,3 +3381,97 @@ body.lite *::after {
 .risk-btns button:active {
   transform: scale(0.96);
 }
+
+
+/* ===== 第二宇宙面板 ===== */
+.uni-stats {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+.uni-stats > div {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 8px 4px;
+  text-align: center;
+}
+.uni-stats b {
+  display: block;
+  font-size: 14px;
+}
+.uni-stats span {
+  font-size: 11px;
+  opacity: 0.62;
+}
+.uni-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.uni-actions button {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 13px;
+}
+.uni-actions button:disabled {
+  opacity: 0.45;
+}
+/* 地图里第二宇宙的分组标题 */
+.world-sep {
+  list-style: none;
+  margin: 16px 0 8px;
+  padding: 8px 2px 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  opacity: 0.62;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+/* ===== 第二宇宙（8–13）：深空里的六条法则 ===== */
+body[data-world='8'] {
+  --bg1: #241a44; --bg2: #1a1233; --bg3: #0a0714;
+  --acc: #9d8cff; --acc2: #e6ddff; --acc-d: #5a4bb0;
+  --acc-soft: rgba(157, 140, 255, 0.2);
+  --glow: rgba(157, 140, 255, 0.34); --glow-rgb: 157, 140, 255;
+  --panel: #120c22;
+}
+body[data-world='9'] {
+  --bg1: #3a150c; --bg2: #2a0f08; --bg3: #140806;
+  --acc: #ff8f5c; --acc2: #ffe0cc; --acc-d: #b0562f;
+  --acc-soft: rgba(255, 143, 92, 0.2);
+  --glow: rgba(255, 143, 92, 0.34); --glow-rgb: 255, 143, 92;
+  --panel: #1a0a05;
+}
+body[data-world='10'] {
+  --bg1: #0c2a3d; --bg2: #081f2e; --bg3: #021019;
+  --acc: #5ccfff; --acc2: #d6f4ff; --acc-d: #2a80a8;
+  --acc-soft: rgba(92, 207, 255, 0.2);
+  --glow: rgba(92, 207, 255, 0.34); --glow-rgb: 92, 207, 255;
+  --panel: #051722;
+}
+body[data-world='11'] {
+  --bg1: #2a3242; --bg2: #1d2430; --bg3: #0a0e16;
+  --acc: #c9d6ee; --acc2: #f4f8ff; --acc-d: #7d8ba6;
+  --acc-soft: rgba(201, 214, 238, 0.2);
+  --glow: rgba(201, 214, 238, 0.32); --glow-rgb: 201, 214, 238;
+  --panel: #121722;
+}
+body[data-world='12'] {
+  --bg1: #0a2e2b; --bg2: #06211f; --bg3: #02110f;
+  --acc: #8ffff0; --acc2: #ecfffd; --acc-d: #3fa896;
+  --acc-soft: rgba(143, 255, 240, 0.2);
+  --glow: rgba(143, 255, 240, 0.32); --glow-rgb: 143, 255, 240;
+  --panel: #041a17;
+}
+body[data-world='13'] {
+  --bg1: #14301a; --bg2: #0e2414; --bg3: #04120a;
+  --acc: #9effb0; --acc2: #e2ffe6; --acc-d: #4fa863;
+  --acc-soft: rgba(158, 255, 176, 0.2);
+  --glow: rgba(158, 255, 176, 0.32); --glow-rgb: 158, 255, 176;
+  --panel: #0a1a0e;
+}

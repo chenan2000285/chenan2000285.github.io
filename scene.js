@@ -240,6 +240,133 @@
         { h: 24, top: '#14040a', bot: '#070205' }
       ]
     }
+    ,
+    {
+      // 8 引力星：被引力压弯的深紫
+      accent: '#9d8cff',
+      planet: {
+        base: '#3a2f63',
+        light: '#e6ddff',
+        dark: '#0b0718',
+        blotch: '#584596',
+        blotch2: '#c7b9ff'
+      },
+      ring: { color: '#c0aeff', tilt: 0.36 },
+      sky: [
+        { h: 0, top: '#0a0714', bot: '#050309' },
+        { h: 5, top: '#140d24', bot: '#080512' },
+        { h: 7, top: '#2a1b44', bot: '#120b20' },
+        { h: 12, top: '#33204f', bot: '#170e26' },
+        { h: 17.5, top: '#2a1a3e', bot: '#140a1e' },
+        { h: 20, top: '#0d0818', bot: '#050309' },
+        { h: 24, top: '#0a0714', bot: '#050309' }
+      ]
+    },
+    {
+      // 9 熵增星：烧到最后的橙红
+      accent: '#ff8f5c',
+      planet: {
+        base: '#5c2a1d',
+        light: '#ffe0cc',
+        dark: '#180704',
+        blotch: '#8a3a24',
+        blotch2: '#ffc4a4'
+      },
+      ring: { color: '#ffb08a', tilt: -0.44 },
+      sky: [
+        { h: 0, top: '#140806', bot: '#070302' },
+        { h: 5, top: '#24100a', bot: '#0e0604' },
+        { h: 7, top: '#4a1c12', bot: '#1c0a06' },
+        { h: 12, top: '#5c2517', bot: '#240e08' },
+        { h: 17.5, top: '#4a1a12', bot: '#1a0806' },
+        { h: 20, top: '#160907', bot: '#070302' },
+        { h: 24, top: '#140806', bot: '#070302' }
+      ]
+    },
+    {
+      // 10 潮汐星：被潮水泡透的深青
+      accent: '#5ccfff',
+      planet: {
+        base: '#1d3f5c',
+        light: '#d6f4ff',
+        dark: '#04121c',
+        blotch: '#2b618a',
+        blotch2: '#b9e8ff'
+      },
+      ring: { color: '#a8e6ff', tilt: 0.58 },
+      sky: [
+        { h: 0, top: '#06121a', bot: '#02070b' },
+        { h: 5, top: '#0a2030', bot: '#040e16' },
+        { h: 7, top: '#123c58', bot: '#081d2c' },
+        { h: 12, top: '#184c6b', bot: '#0a2434' },
+        { h: 17.5, top: '#123a52', bot: '#081a26' },
+        { h: 20, top: '#061420', bot: '#02080e' },
+        { h: 24, top: '#06121a', bot: '#02070b' }
+      ]
+    },
+    {
+      // 11 镜像星：镜面一样的冷银
+      accent: '#c9d6ee',
+      planet: {
+        base: '#4a5468',
+        light: '#f4f8ff',
+        dark: '#0b0f18',
+        blotch: '#6b7892',
+        blotch2: '#dfe8f7'
+      },
+      ring: { color: '#e2ecff', tilt: -0.24 },
+      sky: [
+        { h: 0, top: '#0a0e16', bot: '#04060a' },
+        { h: 5, top: '#121a28', bot: '#070b12' },
+        { h: 7, top: '#2a3648', bot: '#121822' },
+        { h: 12, top: '#334156', bot: '#161e2a' },
+        { h: 17.5, top: '#2a3444', bot: '#11161e' },
+        { h: 20, top: '#0c1018', bot: '#04060a' },
+        { h: 24, top: '#0a0e16', bot: '#04060a' }
+      ]
+    },
+    {
+      // 12 逆熵星：冷到发白的冰青
+      accent: '#8ffff0',
+      planet: {
+        base: '#1f5a5a',
+        light: '#ecfffd',
+        dark: '#041414',
+        blotch: '#2f7d7d',
+        blotch2: '#c8fff8'
+      },
+      ring: { color: '#b8fff4', tilt: 0.16 },
+      sky: [
+        { h: 0, top: '#04120f', bot: '#020806' },
+        { h: 5, top: '#071c18', bot: '#030e0b' },
+        { h: 7, top: '#12423c', bot: '#071e1a' },
+        { h: 12, top: '#18544c', bot: '#0a2622' },
+        { h: 17.5, top: '#12423a', bot: '#071c18' },
+        { h: 20, top: '#041412', bot: '#020908' },
+        { h: 24, top: '#04120f', bot: '#020806' }
+      ]
+    },
+    {
+      // 13 殖民星：戴森球边缘的暖绿
+      accent: '#9effb0',
+      planet: {
+        base: '#2a4a2c',
+        light: '#e2ffe6',
+        dark: '#08140a',
+        blotch: '#3d6b40',
+        blotch2: '#c8ffd2'
+      },
+      ring: { color: '#c0ffc8', tilt: 0.48 },
+      sky: [
+        { h: 0, top: '#06140a', bot: '#020806' },
+        { h: 5, top: '#0a2012', bot: '#040e08' },
+        { h: 7, top: '#1c4a26', bot: '#0a2010' },
+        { h: 12, top: '#245c30', bot: '#0e2816' },
+        { h: 17.5, top: '#1c4a28', bot: '#0a2012' },
+        { h: 20, top: '#08160c', bot: '#030906' },
+        { h: 24, top: '#06140a', bot: '#020806' }
+      ]
+    }
   );
 
   function skyOf(pal, hour) {

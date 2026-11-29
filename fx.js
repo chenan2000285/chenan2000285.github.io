@@ -42,7 +42,13 @@
     { type: 'square', base: 760, bright: 2.2, decay: 0.16, cut: 8000 }, // 4 量子 · 电流
     { type: 'sine', base: 110, bright: 1.2, decay: 0.6, cut: 1800 }, // 5 虚空 · 深空
     { type: 'triangle', base: 520, bright: 2.2, decay: 0.34, cut: 6200 }, // 6 曜金 · 金币
-    { type: 'sawtooth', base: 72, bright: 1.4, decay: 0.72, cut: 1400 } // 7 终焉 · 低鸣
+    { type: 'sawtooth', base: 72, bright: 1.4, decay: 0.72, cut: 1400 }, // 7 终焉 · 低鸣
+    { type: 'sine', base: 190, bright: 1.6, decay: 0.62, cut: 3000 }, // 8 引力 · 低频拉扯
+    { type: 'sawtooth', base: 240, bright: 1.8, decay: 0.4, cut: 3200 }, // 9 熵增 · 噪声
+    { type: 'triangle', base: 470, bright: 2.2, decay: 0.46, cut: 6000 }, // 10 潮汐 · 水鸣
+    { type: 'square', base: 620, bright: 2.6, decay: 0.22, cut: 7600 }, // 11 镜像 · 冷反射
+    { type: 'sine', base: 1040, bright: 2.0, decay: 0.5, cut: 9200 }, // 12 逆熵 · 冰铃
+    { type: 'triangle', base: 330, bright: 1.7, decay: 0.4, cut: 4600 } // 13 殖民 · 反应堆
   ];
   function toneOf(w) {
     return TONE[w] || TONE[0];
@@ -206,7 +212,13 @@
     { color: '#8ff0ff', shape: 'arc', size: [2, 4], spd: [2, 5.5], grav: 0, life: 620 }, // 电弧
     { color: '#c6a8ff', shape: 'void', size: [2, 5], spd: [0.6, 2.2], grav: -0.01, life: 1400 }, // 虚空
     { color: '#ffd98a', shape: 'shard', size: [2, 4.5], spd: [1.2, 3.6], grav: 0.05, life: 1000 }, // 金屑
-    { color: '#ff8a7a', shape: 'ember', size: [2, 5], spd: [0.9, 2.8], grav: -0.04, life: 1250 } // 7 终焉 · 余烬
+    { color: '#ff8a7a', shape: 'ember', size: [2, 5], spd: [0.9, 2.8], grav: -0.04, life: 1250 }, // 7 终焉 · 余烬
+    { color: '#9d8cff', shape: 'void', size: [2, 5], spd: [0.6, 2.4], grav: -0.02, life: 1300 }, // 8 引力 · 紫尘
+    { color: '#ff8f5c', shape: 'ember', size: [2, 5], spd: [1.4, 3.8], grav: -0.06, life: 1000 }, // 9 熵增 · 飞灰
+    { color: '#5ccfff', shape: 'shard', size: [2, 5], spd: [1, 3], grav: 0.05, life: 1200 }, // 10 潮汐 · 水沫
+    { color: '#c9d6ee', shape: 'arc', size: [2, 4], spd: [1.2, 3.4], grav: 0, life: 800 }, // 11 镜像 · 镜屑
+    { color: '#8ffff0', shape: 'shard', size: [2, 4.5], spd: [1.1, 3.2], grav: 0.03, life: 1100 }, // 12 逆熵 · 冰晶
+    { color: '#9effb0', shape: 'leaf', size: [2.5, 5], spd: [0.9, 2.6], grav: 0.02, life: 1250 } // 13 殖民 · 孢子
   ];
   function theme() {
     return THEME[S().world] || THEME[0];

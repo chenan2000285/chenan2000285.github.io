@@ -790,7 +790,9 @@
     return (p && p.owned[id]) || null;
   }
   function species() {
-    return PETS[(S() && S().world) || 0] || [];
+    var w = (S() && S().world) || 0;
+    // 第二宇宙（8 颗之后）没有专属伙伴，按 8 取模复用第一宇宙的伙伴
+    return PETS[w] || PETS[w % PETS.length] || [];
   }
   // 宠物系统从开局就开放：每颗星球都有自己的伙伴，换星球也能带着走
   function featOpen() {
@@ -903,7 +905,7 @@
   }
 
   function previewPet(wi) {
-    var list = PETS[wi] || PETS[0];
+    var list = PETS[wi] || PETS[wi % PETS.length] || PETS[0];
     var p = list[0];
     var sk = (SKINS[wi] || SKINS[0])[0];
     return { id: p.id, name: p.name, colors: sk.c, acc: sk.acc };

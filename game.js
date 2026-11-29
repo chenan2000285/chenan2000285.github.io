@@ -410,6 +410,41 @@
      - ratio 每升一个身份，门槛乘多少（越大越慢）
      - gain  内部物价与收入系数（不对外显示，只用来换算绝对值）
      目标：第 1 颗约 30 分钟，八颗全部约 20 小时（积极点击，不含挂机）。 */
+  /* ---- 第二宇宙：六颗星球各带一条「法则」，改变的是打法而不是数字 ----
+     法则是乘区，不改基础公式；所以第一宇宙的一切数据照旧。 */
+  const LAWS = {
+    gravity: {
+      name: '引力法则',
+      icon: '🌑',
+      desc: '自动产出 ×3，手动点击 ×0.4 —— 想赢就把手指放下'
+    },
+    entropy: {
+      name: '熵增法则',
+      icon: '🔥',
+      desc: '自动产出 ×3.5，但每秒烧掉 0.5% 手上的星尘，攒不住钱'
+    },
+    tide: {
+      name: '潮汐法则',
+      icon: '🌊',
+      desc: '所有收益按 45 秒周期在 0.35~1.9 倍之间起伏'
+    },
+    mirror: {
+      name: '镜像法则',
+      icon: '🪞',
+      desc: '自动产出 ×2.6，但升级和资产都贵 60%'
+    },
+    negentropy: {
+      name: '逆熵法则',
+      icon: '❄️',
+      desc: '星核共振门槛减半，自动产出 ×0.8 —— 靠共振翻盘'
+    },
+    colony: {
+      name: '殖民法则',
+      icon: '🛰️',
+      desc: '自动产出 ×1.2，殖民加成翻倍（每级 +24%）'
+    }
+  };
+
   const WORLD_META = [
     { name: '月亮', emoji: '🌕', need0: 300, ratio: 3.22 },
     { name: '地球', emoji: '🌍', need0: 700, ratio: 3.74 },
@@ -418,8 +453,17 @@
     { name: '中子星', emoji: '💫', need0: 8000, ratio: 5.1 },
     { name: '黑洞', emoji: '🕳️', need0: 18000, ratio: 5.45 },
     { name: '曜金星球', emoji: '💰', need0: 40000, ratio: 5.7 },
-    { name: '终焉星球', emoji: '♾️', need0: 90000, ratio: 6.05 }
+    { name: '终焉星球', emoji: '♾️', need0: 90000, ratio: 6.05 },
+    // ---- 第二宇宙 ----
+    { name: '引力星', emoji: '🌑', need0: 150000, ratio: 6.2, law: 'gravity' },
+    { name: '熵增星', emoji: '🔥', need0: 380000, ratio: 6.25, law: 'entropy' },
+    { name: '潮汐星', emoji: '🌊', need0: 950000, ratio: 6.3, law: 'tide' },
+    { name: '镜像星', emoji: '🪞', need0: 2400000, ratio: 6.35, law: 'mirror' },
+    { name: '逆熵星', emoji: '❄️', need0: 6000000, ratio: 6.4, law: 'negentropy' },
+    { name: '殖民星', emoji: '🛰️', need0: 15000000, ratio: 6.45, law: 'colony' }
   ];
+  const UNI2_FIRST = 8;
+  const isUni2 = wi => wi >= UNI2_FIRST;
 
   // 第 i 个身份要的累计星尘：40 × ratio^i × 星球倍率
   const DUST_NEED = (i, meta) => Math.round(meta.need0 * Math.pow(meta.ratio, i));
@@ -427,6 +471,51 @@
   // 第 1 颗星球保持原样；后面每颗的身份门槛再乘以这个系数。
   // 只拉长身份线（星尘/声望/市值），升级价格和倍率都不动，所以玩起来不会更爽，只会更久。
   const RANK_SLOW = [1, 1.8, 2.25, 2.8, 3.5, 4.4, 5.5, 8.6];
+
+  /* 第二宇宙六颗星共用一套「宇宙」名字：区别在法则和配色，不在文案。
+     这样每颗星一眼就能看出「换规则了」，而不是换皮重刷。 */
+  const UNI2_RANKS = [
+    { name: '观测者', icon: '🔭' },
+    { name: '星际旅人', icon: '🧭' },
+    { name: '曲率船长', icon: '🚀' },
+    { name: '星系领主', icon: '🌠' },
+    { name: '暗物质富豪', icon: '💠' },
+    { name: '维度商人', icon: '🧿' },
+    { name: '宇宙议员', icon: '🏛️' },
+    { name: '星系霸主', icon: '👑' },
+    { name: '第二宇宙之主', icon: '♾️' }
+  ];
+  const UNI2_UPS = [
+    '宇宙指尖',
+    '曲率无人机',
+    '奇点护符',
+    '暗能反应堆',
+    '引力透镜',
+    '共振棱镜',
+    '反物质引擎',
+    '宇宙矩阵',
+    '星海熔炉',
+    '第二宇宙奇点'
+  ];
+  const UNI2_ASSETS = [
+    { name: '跃迁舱', icon: '🛸', rep: 10 },
+    { name: '曲率飞船', icon: '🚀', rep: 30 },
+    { name: '小行星公寓', icon: '🌑', rep: 60 },
+    { name: '星际游艇', icon: '⛵', rep: 120 },
+    { name: '星环别墅', icon: '💫', rep: 400 },
+    { name: '戴森城堡', icon: '☀️', rep: 1500 },
+    { name: '宇宙方舟', icon: '🌌', rep: 4000 }
+  ];
+  const UNI2_RESO = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  const UNI2_BADGE = [0, 0, 0, 0, 0, 8, 12, 17, 23];
+  const UNI2_PET = [0, 0, 0, 0, 0, 3000, 7000, 15000, 30000];
+
+  const ranksOf = wi => (isUni2(wi) ? UNI2_RANKS : RANK_SETS[wi]);
+  const upsOf = wi => (isUni2(wi) ? UNI2_UPS : UP_NAMES[wi]);
+  const assetsOf = wi => (isUni2(wi) ? UNI2_ASSETS : ASSET_SETS[wi]);
+  const resoOf = wi => (isUni2(wi) ? UNI2_RESO : RESO_SETS[wi]);
+  const badgeNeedOf = wi => (isUni2(wi) ? UNI2_BADGE : BADGE_NEED[wi]);
+  const petNeedOf = wi => (isUni2(wi) ? UNI2_PET : PET_NEED[wi]);
   const slowOf = wi => RANK_SLOW[wi] || RANK_SLOW[RANK_SLOW.length - 1];
 
   /* 后期身份加码：前 5 个身份（i ≤ 4）门槛完全不动，第 6 个起按 (i-4)/4 的
@@ -434,7 +523,9 @@
      END_SCALE = 5 × 2.8^wi：第 1 颗末级只放大 5 倍，第 10 颗放大到 5.3 万倍，
      所以终焉星球的最后一个身份落在几十「京」这个量级，而前期手感不受影响。
      资产价格、股市门槛、跃迁门槛都不吃这个系数，声望另用 rankRepBoost 压住。 */
-  const rankEndScale = wi => 5 * Math.pow(2.8, wi);
+  // 第二宇宙不沿用 2.8^wi（到第 14 颗会翻到上亿倍），改用 1.7 的温和斜率
+  const rankEndScale = wi =>
+    wi >= 8 ? 5 * Math.pow(2.8, 7) * Math.pow(1.7, wi - 7) : 5 * Math.pow(2.8, wi);
   const rankBoost = (i, wi) => {
     const t = Math.max(0, Math.min(1, (i - 4) / 4));
     return 1 + (rankEndScale(wi) - 1) * Math.pow(t, 1.8);
@@ -544,6 +635,7 @@
   const WORLDS = WORLD_META.map((meta, wi) => {
     const need0 = meta.need0;
     const gain = need0 / 300;
+    const lawPrice = meta.law === 'mirror' ? 1.6 : 1;
     // 门槛只在对应玩法解锁之后才生效，否则会卡死在没开放的系统上
     const hasReso = wi >= FEAT_MIN.reso;
     const hasMini = wi >= FEAT_MIN.mini;
@@ -553,7 +645,7 @@
     // 本星球最后一个身份的星尘/声望门槛，资产的价格与声望都按这个尺度换算
     const dust8 = Math.round(DUST_NEED(8, meta) * slow);
     const rep8 = Math.round(repNeed(8, meta) * slow);
-    const ranks = RANK_SETS[wi].map((r, i) => {
+    const ranks = ranksOf(wi).map((r, i) => {
       const b = rankBoost(i, wi);
       return {
         name: r.name,
@@ -561,28 +653,28 @@
         dust: Math.round(DUST_NEED(i, meta) * slow * b),
         rep: Math.round(repNeed(i, meta) * slow * rankRepBoost(b)),
         cap: hasStock && i >= 5 ? Math.round(DUST_NEED(i, meta) * 0.02 * slow) : 0,
-        pet: hasPets ? PET_NEED[wi][i] : 0,
-        badge: hasMini ? BADGE_NEED[wi][i] : 0
+        pet: hasPets ? petNeedOf(wi)[i] : 0,
+        badge: hasMini ? badgeNeedOf(wi)[i] : 0
       };
     });
     const upgrades = UP_TIERS.map((t, k) => ({
       id: 'u' + k,
-      name: UP_NAMES[wi][k],
+      name: upsOf(wi)[k],
       desc:
         k === 1
           ? '每秒 +' + t.amount + ' 星尘 · 每升 1 级多 1 架采集无人机（最多 8 架亮相）'
           : upDesc(t, gain),
-      base: Math.round(t.base * need0),
+      base: Math.round(t.base * need0 * lawPrice),
       growth: t.growth,
       max: t.max,
       kind: t.kind,
       amount: t.amount
     }));
-    const assets = ASSET_SETS[wi].map((a, k) => ({
+    const assets = assetsOf(wi).map((a, k) => ({
       id: 'a' + k,
       name: a.name,
       icon: a.icon,
-      base: Math.max(1, Math.round(dust8 * ASSET_COST_SHARE[k])),
+      base: Math.max(1, Math.round(dust8 * ASSET_COST_SHARE[k] * lawPrice)),
       growth: 1,
       max: ASSET_MAX,
       rep: Math.max(1, Math.round(rep8 * ASSET_REP_SHARE[k]))
@@ -590,10 +682,12 @@
     return {
       name: meta.name,
       emoji: meta.emoji,
+      law: meta.law || '',
+      uni2: !!meta.law,
       gain: gain,
       need0: need0,
       gate: Math.round(DUST_NEED(8, meta) * 0.25),
-      resoNeed: hasReso ? RESO_SETS[wi] : RESO_SETS[wi].map(() => 0),
+      resoNeed: hasReso ? resoOf(wi) : resoOf(wi).map(() => 0),
       ranks: ranks,
       upgrades: upgrades,
       assets: assets,
@@ -798,6 +892,12 @@
     },
     idle: { core: 0, auto: 0, report: null },
     stats: { trades: 0, exps: 0, miniDust: 0, stockProfit: 0, idleDust: 0 },
+    // ===== 第二宇宙（跨星球、跨宇宙保留）=====
+    ver: 2, // 存档结构版本：2 = 八颗星球 + 第二宇宙
+    shard: 0, // 宇宙碎片
+    tal: { prod: 0, click: 0, offline: 0 }, // 天赋等级
+    colony: {}, // 第二宇宙每颗星球的殖民等级 { 世界序号: 等级 }
+    cleared2: false, // 第二宇宙是否通关
     // 每颗星球的独立进度：{ 星球序号: { levels, assets, rank, total, ... } }
     // 跃迁时把旧星球存进来、从新星球取出来，任何两个星球都不共用一份数据。
     pdata: {}
@@ -840,6 +940,9 @@
     resoRoot: $('reso'),
     resoHint: $('resoHint'),
     worlds: $('worlds'),
+    uniTip: $('uniTip'),
+    uniStats: $('uniStats'),
+    uniActions: $('uniActions'),
     achs: $('achs'),
     gachs: $('gachs'),
     achCount: $('achCount'),
@@ -1055,9 +1158,37 @@
     Math.pow(RANK_CLICK, state.rank) *
     resoMult() *
     sysMult() *
-    buffClick();
+    buffClick() *
+    lawClickMul() *
+    talentClickMul();
   const cpsClickPower = () => cps() * CLICK_CPS * buffClick();
   const clickPower = () => baseClickPower() + cpsClickPower();
+
+  /* ---- 第二宇宙：法则 / 殖民 / 宇宙天赋 ----
+     全部只做乘区，不改基础公式；第一宇宙 lawOf() 返回空，所有倍率都是 1。 */
+  const isU2 = () => state.world >= UNI2_FIRST;
+  const lawId = () => (isU2() && W().law) || '';
+  const tideMul = () =>
+    0.35 + 0.775 * (1 + Math.sin((Date.now() / 1000) * ((Math.PI * 2) / 45)));
+  const colonyLevel = () => num(state.colony && state.colony[state.world]);
+  const colonyMul = () =>
+    isU2() ? 1 + (lawId() === 'colony' ? 0.24 : 0.12) * colonyLevel() : 1;
+  const talentProdMul = () => 1 + 0.08 * num(state.tal && state.tal.prod);
+  const talentClickMul = () => 1 + 0.15 * num(state.tal && state.tal.click);
+  const talentOfflineMul = () => 1 + 0.06 * num(state.tal && state.tal.offline);
+  const lawCpsMul = () => {
+    if (!isU2()) return 1;
+    const l = lawId();
+    let m = 1;
+    if (l === 'gravity') m = 3;
+    else if (l === 'entropy') m = 3.5;
+    else if (l === 'mirror') m = 2.6;
+    else if (l === 'negentropy') m = 0.8;
+    else if (l === 'colony') m = 1.2;
+    else if (l === 'tide') m = tideMul();
+    return m * colonyMul();
+  };
+  const lawClickMul = () => (lawId() === 'gravity' ? 0.4 : 1);
 
   const cps = () =>
     sumUp('cps') *
@@ -1066,7 +1197,9 @@
     (1 + state.rank * RANK_CPS) *
     resoMult() *
     sysMult() *
-    buffCps();
+    buffCps() *
+    lawCpsMul() *
+    talentProdMul();
 
   const critChance = () => Math.min(CRIT_CAP, sumUp('crit') + buffCritAdd());
 
@@ -1340,12 +1473,21 @@
     }
     if (d && d.boardScore != null) delete d.boardScore;
     const base = newState();
+    // 存档版本 1（十颗星球时代）里 8/9 是幻梦/时序，现在 8 以后是第二宇宙；
+    // 老档的 8/9 一律并回第 8 颗终焉，否则会被当成「引力星/熵增星」。
+    const oldVer = num(d.ver);
+    let wi = num(d.world);
+    if (!oldVer && wi > 7) wi = 7;
     state = Object.assign(base, {
+      cleared2: !!d.cleared2,
+      shard: num(d.shard),
+      tal: Object.assign({ prod: 0, click: 0, offline: 0 }, d.tal || {}),
+      colony: Object.assign({}, d.colony || {}),
       dust: num(d.dust),
       total: num(d.total),
       clicks: num(d.clicks),
       wclicks: d.wclicks != null ? num(d.wclicks) : num(d.clicks),
-      world: clamp(num(d.world), 0, WORLDS.length - 1),
+      world: clamp(wi, 0, WORLDS.length - 1),
       rank: 0,
       worldDone: false,
       reso: clamp(num(d.reso), 0, RESO_MAX),
@@ -1422,7 +1564,20 @@
     const pd = d.pdata && typeof d.pdata === 'object' ? d.pdata : {};
     // 老存档兼容：第一宇宙从 10 颗压到 8 颗，幻梦(7)/时序(8) 已删除，
     // 终焉从 9 挪到 7。把老档里终焉的进度搬到新位置，别让打过的白打。
-    if (pd[9] && typeof pd[9] === 'object') pd[7] = pd[9];
+    // 只有版本 1 的存档才需要搬；新存档里的 9 是第二宇宙的熵增星。
+    if (!oldVer) {
+      if (pd[9] && typeof pd[9] === 'object') pd[7] = pd[9];
+      delete pd[8];
+      delete pd[9];
+      if (state.stocks && state.stocks.capBest) {
+        delete state.stocks.capBest[8];
+        delete state.stocks.capBest[9];
+      }
+      if (state.pets && state.pets.powerBest) {
+        delete state.pets.powerBest[8];
+        delete state.pets.powerBest[9];
+      }
+    }
     for (let i = 0; i <= state.world; i++) {
       const p = pd[i] || pd[String(i)];
       if (p && typeof p === 'object') state.pdata[i] = p;
@@ -1451,7 +1606,8 @@
         state.resoLastAt = Date.now();
       }
       const idleRate = Math.min(1, 0.55 + state.idle.core * 0.025);
-      const gain = ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate;
+      const gain =
+        ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate * talentOfflineMul();
       if (away > 60000 && gain >= 1) {
         state.dust += gain;
         state.total += gain;
@@ -2308,11 +2464,25 @@
     Object.keys(panels).forEach(k => {
       if (panels[k]) panels[k].classList.toggle('active', k === name);
     });
+    if (name === 'play') renderUni();
   }
 
   tabs.forEach(t => {
     t.addEventListener('click', () => switchTab(t.dataset.tab));
   });
+
+  // 宇宙面板：事件委托，避免每次刷新 innerHTML 都重新绑一堆监听
+  if (el.uniActions) {
+    el.uniActions.addEventListener('click', e => {
+      const b = e.target.closest('button[data-uni]');
+      if (!b) return;
+      const act = b.dataset.uni;
+      if (act === 'colony') upgradeColony();
+      else if (act === 'enter') enterUni2();
+      else if (act === 'switch') switchUni();
+      else if (act.indexOf('tal:') === 0) buyTalent(act.slice(4));
+    });
+  }
 
   /* 玩法按星球逐步开放：没解锁的标签页直接藏起来，
      当前停在被锁的页面上就退回「升级」。 */
@@ -2515,6 +2685,12 @@
   function buildWorldCards() {
     el.worlds.innerHTML = '';
     WORLDS.forEach((w, i) => {
+      if (i === UNI2_FIRST) {
+        const sep = document.createElement('li');
+        sep.className = 'world-sep';
+        sep.innerHTML = '🌌 第二宇宙 · 法则扭曲';
+        el.worlds.appendChild(sep);
+      }
       const li = document.createElement('li');
       li.className = 'world-card' + (i === state.world ? ' on' : '');
       li.innerHTML =
@@ -2555,14 +2731,19 @@
     const w = WORLDS[i];
 
     el.pvName.textContent = w.emoji + ' ' + w.name;
+    if (w.law && LAWS[w.law]) {
+      el.pvName.textContent += ' · ' + LAWS[w.law].name;
+    }
     el.pvDesc.textContent =
-      i === state.world
+      (w.law && LAWS[w.law] ? LAWS[w.law].desc + '\n' : '') +
+      (i === state.world
         ? '这里就是你现在的家。每升一个身份，星尘门槛乘 ' + w.ranks.length + ' 级递增曲线。'
         : i < state.world
           ? '已经点亮过的星球，可以回头看看它现在的天气。'
-          : '跃迁到这里后，本星球的星尘、升级、资产、共振层数都会清零，从这颗星球重新发育。';
+          : '跃迁到这里后，本星球的星尘、升级、资产、共振层数都会清零，从这颗星球重新发育。');
 
-    const petN = window.DDPets && DDPets.PETS[i] ? DDPets.PETS[i].length : 0;
+    const petN =
+      window.DDPets && DDPets.PETS[i % DDPets.PETS.length] ? DDPets.PETS[i % DDPets.PETS.length].length : 0;
     el.pvFacts.innerHTML =
       '<div><b>' +
       fmt(w.need0) +
@@ -2691,6 +2872,8 @@
       if (rankReqOK(state.rank)) {
         state.rank += 1;
         state.dust *= 2;
+        // 第二宇宙：每晋升一个身份给 1 枚宇宙碎片
+        if (isU2()) state.shard = num(state.shard) + 1;
         promoted = r;
         count += 1;
       } else {
@@ -2733,9 +2916,24 @@
   function onWorldDone() {
     checkAchs();
     if (isLastWorld()) {
+      if (isU2()) {
+        if (!state.cleared2) {
+          state.cleared2 = true;
+          state.shard = num(state.shard) + 20;
+        }
+        save();
+        setTimeout(() => showClear('u2'), 800);
+      } else {
+        state.cleared = true;
+        save();
+        setTimeout(() => showClear('u1'), 800);
+      }
+    } else if (!isU2() && state.world === UNI2_FIRST - 1 && !state.cleared) {
+      // 第一宇宙最后一颗（终焉）刷满：这是第一宇宙的通关
       state.cleared = true;
       save();
-      setTimeout(showClear, 800);
+      spawnConfetti(80);
+      setTimeout(() => showClear('u1'), 800);
     } else {
       save();
       spawnConfetti(60);
@@ -2780,6 +2978,11 @@
     // 跃迁按钮在模态里，点完焦点留在按钮上会让新世界的键盘全部失效
     const act = document.activeElement;
     if (act && act !== document.body && typeof act.blur === 'function') act.blur();
+    if (next.uni2) {
+      state.shard = num(state.shard) + 2;
+      save();
+      toast('🌌 宇宙碎片 +2（累计 ' + state.shard + '）', 2600);
+    }
     const fresh = Object.keys(FEAT_MIN).filter(k => FEAT_MIN[k] === state.world);
     try {
       if (window.DDFX) DDFX.sfx.world();
@@ -2825,19 +3028,24 @@
     }, 4200);
   }
 
-  function showClear() {
-    el.clearEmoji.textContent = '🏆';
-    el.clearTitle.textContent = '恭喜通关全部星球！';
-    el.clearSub.textContent = '从一粒尘埃到宇宙之王，八颗星球都被你点亮了。';
+  let clearMode = '';
+  function showClear(mode) {
+    clearMode = mode || 'u1';
+    const u2 = clearMode === 'u2';
+    el.clearEmoji.textContent = u2 ? '🌌' : '🏆';
+    el.clearTitle.textContent = u2 ? '第二宇宙通关！' : '第一宇宙通关！';
+    el.clearSub.textContent = u2
+      ? '六条法则都被你踩在脚下。宇宙之外，还有宇宙之外的宇宙。'
+      : '从一粒尘埃到宇宙之王，八颗星球都被你点亮了。';
 
     const mins = Math.max(1, Math.floor((Date.now() - state.startedAt) / 60000));
     el.clearStats.innerHTML =
       '<div><b>' +
-      WORLDS.length +
+      (u2 ? 6 : 8) +
       '</b>星球</div>' +
       '<div><b>' +
-      fmt(state.clicks) +
-      '</b>总点击</div>' +
+      fmt(state.shard) +
+      '</b>宇宙碎片</div>' +
       '<div><b>' +
       fmt(state.stats.trades) +
       '</b>交易</div>' +
@@ -2845,8 +3053,163 @@
       mins +
       ' 分钟</b>用时</div>';
 
+    const uniBtn = $('clearUni');
+    if (uniBtn) uniBtn.classList.toggle('hidden', u2);
     spawnConfetti(90);
     el.clear.classList.remove('hidden');
+  }
+
+  /* ---- 第二宇宙：殖民 / 宇宙碎片 / 天赋 ---- */
+  const COLONY_MAX = 5;
+  const colonyCost = () =>
+    Math.round(W().need0 * 0.6 * Math.pow(colonyLevel() + 1, 2.4) * (lawId() === 'colony' ? 0.85 : 1));
+  const TALENTS = [
+    { id: 'prod', name: '宇宙增殖', desc: '全局产出 +8% / 级' },
+    { id: 'click', name: '星尘之触', desc: '点击收益 +15% / 级' },
+    { id: 'offline', name: '长眠采集', desc: '离线效率 +6% / 级' }
+  ];
+  const talentCost = id => 1 + Math.floor(num(state.tal && state.tal[id]) / 2);
+
+  function upgradeColony() {
+    if (!isU2()) return;
+    const lv = colonyLevel();
+    if (lv >= COLONY_MAX) return toast('这颗星球已经殖民满级了');
+    const c = colonyCost();
+    if (state.dust < c) return toast('星尘不够，需要 ' + fmt(c));
+    state.dust -= c;
+    state.colony = state.colony || {};
+    state.colony[state.world] = lv + 1;
+    state.shard = num(state.shard) + 2;
+    toast(
+      '🛰️ 殖民等级 ' + (lv + 1) + ' · 产出 +' + (lawId() === 'colony' ? 24 : 12) * (lv + 1) + '% · 宇宙碎片 +2',
+      3000
+    );
+    renderUni();
+    save();
+  }
+
+  function buyTalent(id) {
+    state.tal = Object.assign({ prod: 0, click: 0, offline: 0 }, state.tal || {});
+    const lv = num(state.tal[id]);
+    if (lv >= 10) return toast('这个天赋已经满级');
+    const c = talentCost(id);
+    if (num(state.shard) < c) return toast('宇宙碎片不够，需要 ' + c);
+    state.shard -= c;
+    state.tal[id] = lv + 1;
+    toast('🌌 天赋「' + (TALENTS.find(t => t.id === id) || {}).name + '」+1', 2200);
+    renderUni();
+    save();
+  }
+
+  function renderUni() {
+    if (!el.uniTip || !el.uniStats) return;
+    if (!isU2()) {
+      el.uniTip.innerHTML = state.cleared
+        ? '第一宇宙已经通关，终焉星球上出现了一条通往第二宇宙的裂缝。'
+        : '通关第一宇宙（八颗星球全部身份刷满）后解锁：六颗星球各带一条改变打法的「法则」。';
+      el.uniStats.innerHTML = '<div><b>' + fmt(state.shard) + '</b><span>宇宙碎片</span></div>';
+      const canEnter = state.cleared && state.world === UNI2_FIRST - 1 && state.worldDone;
+      el.uniActions.innerHTML = canEnter
+        ? '<button data-uni="switch" type="button">🌌 奇点跃迁 · 进入第二宇宙</button>'
+        : '';
+      return;
+    }
+    const l = LAWS[lawId()];
+    el.uniTip.innerHTML = l ? '<b>' + l.icon + ' ' + l.name + '</b>　' + l.desc : '第二宇宙';
+    el.uniStats.innerHTML =
+      '<div><b>' + fmt(state.shard) + '</b><span>宇宙碎片</span></div>' +
+      '<div><b>' + colonyLevel() + '/' + COLONY_MAX + '</b><span>殖民等级</span></div>' +
+      '<div><b>' + num(state.tal.prod) + '/' + num(state.tal.click) + '/' + num(state.tal.offline) +
+      '</b><span>天赋 产/点/挂</span></div>';
+    let html = '<button data-uni="switch" type="button">🔁 回到第一宇宙</button>';
+    if (colonyLevel() < COLONY_MAX) {
+      html +=
+        '<button data-uni="colony" type="button">🛰️ 升级殖民 · ' + fmt(colonyCost()) + ' 星尘</button>';
+    } else {
+      html += '<button type="button" disabled>🛰️ 殖民已满级</button>';
+    }
+    TALENTS.forEach(t => {
+      const lv = num(state.tal && state.tal[t.id]);
+      html +=
+        '<button data-uni="tal:' + t.id + '" type="button"' + (lv >= 10 ? ' disabled' : '') + '>' +
+        t.name + ' ' + lv + '/10 · ' + (lv >= 10 ? '满级' : talentCost(t.id) + ' 碎片') + '</button>';
+    });
+    el.uniActions.innerHTML = html;
+  }
+
+  // 从终焉星球跳进第二宇宙（不要求攒够 gate，身份全满就够）
+  function enterUni2() {
+    if (isU2()) return;
+    if (state.world !== UNI2_FIRST - 1 || !state.worldDone) {
+      toast('先把第一宇宙最后一颗星球身份刷满');
+      return;
+    }
+    stashPlanet();
+    state.world = UNI2_FIRST;
+    // 进入第二宇宙不清钱包：玩家在两个宇宙之间来回切时会带着干粮，
+    // 免得上上下下反复把星尘丢光。
+    loadPlanet(state.world);
+    clickStamps.length = 0;
+    pendingGain = 0;
+    comboBreak();
+    applyWorld();
+    if (state.stocks) {
+      if (!state.stocks.base || typeof state.stocks.base !== 'object') state.stocks.base = {};
+      state.stocks.base[state.world] = capital();
+    }
+    if (window.DDScene) window.DDScene.setWorld(state.world);
+    else scene.setWorld(state.world);
+    buildUpgrades();
+    buildAssets();
+    buildRanks();
+    buildAchs();
+    buildWorldCards();
+    state.shard = num(state.shard) + 2;
+    save();
+    render();
+    doFlash();
+    checkAchs();
+    if (window.DDPets) DDPets.onWorldEnter();
+    if (!buffOf()) setTimeout(offerBuff, 900);
+    clearMode = '';
+    el.clear.classList.add('hidden');
+    el.confetti.innerHTML = '';
+    try {
+      if (window.DDFX) DDFX.sfx.world();
+    } catch (_) {}
+    toast('🌌 奇点跃迁 · 抵达「引力星」\n法则：' + LAWS.gravity.desc, 4200);
+  }
+
+  // 两个宇宙之间来回切：进度都按星球存在 pdata 里，不会互相覆盖
+  function switchUni() {
+    if (!isU2()) {
+      if (!state.cleared) return toast('打通第一宇宙之后才能去第二宇宙');
+      return enterUni2();
+    }
+    stashPlanet();
+    state.world = UNI2_FIRST - 1;
+    loadPlanet(state.world);
+    clickStamps.length = 0;
+    pendingGain = 0;
+    comboBreak();
+    applyWorld();
+    if (state.stocks) {
+      if (!state.stocks.base || typeof state.stocks.base !== 'object') state.stocks.base = {};
+      state.stocks.base[state.world] = capital();
+    }
+    scene.setWorld(state.world);
+    buildUpgrades();
+    buildAssets();
+    buildRanks();
+    buildAchs();
+    buildWorldCards();
+    renderUni();
+    save();
+    render();
+    doFlash();
+    if (window.DDPets) DDPets.onWorldEnter();
+    const fresh = Object.keys(FEAT_MIN).filter(k => FEAT_MIN[k] === state.world);
+    toast('🌍 回到第一宇宙「' + W().name + '」' + (fresh.length ? '' : ''), 2600);
   }
 
   /* ===================== 9. 星核共振 ===================== */
@@ -3582,7 +3945,10 @@
   $('clearOk').addEventListener('click', () => {
     el.clear.classList.add('hidden');
     el.confetti.innerHTML = '';
+    clearMode = '';
   });
+  const clearUniBtn = $('clearUni');
+  if (clearUniBtn) clearUniBtn.addEventListener('click', () => enterUni2());
 
   el.pvCancel.addEventListener('click', closePreview);
 
@@ -3707,12 +4073,19 @@
   checkRanks();
   checkAchs();
 
-  if (state.worldDone && isLastWorld() && !state.cleared) {
+  if (state.worldDone && state.world === UNI2_FIRST - 1 && !state.cleared) {
     state.cleared = true;
     save();
     checkAchs();
-    setTimeout(showClear, 700);
+    setTimeout(() => showClear('u1'), 700);
   }
+  if (state.worldDone && isLastWorld() && !state.cleared2) {
+    state.cleared2 = true;
+    save();
+    checkAchs();
+    setTimeout(() => showClear('u2'), 700);
+  }
+  renderUni();
 
   // 天气：先用缓存/模拟，再后台拉实时
   const cached = readWxCache();
@@ -3758,6 +4131,10 @@
       state.dust += gain;
       state.total += gain;
       pendingGain += gain;
+    }
+    // 熵增法则：每秒烧掉 0.5% 手上的星尘（累计星尘不减，只烧钱包）
+    if (lawId() === 'entropy' && state.dust > 0) {
+      state.dust *= Math.pow(0.995, 0.1);
     }
 
     if (combo > 0 && performance.now() - comboAt > CHAIN_WINDOW) comboBreak();
@@ -3824,6 +4201,15 @@
       render();
     },
     switchTab: switchTab,
+    // 第二宇宙
+    laws: LAWS,
+    enterUni2: enterUni2,
+    switchUni: switchUni,
+    upgradeColony: upgradeColony,
+    buyTalent: buyTalent,
+    lawId: lawId,
+    colonyLevel: colonyLevel,
+    renderUni: renderUni,
     // 登录门收起、跃迁等场景调用：把焦点从输入框上摘掉，让键盘继续能连点
     releaseKeys: blurField,
     addDust: function (n) {
