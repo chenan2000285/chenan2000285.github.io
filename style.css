@@ -3659,3 +3659,79 @@ body.u2 #reso {
   color: var(--acc2, #e6ddff);
   font-size: 12px;
 }
+
+/* ===== 玩家建议弹窗 ===== */
+.fb-modal {
+  z-index: 130;
+}
+
+.fb-box h2 {
+  margin-bottom: 8px;
+}
+
+.fb-text {
+  display: block;
+  width: 100%;
+  min-height: 118px;
+  box-sizing: border-box;
+  margin: 10px 0 6px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.fb-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 11.5px;
+  color: #a2937c;
+}
+
+.fb-warn {
+  color: #e0908f;
+  text-align: right;
+  line-height: 1.5;
+}
+
+.fb-admin-head {
+  margin: 14px 0 8px;
+}
+
+.fb-list {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.fb-item {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.fb-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  color: #a2937c;
+}
+
+.fb-item-head b {
+  color: #e8dcc8;
+  font-size: 13px;
+}
+
+.fb-item p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #d6c9b0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

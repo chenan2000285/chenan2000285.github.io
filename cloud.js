@@ -432,6 +432,7 @@
           loadAdmin();
         }
         loadBoard();
+        checkFeedback();
       } catch (e) {
         status('连不上服务器，稍后再试', 'off');
       }
@@ -592,6 +593,7 @@
         $('adminBox') && $('adminBox').classList.remove('hidden');
         loadAdmin();
       }
+      checkFeedback();
     } catch (e) {
       status('连不上服务器，稍后自动重试', 'off');
     }
@@ -804,6 +806,12 @@
     // 一键清空只给作者：管理员只能做加法，连按钮都不显示
     const tools = $('adAuthorTools');
     if (tools) tools.classList.toggle('hidden', role !== 'author');
+
+    const fbBtn = $('fbLoad');
+    if (fbBtn && !fbBtn.dataset.bound) {
+      fbBtn.dataset.bound = '1';
+      fbBtn.addEventListener('click', loadFeedback);
+    }
 
     const bS = $('adClearScores');
     if (bS && !bS.dataset.bound) {
@@ -1075,6 +1083,153 @@
       }
       row.appendChild(acts);
       box.appendChild(row);
+    });
+  }
+
+  /* ---------- 玩家建议：每个账号强制提一次 ---------- */
+  const FB_DONE = 'aiweb.clicker.fb.';
+  let fbShown = false;
+  let fbBound = false;
+
+  function fbDone() {
+    try {
+      return localStorage.getItem(FB_DONE + (myName() || '').toLowerCase()) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+  function fbMarkDone() {
+    try {
+      localStorage.setItem(FB_DONE + (myName() || '').toLowerCase(), '1');
+    } catch (e) {}
+  }
+
+  // 按字符数算，和服务器端 char_length 一致（中文一个字算一个）
+  function fbLen(v) {
+    return v ? Array.from(v).length : 0;
+  }
+
+  function fbSync() {
+    const t = $('fbText');
+    const btn = $('fbSend');
+    const cnt = $('fbCount');
+    if (!t || !btn) return;
+    const n = fbLen(t.value.trim());
+    if (cnt) cnt.textContent = n + ' / 50 字' + (n >= 50 ? ' ✓' : '');
+    btn.disabled = n < 50;
+    btn.textContent = n >= 50 ? '提交建议' : '提交建议（至少 50 字）';
+  }
+
+  function openFeedback() {
+    const m = $('fbModal');
+    if (!m || fbShown) return;
+    fbShown = true;
+    if (!fbBound) {
+      fbBound = true;
+      const t = $('fbText');
+      if (t) t.addEventListener('input', fbSync);
+      const btn = $('fbSend');
+      if (btn) btn.addEventListener('click', () => submitFeedback());
+      const tip = $('fbTip');
+      if (tip) tip.textContent = '提交后即可开始游戏 · 每个账号只需提一次';
+    }
+    m.classList.remove('hidden');
+    fbSync();
+    const t = $('fbText');
+    if (t) {
+      try {
+        t.focus();
+      } catch (e) {}
+    }
+  }
+
+  function closeFeedback() {
+    const m = $('fbModal');
+    if (m) m.classList.add('hidden');
+    fbShown = false;
+  }
+
+  async function submitFeedback() {
+    const t = $('fbText');
+    const btn = $('fbSend');
+    const tip = $('fbTip');
+    if (!t || !btn) return;
+    const body = t.value.trim();
+    const n = fbLen(body);
+    if (n < 50) {
+      if (tip) tip.textContent = '还差 ' + (50 - n) + ' 字，至少 50 字才能提交';
+      return;
+    }
+    btn.disabled = true;
+    if (tip) tip.textContent = '提交中…';
+    let res = null;
+    try {
+      res = await rpc('api_feedback_submit', { p_token: tok(), p_body: body });
+    } catch (e) {}
+    if (res && res.ok) {
+      fbMarkDone();
+      closeFeedback();
+      toast('🙏 建议已收到，谢谢你');
+      return;
+    }
+    btn.disabled = false;
+    const why = (res && res.reason) || '网络问题';
+    if (tip)
+      tip.textContent =
+        why === 'too_short'
+          ? '字数不够，至少要 50 字'
+          : why === 'need_login'
+            ? '登录已过期，重新登录后再提交'
+            : '提交失败：' + why + '，再试一次';
+  }
+
+  // 登录成功后问服务器：这个账号提过建议没有
+  async function checkFeedback() {
+    if (!ready() || !cloudOn || !tok() || fbDone()) return;
+    let res = null;
+    try {
+      res = await rpc('api_feedback_pending', { p_token: tok() });
+    } catch (e) {}
+    // 后端还没跑 feedback.sql 时安静跳过，绝不把玩家挡在游戏外面
+    if (!res || !res.ok) return;
+    if (res.pending) setTimeout(openFeedback, 900);
+  }
+
+  async function loadFeedback() {
+    const box = $('fbList');
+    if (!box) return;
+    box.classList.remove('hidden');
+    box.innerHTML = '<p class="panel-tip small">读取中…</p>';
+    let res = null;
+    try {
+      res = await rpc('api_feedback_list', { p_token: tok() });
+    } catch (e) {}
+    if (!res || !res.ok) {
+      box.innerHTML = '<p class="panel-tip small">' + ((res && res.reason) || '读取失败') + '</p>';
+      return;
+    }
+    const rows = res.rows || [];
+    const btn = $('fbLoad');
+    if (btn) btn.textContent = '📝 玩家建议（' + rows.length + '）';
+    if (!rows.length) {
+      box.innerHTML = '<p class="panel-tip small">还没有人提交建议</p>';
+      return;
+    }
+    box.innerHTML = '';
+    rows.forEach(r => {
+      const div = document.createElement('div');
+      div.className = 'fb-item';
+      const head = document.createElement('div');
+      head.className = 'fb-item-head';
+      const nm = document.createElement('b');
+      nm.textContent = r.name || '（无名）';
+      const at = document.createElement('span');
+      at.textContent = r.at || '';
+      head.append(nm, at);
+      const p = document.createElement('p');
+      p.textContent = r.body || '';
+      div.append(head, p);
+      box.appendChild(div);
     });
   }
 
