@@ -1726,6 +1726,96 @@ body[data-world='7'] {
 }
 
 /* ============================================================
+   宇宙织机（第二宇宙四流）
+   ============================================================ */
+.loom {
+  position: relative;
+  border: 1px solid rgba(140, 180, 255, 0.14);
+  border-radius: 16px;
+  padding: 10px 12px 11px;
+  background: linear-gradient(180deg, rgba(90, 130, 220, 0.09), rgba(0, 0, 0, 0.18));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.loom.hidden {
+  display: none;
+}
+.loom-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.loom-title {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: #dbe6ff;
+}
+.loom-power {
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: #9fb4e8;
+  font-variant-numeric: tabular-nums;
+}
+.loom-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.loom-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+  font-size: 11.5px;
+  color: #c7d2ea;
+  padding: 3px 0;
+}
+.loom-row .loom-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.loom-row .loom-num {
+  font-variant-numeric: tabular-nums;
+  color: #8fa3c8;
+  font-size: 11px;
+}
+.loom-bar {
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+.loom-bar i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #4d7bd6, #9ec2ff);
+  transition: width 0.25s linear;
+}
+.loom-row.warn .loom-bar i {
+  background: linear-gradient(90deg, #d69a4d, #ffd08a);
+}
+.loom-row.full .loom-bar i {
+  background: linear-gradient(90deg, #d65d4d, #ff9c8a);
+}
+.loom-row.star .loom-bar {
+  display: none;
+}
+.loom-tip {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #7f8db0;
+}
+
+/* ============================================================
    扩展系统：股市 / 舰队 / 小游戏 / 挂机
    ============================================================ */
 

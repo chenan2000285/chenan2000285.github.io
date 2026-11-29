@@ -455,12 +455,13 @@
     { name: '曜金星球', emoji: '💰', need0: 40000, ratio: 5.7 },
     { name: '终焉星球', emoji: '♾️', need0: 90000, ratio: 6.05 },
     // ---- 第二宇宙 ----
-    { name: '引力星', emoji: '🌑', need0: 150000, ratio: 6.2, law: 'gravity' },
-    { name: '熵增星', emoji: '🔥', need0: 380000, ratio: 6.25, law: 'entropy' },
-    { name: '潮汐星', emoji: '🌊', need0: 950000, ratio: 6.3, law: 'tide' },
-    { name: '镜像星', emoji: '🪞', need0: 2400000, ratio: 6.35, law: 'mirror' },
-    { name: '逆熵星', emoji: '❄️', need0: 6000000, ratio: 6.4, law: 'negentropy' },
-    { name: '殖民星', emoji: '🛰️', need0: 15000000, ratio: 6.45, law: 'colony' }
+    // 第二宇宙的规模系数每颗星 ×100：到了这里，最基础的单位都是「京」起步
+    { name: '引力星', emoji: '🌑', need0: 1e8, ratio: 6.2, law: 'gravity' },
+    { name: '熵增星', emoji: '🔥', need0: 1e10, ratio: 6.25, law: 'entropy' },
+    { name: '潮汐星', emoji: '🌊', need0: 1e12, ratio: 6.3, law: 'tide' },
+    { name: '镜像星', emoji: '🪞', need0: 1e14, ratio: 6.35, law: 'mirror' },
+    { name: '逆熵星', emoji: '❄️', need0: 1e16, ratio: 6.4, law: 'negentropy' },
+    { name: '殖民星', emoji: '🛰️', need0: 1e18, ratio: 6.45, law: 'colony' }
   ];
   const UNI2_FIRST = 8;
   const isUni2 = wi => wi >= UNI2_FIRST;
@@ -509,6 +510,60 @@
   const UNI2_RESO = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   const UNI2_BADGE = [0, 0, 0, 0, 0, 8, 12, 17, 23];
   const UNI2_PET = [0, 0, 0, 0, 0, 3000, 7000, 15000, 30000];
+
+  /* ---- 第二宇宙的身份门槛：不看累计星尘，看「每秒等效星尘吞吐」 ----
+     吞吐 = 奇点×10^9 + 反物质×10^6 + 暗物质×10^3，三级一起折算。
+     每颗星起点 ×10，身份之间 ×4~5，第 6 颗末级落在「几千京/秒」这个量级。 */
+  const UNI2_POW0 = [6e12, 6e14, 6e16, 6e18, 6e20, 6e22];
+  // 身份之间的涨幅逐级放缓：前几个身份很快，最后一级才需要认真配平。
+  const UNI2_POW_MUL = [1, 1.4, 2, 2.8, 3.9, 5.4, 7, 9.5, 12];
+  const powNeed = (i, wi2) => Math.round(UNI2_POW0[wi2] * UNI2_POW_MUL[i]);
+
+  /* ---- 第二宇宙的 10 个升级槽：语义整体换掉，槽位数和商店 UI 都不变 ----
+     0 点击、1 星尘产出、2~4 三级转化、5~7 三座仓库、8 全链效率、9 大头产出。
+     转化链是 1000 : 1 : 1 : 2，所以每过一级数字就往上翻三个数量级。 */
+  const LOOM_UP_TIERS = [
+    {
+      name: '宇宙指尖', kind: 'click', amount: 1, base: 0.03, growth: 1.16, max: 600,
+      desc: () => '每次点击 +1 星尘（再乘本星球系数）'
+    },
+    {
+      name: '曲率无人机', kind: 'cps', amount: 1, base: 0.15, growth: 1.12, max: 2500,
+      desc: () => '每秒 +1 星尘 · 每升 1 级多 1 架采集无人机（最多 8 架亮相）'
+    },
+    {
+      name: '凝聚器', kind: 'conv', amount: 0, base: 6, growth: 1.12, max: 800,
+      desc: () => '把自动产出的 80% 压成暗物质（1000 星尘 → 1）；每级 +1 单位/秒，喂不饱就空转'
+    },
+    {
+      name: '湮灭环', kind: 'conv', amount: 0, base: 3, growth: 1.12, max: 800,
+      desc: () => '暗物质 → 反物质（1 : 1）；每级 +1 单位/秒，跟不上凝聚器就把仓堆满'
+    },
+    {
+      name: '奇点炉', kind: 'conv', amount: 0, base: 45, growth: 1.14, max: 400,
+      desc: () => '反物质 → 奇点（2 : 1）；每级 +0.5 奇点/秒，全链最慢的一环'
+    },
+    {
+      name: '溢流阀', kind: 'eat', amount: 0, base: 12, growth: 1.19, max: 400,
+      desc: () => '每级 +0.2% 可转化比例（80% 起，最多 98%）；想更快就把产出往链里推'
+    },
+    {
+      name: '暗物质仓', kind: 'cap', amount: 0, base: 160, growth: 1.2, max: 400,
+      desc: () => '提高暗物质仓储；仓满了凝聚器立刻停摆'
+    },
+    {
+      name: '反物质仓', kind: 'cap', amount: 0, base: 600, growth: 1.21, max: 400,
+      desc: () => '提高反物质仓储；仓满了湮灭环立刻停摆'
+    },
+    {
+      name: '全链效率', kind: 'mult', amount: 0.08, base: 2200, growth: 1.42, max: 120,
+      desc: () => '全部产出 +8%（每级），转化速度也 +12%，配平之后再加它'
+    },
+    {
+      name: '第二宇宙奇点', kind: 'cpsMul', amount: 0.04, base: 2000, growth: 1.13, max: 300,
+      desc: () => '星尘产出 ×1.04（每级，乘算），越往上翻得越猛'
+    }
+  ];
 
   const ranksOf = wi => (isUni2(wi) ? UNI2_RANKS : RANK_SETS[wi]);
   const upsOf = wi => (isUni2(wi) ? UNI2_UPS : UP_NAMES[wi]);
@@ -654,30 +709,54 @@
         rep: Math.round(repNeed(i, meta) * slow * rankRepBoost(b)),
         cap: hasStock && i >= 5 ? Math.round(DUST_NEED(i, meta) * 0.02 * slow) : 0,
         pet: hasPets ? petNeedOf(wi)[i] : 0,
-        badge: hasMini ? badgeNeedOf(wi)[i] : 0
+        badge: hasMini ? badgeNeedOf(wi)[i] : 0,
+        // 第二宇宙专用：这一级要的每秒吞吐（等效星尘/秒）
+        pow: isUni2(wi) ? powNeed(i, wi - UNI2_FIRST) : 0
       };
     });
-    const upgrades = UP_TIERS.map((t, k) => ({
-      id: 'u' + k,
-      name: upsOf(wi)[k],
-      desc:
-        k === 1
-          ? '每秒 +' + t.amount + ' 星尘 · 每升 1 级多 1 架采集无人机（最多 8 架亮相）'
-          : upDesc(t, gain),
-      base: Math.round(t.base * need0 * lawPrice),
-      growth: t.growth,
-      max: t.max,
-      kind: t.kind,
-      amount: t.amount
-    }));
+    // 第二宇宙换成宇宙织机的十项（三级转化 + 三座仓库），第一宇宙原样不动
+    const upgrades = isUni2(wi)
+      ? LOOM_UP_TIERS.map((t, k) => ({
+          id: 'u' + k,
+          name: t.name,
+          desc: t.desc(),
+          base: Math.round(t.base * need0 * lawPrice),
+          growth: t.growth,
+          max: t.max,
+          kind: t.kind,
+          amount: t.amount || 0
+        }))
+      : UP_TIERS.map((t, k) => ({
+          id: 'u' + k,
+          name: upsOf(wi)[k],
+          desc:
+            k === 1
+              ? '每秒 +' + t.amount + ' 星尘 · 每升 1 级多 1 架采集无人机（最多 8 架亮相）'
+              : upDesc(t, gain),
+          base: Math.round(t.base * need0 * lawPrice),
+          growth: t.growth,
+          max: t.max,
+          kind: t.kind,
+          amount: t.amount
+        }));
+    // 第二宇宙的资产按「本星球规模」定价：第 7 件约 1 万倍 need0，
+    // 和玩家在这一颗上能涨到的星尘量级对得上；第一宇宙仍按身份末级折算。
     const assets = assetsOf(wi).map((a, k) => ({
       id: 'a' + k,
       name: a.name,
       icon: a.icon,
-      base: Math.max(1, Math.round(dust8 * ASSET_COST_SHARE[k] * lawPrice)),
+      base: Math.max(
+        1,
+        Math.round(
+          (isUni2(wi) ? need0 * 0.5 * Math.pow(8, k) : dust8 * ASSET_COST_SHARE[k]) * lawPrice
+        )
+      ),
       growth: 1,
       max: ASSET_MAX,
-      rep: Math.max(1, Math.round(rep8 * ASSET_REP_SHARE[k]))
+      rep: Math.max(
+        1,
+        Math.round(isUni2(wi) ? rep8 * 0.0002 * (k + 1) : rep8 * ASSET_REP_SHARE[k])
+      )
     }));
     return {
       name: meta.name,
@@ -897,6 +976,10 @@
     shard: 0, // 宇宙碎片
     tal: { prod: 0, click: 0, offline: 0 }, // 天赋等级
     colony: {}, // 第二宇宙每颗星球的殖民等级 { 世界序号: 等级 }
+    // ===== 宇宙织机：第二宇宙的四流转化链 =====
+    // 星尘（dust 沿用主钱包）→ 暗物质 → 反物质 → 奇点。
+    // dm/am 跟着星球走，跃迁时清空；frag 只做展示，不参与数值。
+    loom: { dm: 0, am: 0, frag: 0, born: 0, peak: 0 },
     cleared2: false, // 第二宇宙是否通关
     // 每颗星球的独立进度：{ 星球序号: { levels, assets, rank, total, ... } }
     // 跃迁时把旧星球存进来、从新星球取出来，任何两个星球都不共用一份数据。
@@ -939,6 +1022,10 @@
     resoBtn: $('resoBtn'),
     resoRoot: $('reso'),
     resoHint: $('resoHint'),
+    loom: $('loom'),
+    loomPower: $('loomPower'),
+    loomList: $('loomList'),
+    loomTip: $('loomTip'),
     worlds: $('worlds'),
     uniTip: $('uniTip'),
     uniStats: $('uniStats'),
@@ -1039,6 +1126,17 @@
      不累加别的星球、不算累计收入，也不补股市浮盈 —— 界面显示多少，榜上就是多少。
      换星球后钱包从 0 重新开始，榜分也跟着下来；服务器那边允许榜分下降。 */
   function boardScore() {
+    // 第二宇宙四流共排：按兑换价把暗物质/反物质/奇点折成等效星尘，和星尘加在一起。
+    // 这样榜上的数字既能横向比，也不会因为玩家把货囤在仓里就凭空掉分。
+    if (isU2()) {
+      const L = loomState();
+      return (
+        (Number(state.dust) || 0) +
+        (Number(L.dm) || 0) * LOOM_RATIO +
+        (Number(L.am) || 0) * LOOM_RATIO ** 2 +
+        (Number(L.frag) || 0) * LOOM_RATIO ** 3
+      );
+    }
     return Number(state.dust) || 0;
   }
 
@@ -1077,6 +1175,11 @@
   function rankReqOK(i) {
     const r = W().ranks[i];
     if (!r) return false;
+    if (isU2()) {
+      // 第二宇宙：星尘只是原料，身份只看整条链的吞吐（历史峰值，掉了不降级）。
+      // 声望/共振/市值/宠物/星章都不再作为门槛，免得「数字到了却卡在别处」。
+      return loomPower() >= (r.pow || 0);
+    }
     if (rankDust() < r.dust) return false;
     if (totalRep() < r.rep) return false;
     // 共振层数会随计时衰减，同样按「曾经达到过的最高层数」判，免得刚推到就被判失败
@@ -1190,6 +1293,108 @@
   };
   const lawClickMul = () => (lawId() === 'gravity' ? 0.4 : 1);
 
+  /* ===================== 宇宙织机（第二宇宙四流） =====================
+     第一宇宙玩的是「攒」，第二宇宙玩的是「配」。
+     四流：星尘(dust) → 暗物质(dm) → 反物质(am) → 奇点(frag)。
+     每过一级放大 LOOM_RATIO 倍，所以数字天然按 3 个数量级一层往上翻。
+
+     两条铁律：
+       1. 转化器只吃「星尘的自动产出」，绝不动玩家钱包里已经攒下的星尘，
+          否则升错设施就会连升级都买不起，直接死锁。
+       2. 暗物质/反物质有仓储上限。上游速率 > 下游速率，仓库迟早满，
+          满了上游停摆、白白浪费产能 —— 玩家必须自己把三级速率对齐。
+     星尘不设硬上限，只在上限之上打损耗折扣，避免卡死。 */
+
+  const LOOM_RATIO = 1000;
+  const LOOM_EAT = 0.8; // 最多拿自动产出的 80% 去转化，留 20% 进钱包
+
+  function loomState() {
+    if (!state.loom || typeof state.loom !== 'object')
+      state.loom = { dm: 0, am: 0, frag: 0, born: 0, peak: 0 };
+    const L = state.loom;
+    L.dm = num(L.dm) || 0;
+    L.am = num(L.am) || 0;
+    L.frag = num(L.frag) || 0;
+    return L;
+  }
+  const loomScale = () => (isU2() ? W().gain : 0);
+  const loomLv = id => (isU2() ? num(state.levels && state.levels[id]) : 0);
+
+  // 各级设施的「每秒转化单位数」。
+  // 基准 U = 星球规模 ×20：玩家把 cps 从 0 拉到满级（约 10^7 × gain）时，
+  // 需要的设施等级刚好从 0 走到 400~500，配平梯度落在一个能操作的范围里。
+  const loomUnit = () => loomScale() * 20;
+  const loomEff = () => 1 + 0.12 * loomLv('u8'); // 全链效率：每级 +12%
+  const loomConv = k => {
+    const lv = loomLv('u' + (1 + k)); // u2/u3/u4 = 凝聚器/湮灭环/奇点炉
+    return lv * loomUnit() * loomEff();
+  };
+  // 奇点炉吃 2 个反物质才出 1 个奇点，越往后越稀有
+  const LOOM_OUT = [1, 1, 0.5];
+
+  // 仓储：u6/u7 是暗物质仓、反物质仓（u5 是溢流阀，不是仓库）。
+  // 每级容量 = 该级转化设施 300 秒的产量，刚好够「配平后不溢出」。
+  const loomCap = k => {
+    const lv = loomLv('u' + (5 + k)); // k=1 → u6 暗物质仓，k=2 → u7 反物质仓
+    return Math.max(0, lv * loomUnit() * 300);
+  };
+  // 溢流阀：能拿多少自动产出去转化（80% 起，每级 +0.2%，封顶 98%）
+  const loomEat = () =>
+    Math.min(0.98, LOOM_EAT + 0.002 * loomLv('u5'));
+
+  /* 每秒结算一次（由主循环按 dt 调用）。
+     顺序从下游往上算：先把下游能力算出来，再决定上游能走多少，
+     这样溢出/空转都能被如实反映。 */
+  function loomFlow(dt) {
+    if (!isU2()) return null;
+    const L = loomState();
+    const s = loomScale();
+    const cap1 = loomCap(1); // 暗物质仓
+    const cap2 = loomCap(2); // 反物质仓
+    const conv1 = loomConv(0); // 星尘 → 暗物质
+    const conv2 = loomConv(1); // 暗物质 → 反物质
+    const conv3 = loomConv(2); // 反物质 → 奇点
+
+    // 1. 星尘 → 暗物质：受「可转化比例」和「暗物质仓剩余」双重限制
+    const dustRate = cps();
+    const dustAvail = Math.min(dustRate * loomEat(), Math.max(0, cap1 - L.dm) * LOOM_RATIO / dt);
+    let c1 = Math.min(conv1, dustAvail / LOOM_RATIO);
+    c1 = Math.max(0, Math.min(c1, (cap1 - L.dm) / dt));
+    const dustUsed = c1 * LOOM_RATIO * dt;
+    L.dm += c1 * dt;
+
+    // 2. 暗物质 → 反物质：受暗物质存量和反物质仓剩余限制
+    let c2 = Math.min(conv2, L.dm / dt, Math.max(0, cap2 - L.am) / dt);
+    c2 = Math.max(0, c2);
+    L.dm -= c2 * dt;
+    L.am += c2 * dt;
+
+    // 3. 反物质 → 奇点：无上限，只看存量
+    let c3 = Math.max(0, Math.min(conv3, L.am / (dt * LOOM_OUT[2])));
+    L.am -= c3 * dt * LOOM_OUT[2];
+    L.frag += c3 * dt;
+
+    const flow = {
+      conv1: c1,
+      conv2: c2,
+      conv3: c3,
+      // 每秒等效星尘吞吐：三级一起折算，身份就看这个
+      power: c3 * LOOM_RATIO ** 3 + c2 * LOOM_RATIO ** 2 + c1 * LOOM_RATIO,
+      dustUsed: dustUsed,
+      dustRate: dustRate,
+      eat: loomEat(),
+      cap1: cap1,
+      cap2: cap2
+    };
+    // 记历史最高吞吐（身份判定用，掉了不算失败）
+    if (flow.power > (L.peak || 0)) L.peak = flow.power;
+    return flow;
+  }
+
+  // 当前（缓存）吞吐，渲染和身份判定都读它
+  let loomLast = null;
+  const loomPower = () => (isU2() ? num(loomState().peak) : 0);
+
   const cps = () =>
     sumUp('cps') *
     (1 + sumUp('mult')) *
@@ -1199,7 +1404,12 @@
     sysMult() *
     buffCps() *
     lawCpsMul() *
-    talentProdMul();
+    talentProdMul() *
+    cpsMulUp();
+
+  // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
+  // 放在 cps() 的乘区末尾，和法则/天赋叠加，不会破坏第一宇宙任何公式。
+  const cpsMulUp = () => (isU2() ? Math.pow(1.04, loomLv('u9')) : 1);
 
   const critChance = () => Math.min(CRIT_CAP, sumUp('crit') + buffCritAdd());
 
@@ -1433,6 +1643,15 @@
     state.resoLastAt = Date.now();
     state.buff = '';
     state.energy = 0;
+    // 宇宙织机的中间产物不跨星球带（只有星尘钱包跨星球），
+    // 换一颗星就是一套新的配平题，旧的暗物质/反物质直接清掉。
+    if (state.loom && typeof state.loom === 'object') {
+      state.loom.dm = 0;
+      state.loom.am = 0;
+      state.loom.frag = 0;
+      state.loom.peak = 0;
+      state.loom.born = Date.now();
+    }
     const p = state.pdata && state.pdata[wi];
     if (!p) return;
     W().upgrades.forEach(u => {
@@ -2520,6 +2739,63 @@
   let achRows = [];
   let gachRows = [];
 
+  /* ---- 宇宙织机面板：四行产能条，只在第二宇宙出现 ---- */
+  let loomRows = [];
+  function buildLoom() {
+    if (!el.loomList) return;
+    loomRows = [];
+    const defs = [
+      { icon: '✨', name: '星尘' },
+      { icon: '🌑', name: '暗物质' },
+      { icon: '⚛️', name: '反物质' },
+      { icon: '🌌', name: '奇点' }
+    ];
+    el.loomList.innerHTML = '';
+    defs.forEach((d, i) => {
+      const li = document.createElement('li');
+      li.className = 'loom-row' + (i === 0 || i === 3 ? ' star' : '');
+      li.innerHTML =
+        '<span class="loom-name">' + d.icon + ' ' + d.name + '</span>' +
+        '<span class="loom-num">0</span>' +
+        '<span class="loom-bar"><i></i></span>';
+      el.loomList.appendChild(li);
+      loomRows.push({
+        num: li.querySelector('.loom-num'),
+        bar: li.querySelector('.loom-bar i'),
+        li: li
+      });
+    });
+  }
+
+  function renderLoom() {
+    if (!el.loom) return;
+    const show = isU2();
+    el.loom.classList.toggle('hidden', !show);
+    if (!show) return;
+    if (!loomRows.length) buildLoom();
+    const L = loomState();
+    const f = loomLast;
+    const vals = [
+      { v: state.dust, cap: 0, rate: f ? f.dustUsed : 0 },
+      { v: L.dm, cap: loomCap(1), rate: f ? f.conv1 : 0 },
+      { v: L.am, cap: loomCap(2), rate: f ? f.conv2 : 0 },
+      { v: L.frag, cap: 0, rate: f ? f.conv3 : 0 }
+    ];
+    for (let i = 0; i < loomRows.length; i++) {
+      const row = loomRows[i];
+      const x = vals[i] || { v: 0, cap: 0, rate: 0 };
+      const pct = x.cap > 0 ? Math.min(100, (x.v / x.cap) * 100) : 0;
+      setText(
+        row.num,
+        fmt(x.v) + (x.cap > 0 ? ' / ' + fmt(x.cap) : '') + ' · +' + fmt(x.rate) + '/秒'
+      );
+      row.bar.style.width = pct.toFixed(1) + '%';
+      row.li.classList.toggle('full', x.cap > 0 && pct >= 99.5);
+      row.li.classList.toggle('warn', x.cap > 0 && pct >= 80 && pct < 99.5);
+    }
+    setText(el.loomPower, '吞吐 ' + fmt(loomPower()) + '/秒');
+  }
+
   function buildUpgrades() {
     // 底部提示：本星球已开放几项，后面还会加
     el.shop.innerHTML = '';
@@ -2614,8 +2890,8 @@
         '<div class="rank-name">' +
         r.name +
         '</div>' +
-        '<div class="rank-req">累计星尘 ' +
-        fmt(r.dust) +
+        '<div class="rank-req">' +
+        (isU2() ? '吞吐 ' + fmt(r.pow || 0) + '/秒' : '累计星尘 ' + fmt(r.dust)) +
         ' · 声望 ' +
         fmt(r.rep) +
         (W().resoNeed && W().resoNeed[i] ? ' · 共振 ' + W().resoNeed[i] + ' 层' : '') +
@@ -3651,6 +3927,7 @@
   function render() {
     applyLocksOnce();
     syncDrones();
+    renderLoom();
     if (panels.play && panels.play.classList.contains('active') && Date.now() - lastUniRender > 800) {
       lastUniRender = Date.now();
       renderUni();
@@ -3667,13 +3944,20 @@
     // 星球条
     el.worldEmoji.textContent = world.emoji;
     el.worldName.textContent = world.name;
-    el.worldSub.textContent =
-      '第 ' +
-      (state.world + 1) +
-      ' 颗 · 星尘门槛 ' +
-      fmt(world.need0) +
-      ' 起 · 累计 ' +
-      fmt(rankDust());
+    el.worldSub.textContent = isU2()
+      ? '第 ' +
+        (state.world + 1) +
+        ' 颗 · 吞吐门槛 ' +
+        fmt((world.ranks[0] || {}).pow || 0) +
+        ' 起 · 当前 ' +
+        fmt(loomPower()) +
+        '/秒'
+      : '第 ' +
+        (state.world + 1) +
+        ' 颗 · 星尘门槛 ' +
+        fmt(world.need0) +
+        ' 起 · 累计 ' +
+        fmt(rankDust());
     el.worldPct.textContent = state.rank + '/' + ranks.length;
 
     // 当前身份
@@ -3700,23 +3984,31 @@
       // 摆在一起就不用猜到底是哪一项没认。
       const rd = rankDust();
       const held = stockHeld();
-      const parts = [];
-      if (Math.abs(state.dust - rd) > Math.max(1e-6, rd * 0.005))
-        parts.push('现金' + fmt(state.dust));
-      if (held > 0) parts.push('股市' + fmt(held));
-      if (Math.abs(state.total - rd) > Math.max(1e-6, rd * 0.005))
-        parts.push('累计' + fmt(state.total));
-      add(
-        rd >= next.dust,
-        '星尘',
-        fmt(rd) + (parts.length ? '(' + parts.join(' · ') + ')' : ''),
-        fmt(next.dust)
-      );
-      add(rep >= next.rep, '声望', fmt(rep), fmt(next.rep));
-      if (needReso > 0) add(resoNow >= needReso, '共振', Math.min(resoNow, needReso), needReso);
-      if (next.cap) add(capitalTop() >= next.cap, '市值', fmt(capitalTop()), fmt(next.cap));
-      if (next.pet) add(petTop() >= next.pet, '宠物', fmt(petTop()), fmt(next.pet));
-      if (next.badge) add(badges() >= next.badge, '星章', badges(), next.badge);
+      if (isU2()) {
+        // 第二宇宙不看星尘，只看整条链的吞吐
+        add(loomPower() >= (next.pow || 0), '吞吐', fmt(loomPower()) + '/秒', fmt(next.pow || 0) + '/秒');
+      } else {
+        const parts = [];
+        if (Math.abs(state.dust - rd) > Math.max(1e-6, rd * 0.005))
+          parts.push('现金' + fmt(state.dust));
+        if (held > 0) parts.push('股市' + fmt(held));
+        if (Math.abs(state.total - rd) > Math.max(1e-6, rd * 0.005))
+          parts.push('累计' + fmt(state.total));
+        add(
+          rd >= next.dust,
+          '星尘',
+          fmt(rd) + (parts.length ? '(' + parts.join(' · ') + ')' : ''),
+          fmt(next.dust)
+        );
+      }
+      // 第二宇宙只认吞吐，其余条件一律不显示、也不判定
+      if (!isU2()) {
+        add(rep >= next.rep, '声望', fmt(rep), fmt(next.rep));
+        if (needReso > 0) add(resoNow >= needReso, '共振', Math.min(resoNow, needReso), needReso);
+        if (next.cap) add(capitalTop() >= next.cap, '市值', fmt(capitalTop()), fmt(next.cap));
+        if (next.pet) add(petTop() >= next.pet, '宠物', fmt(petTop()), fmt(next.pet));
+        if (next.badge) add(badges() >= next.badge, '星章', badges(), next.badge);
+      }
       setHTML(
         el.rankNext,
         (state.rank === 0 ? '首个身份 ' : '下一站 ') + next.name + '：' + items.join(' · ')
@@ -4136,6 +4428,8 @@
       state.total += gain;
       pendingGain += gain;
     }
+    // 四流转化：每秒把产出压成暗物质 → 反物质 → 奇点
+    if (isU2()) loomLast = loomFlow(0.1);
     // 熵增法则：每秒烧掉 0.5% 手上的星尘（累计星尘不减，只烧钱包）
     if (lawId() === 'entropy' && state.dust > 0) {
       state.dust *= Math.pow(0.995, 0.1);
