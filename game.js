@@ -980,27 +980,11 @@
   const rankDust = () => Math.max(state.total, state.dust + stockHeld());
 
   /* ---- 排行榜分数 ----
-     线上榜分以前直接取 state.total，那是「本星球累计真实收入」：
-     跃迁带过来的现金、股市收益、挂机收益都不在里面，
-     于是出现「钱包 6 万亿、榜上 4 万亿」。
-     这里按玩家实际拥有算：各星球累计之和 / 当前星球累计 / 钱包+股市压着的钱，取最大。 */
+     口径：只看「当前这颗星球上现有的星尘」（state.dust，就是主界面那个大数字）。
+     不累加别的星球、不算累计收入，也不补股市浮盈 —— 界面显示多少，榜上就是多少。
+     换星球后钱包从 0 重新开始，榜分也跟着下来；服务器那边允许榜分下降。 */
   function boardScore() {
-    // 排行榜口径：所有星球「赚过的钱」加在一起（每颗星球的累计收入只增不减，
-    // 花掉不会扣）。不拿当前钱包、也不拿股市浮盈去补，那两样不是收入。
-    let sum = 0;
-    let seen = false;
-    const pd = state.pdata;
-    if (pd && typeof pd === 'object') {
-      for (const k in pd) {
-        const p = pd[k];
-        if (p && typeof p === 'object') {
-          sum += Number(p.total) || 0;
-          seen = true;
-        }
-      }
-    }
-    // 当前星球的实时累计可能比快照新一点，取大，免得刚赚完还没落盘就少算
-    return seen ? Math.max(sum, Number(state.total) || 0) : Number(state.total) || 0;
+    return Number(state.dust) || 0;
   }
 
   const petBest = () => {
@@ -3353,9 +3337,9 @@
       stashPlanet();
       prunePlanets();
       const d = JSON.parse(JSON.stringify(state));
-      // 服务器的榜分只认顶层 total（它原本是「本星球累计」），所以上传副本里
-      // 换成「所有星球累计之和」；真实的本星球累计另存 boardTotal，拉档时还原，
-      // 绝不会把本机存档里的 total 改成分数。
+      // 服务器的榜分只认存档顶层 total（它原本是「本星球累计」），所以上传副本里
+      // 换成「当前星球现有的星尘」；真实的本星球累计另存 boardTotal，拉档时还原，
+      // 绝不会把本机存档里的 total 改成榜分。
       try {
         const bs = boardScore();
         d.boardScore = bs;
