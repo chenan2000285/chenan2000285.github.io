@@ -797,7 +797,7 @@ body[data-world='7'] {
   height: 40px;
   flex: 0 0 40px;
   border-radius: 0;
-  background: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.09), transparent 66%);
   box-shadow: none;
 }
 .mini-planet.mini-anomaly::after {
