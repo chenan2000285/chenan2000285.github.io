@@ -3208,8 +3208,7 @@
     render();
     doFlash();
     if (window.DDPets) DDPets.onWorldEnter();
-    const fresh = Object.keys(FEAT_MIN).filter(k => FEAT_MIN[k] === state.world);
-    toast('🌍 回到第一宇宙「' + W().name + '」' + (fresh.length ? '' : ''), 2600);
+    toast('🌍 回到第一宇宙「' + W().name + '」', 2600);
   }
 
   /* ===================== 9. 星核共振 ===================== */
@@ -3648,9 +3647,14 @@
     if (scene && scene.setDrones) scene.setDrones(n);
   }
 
+  let lastUniRender = 0;
   function render() {
     applyLocksOnce();
     syncDrones();
+    if (panels.play && panels.play.classList.contains('active') && Date.now() - lastUniRender > 800) {
+      lastUniRender = Date.now();
+      renderUni();
+    }
     const world = W();
     const ranks = world.ranks;
     const rep = totalRep();
