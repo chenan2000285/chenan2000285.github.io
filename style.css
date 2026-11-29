@@ -3057,3 +3057,209 @@ body.lite *::after {
 .shake {
   animation: ddShake 0.26s ease-out;
 }
+
+/* ============================================================
+   第 4 轮：点击玩法（星尘风暴 / 技能能量 / 流派 / 赌局）
+   ============================================================ */
+
+/* 星尘风暴提示：只提示手动点击翻倍 */
+.storm-chip {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #1a1206;
+  background: linear-gradient(135deg, #ffd66a, #ffb03a);
+  box-shadow: 0 0 18px rgba(255, 190, 80, 0.55);
+  animation: ddStormPulse 1.1s ease-in-out infinite;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.storm-chip b {
+  font-weight: 700;
+}
+@keyframes ddStormPulse {
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+
+/* 技能能量环：满了会呼吸，点一下弹出二选一 */
+.skill-hud {
+  position: absolute;
+  right: 10px;
+  bottom: 92px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.energy-btn {
+  --p: 0%;
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: conic-gradient(var(--acc) 0 var(--p), rgba(255, 255, 255, 0.12) var(--p) 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.2s ease;
+}
+.energy-btn::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: rgba(14, 16, 22, 0.92);
+}
+.energy-btn:active {
+  transform: scale(0.93);
+}
+.energy-btn b {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  color: #e9dfc8;
+  font-variant-numeric: tabular-nums;
+}
+.energy-btn b::after {
+  content: '%';
+  font-size: 9px;
+  opacity: 0.65;
+  margin-left: 1px;
+}
+.energy-btn.full {
+  box-shadow:
+    0 0 0 2px rgba(255, 214, 106, 0.55),
+    0 0 22px rgba(255, 200, 90, 0.55);
+  animation: ddEnergyFull 1.4s ease-in-out infinite;
+}
+@keyframes ddEnergyFull {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+.skill-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 190px;
+}
+.skill-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 20, 28, 0.94);
+  color: #efe3cb;
+  cursor: pointer;
+}
+.skill-choice:active {
+  transform: scale(0.97);
+}
+.skill-choice b {
+  font-size: 13px;
+}
+.skill-choice span {
+  font-size: 11px;
+  opacity: 0.75;
+  line-height: 1.35;
+}
+
+/* 每颗星球开局三选一 */
+.buff-box {
+  max-width: 560px;
+}
+.buff-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.buff-card {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  grid-template-rows: auto auto auto;
+  gap: 2px 12px;
+  align-items: center;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  color: #efe3cb;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    transform 0.1s ease;
+}
+.buff-card:active {
+  transform: scale(0.98);
+}
+.buff-card:hover {
+  border-color: var(--acc);
+}
+.buff-card i {
+  grid-row: 1 / span 3;
+  font-size: 26px;
+  font-style: normal;
+  text-align: center;
+}
+.buff-card b {
+  font-size: 14px;
+}
+.buff-card span {
+  font-size: 12px;
+  opacity: 0.82;
+}
+.buff-card em {
+  font-size: 11px;
+  opacity: 0.5;
+  font-style: normal;
+}
+
+/* 星尘赌局 */
+.risk-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  margin-bottom: 16px;
+}
+.risk-btns {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+.risk-btns button {
+  flex: 1;
+  padding: 9px 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #efe3cb;
+  font-size: 12px;
+  cursor: pointer;
+}
+.risk-btns button:active {
+  transform: scale(0.96);
+}

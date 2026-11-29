@@ -8,7 +8,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=2.2" />
+    <link rel="stylesheet" href="style.css?v=2.3" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -77,6 +77,18 @@
             <em id="comboBonus">+0%</em>
           </div>
           <i class="combo-bar"><s id="comboFill"></s></i>
+        </div>
+
+        <div class="storm-chip hidden" id="stormChip">
+          🌠 星尘风暴 <b id="stormLeft">12</b>s · 点击 ×2
+        </div>
+
+        <div class="skill-hud" id="skillHud">
+          <div class="skill-pop hidden" id="skillPop"></div>
+          <button id="energyBtn" class="energy-btn" type="button" aria-label="技能能量">
+            <i class="energy-ring" id="energyRing"></i>
+            <b id="energyPct">0</b>
+          </button>
         </div>
 
         <div class="stage-foot">
@@ -205,6 +217,20 @@
         <h2 id="idleTitle">挂机</h2>
         <div class="idle-card" id="idleCard"></div>
         <div id="idleClaim"></div>
+
+        <h2>星尘赌局</h2>
+        <div class="risk-card">
+          <p class="panel-tip">
+            押上手上星尘的一部分：<b>50% 翻倍，50% 归零</b>。期望值不赚不亏，赌的就是心跳。
+            冷却 30 秒，赌局跨星球不会清空。
+          </p>
+          <div class="risk-btns">
+            <button data-pct="10" type="button">押 10%</button>
+            <button data-pct="25" type="button">押 25%</button>
+            <button data-pct="50" type="button">押 50%</button>
+          </div>
+          <p class="panel-tip small" id="riskTip">还没赌过</p>
+        </div>
       </section>
 
       <section class="panel" id="panel-leader">
@@ -349,6 +375,12 @@
             ×1.5。派它们出去探索，按真实时间回来给一大笔星尘。
           </li>
           <li>
+            每颗星球落地先<b>三选一挑流派</b>：点石成金（点击 ×2）、潮汐共鸣（探索 ×1.6）、暴击狂人（暴击率
+            +20%）。点星球会攒<b>技能能量</b>，满 100 点按右下角能量环放技能：「星陨如雨」自动连点，「狂热」点击
+            ×3。「玩法」页里还有<b>星尘赌局</b>（50% 翻倍、50% 归零），偶尔天降<b>星尘风暴</b>，12
+            秒内点击 ×2。
+          </li>
+          <li>
             第 6 颗星球起有<b>挂机</b>：关掉页面也按离线效率生产，最多累计 12
             小时；「采集核心」把效率从 55% 拉到 100%。
           </li>
@@ -374,6 +406,17 @@
           点点星球 · 晨安之作 © 2026 · 美术、音效与代码由作者与 AI 辅助共同制作
         </p>
         <button id="guideOk" class="primary" type="button">开始游戏</button>
+      </div>
+    </div>
+
+    <!-- 每颗星球开局：三选一流派 -->
+    <div id="buffModal" class="modal hidden">
+      <div class="modal-box buff-box">
+        <h2 id="buffTitle">这颗星球的流派</h2>
+        <p class="panel-tip">
+          选一张卡，<b>整颗星球生效</b>，跃迁到下一颗星球后可以重新选。三张卡都有代价，没有白拿的。
+        </p>
+        <div class="buff-list" id="buffList"></div>
       </div>
     </div>
 
@@ -502,11 +545,11 @@
     <!-- 脚本用静态标签 + defer：浏览器并行下载、按顺序执行，
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
-    <script defer src="scene.js?v=2.2"></script>
-    <script defer src="pets.js?v=2.2"></script>
-    <script defer src="game.js?v=2.2"></script>
-    <script defer src="systems.js?v=2.2"></script>
-    <script defer src="fx.js?v=2.2"></script>
-    <script defer src="cloud.js?v=2.2"></script>
+    <script defer src="scene.js?v=2.3"></script>
+    <script defer src="pets.js?v=2.3"></script>
+    <script defer src="game.js?v=2.3"></script>
+    <script defer src="systems.js?v=2.3"></script>
+    <script defer src="fx.js?v=2.3"></script>
+    <script defer src="cloud.js?v=2.3"></script>
   </body>
 </html>

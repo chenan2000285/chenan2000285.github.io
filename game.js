@@ -831,6 +831,12 @@
     resoMiss: 0, // 累计失误
     resoLastAt: 0, // 上次共振时间（衰减用）
 
+    // ===== 点击玩法（第 4 轮新增）=====
+    buff: '', // 本星球的开局流派：gold / tide / crit，按星球各存一份
+    energy: 0, // 本星球的技能能量：点一下星球 +1，满 100 可以放技能
+    // 星尘赌局：跨星球保留（和共振、宠物一样属于账号数据）
+    risk: { at: 0, wins: 0, losses: 0, best: 0, net: 0 },
+
     // ===== 跨星球保留的四大系统 =====
     mini: { day: '', today: 0, wins: 0, plays: 0, badges: 0, best: {} },
     stocks: {
@@ -937,7 +943,20 @@
     citySelect: $('citySelect'),
     wxAuto: $('wxAuto'),
     wxRefresh: $('wxRefresh'),
-    wxOk: $('wxOk')
+    wxOk: $('wxOk'),
+    // 第 4 轮新增：技能能量、风暴、流派选择、赌局
+    energyBtn: $('energyBtn'),
+    energyRing: $('energyRing'),
+    energyPct: $('energyPct'),
+    skillPop: $('skillPop'),
+    skillHud: $('skillHud'),
+    stormChip: $('stormChip'),
+    stormLeft: $('stormLeft'),
+    buffModal: $('buffModal'),
+    buffTitle: $('buffTitle'),
+    buffList: $('buffList'),
+    riskTip: $('riskTip'),
+    riskBtns: document.querySelectorAll('.risk-btns [data-pct]')
   };
 
   /* ===================== 3. 计算 ===================== */
@@ -1049,13 +1068,57 @@
   // 共振每层 +7% 的全产出：层数越高越爽，但会随时间衰减
   const resoMult = () => 1 + RESO_STEP * Math.min(state.reso, RESO_MAX);
 
+  /* ---- 点击玩法：每星球开局三选一的流派 ---- */
+  // 全都只改「乘区」，不改基础公式，所以任何一颗星球都能直接生效。
+  // 数字是刻意压着的：点击再强也不该超过挂机探索，否则玩家会被逼着一直点。
+  const BUFFS = [
+    {
+      id: 'gold',
+      name: '点石成金',
+      icon: '✋',
+      desc: '点击收益 ×2，自动产出 ×0.7',
+      line: '点得快就是爷'
+    },
+    {
+      id: 'tide',
+      name: '潮汐共鸣',
+      icon: '🌊',
+      desc: '探索收益 ×1.6，点击收益 ×0.6',
+      line: '伙伴出门，我在家等'
+    },
+    {
+      id: 'crit',
+      name: '暴击狂人',
+      icon: '⚡',
+      desc: '暴击率 +20%（上限 35%），暴击倍率降到 ×2',
+      line: '一下顶三下'
+    }
+  ];
+
+  const buffOf = () => {
+    for (let i = 0; i < BUFFS.length; i++) if (BUFFS[i].id === state.buff) return BUFFS[i];
+    return null;
+  };
+  // 没选流派时全部是 1，老存档、刚开局都不会有任何变化
+  const buffClick = () => (state.buff === 'gold' ? 2 : state.buff === 'tide' ? 0.6 : 1);
+  const buffCps = () => (state.buff === 'gold' ? 0.7 : 1);
+  const buffExp = () => (state.buff === 'tide' ? 1.6 : 1);
+  const buffCritAdd = () => (state.buff === 'crit' ? 0.2 : 0);
+  const buffCritMul = () => (state.buff === 'crit' ? 2 / 3 : 1);
+
+  // 点击不再是「只靠点击升级加算」的孤岛：每点一下额外算 1.5 秒自动产出。
+  // 16 次/秒 × 1.5 = 24 倍/秒，仍然低于短途探索的 60 倍/秒，
+  // 所以探索照样是最快的路，游戏总时长不会被点击拉短。
+  const CLICK_CPS = 1.5;
   const clickPower = () =>
-    (1 + sumUp('click')) *
-    (1 + sumUp('mult')) *
-    W().gain *
-    Math.pow(RANK_CLICK, state.rank) *
-    resoMult() *
-    sysMult();
+    ((1 + sumUp('click')) *
+      (1 + sumUp('mult')) *
+      W().gain *
+      Math.pow(RANK_CLICK, state.rank) *
+      resoMult() *
+      sysMult()) *
+      buffClick() +
+    cps() * CLICK_CPS * buffClick();
 
   const cps = () =>
     sumUp('cps') *
@@ -1063,9 +1126,52 @@
     W().gain *
     (1 + state.rank * RANK_CPS) *
     resoMult() *
-    sysMult();
+    sysMult() *
+    buffCps();
 
-  const critChance = () => Math.min(CRIT_CAP, sumUp('crit'));
+  const critChance = () => Math.min(CRIT_CAP, sumUp('crit') + buffCritAdd());
+
+  /* ---- 技能能量 / 星尘风暴 / 狂热 ----
+     三样都只放大「手动点击」，不碰 cps、不碰探索：
+     挂机玩家没有损失，点得欢的人也不会因此把总时长砍掉。 */
+  const ENERGY_MAX = 100;
+  const STORM_MULT = 2;
+  const FRENZY_MULT = 3;
+  const RAIN_SECS = 12;
+  const SKILLS = {
+    rain: { name: '星陨如雨', icon: '☄️', desc: '12 秒内每秒自动落下 5 次点击' },
+    frenzy: { name: '狂热', icon: '🔥', desc: '12 秒内点击收益 ×3' }
+  };
+  let rainUntil = 0; // 星陨如雨到什么时候
+  let frenzyUntil = 0; // 狂热到什么时候
+  let stormUntil = 0; // 星尘风暴到什么时候
+  let stormNextAt = 0; // 下一次风暴什么时候来
+  let energyHinted = false;
+  const stormOn = () => Date.now() < stormUntil;
+  const frenzyOn = () => Date.now() < frenzyUntil;
+
+  // 风暴：每 4～7 分钟来一次，12 秒内点击 ×2。纯手动收益，挂机不受影响。
+  function stormSchedule(now) {
+    stormNextAt = now + (4 + Math.random() * 3) * 60 * 1000;
+  }
+  function stormTick(now) {
+    if (!stormNextAt) stormSchedule(now);
+    if (stormOn()) {
+      renderStorm();
+      return;
+    }
+    if (now >= stormNextAt) {
+      stormUntil = now + 12000;
+      stormSchedule(now);
+      toast('🌠 星尘风暴！12 秒内点击收益 ×' + STORM_MULT, 2600);
+      try {
+        if (window.DDFX) DDFX.sfx.world();
+      } catch (_) {}
+    }
+    renderStorm();
+  }
+
+
 
   // 采集无人机：就是升级列表里名字带「无人机」的那一档（每颗星球都是第 2 项）
   const DRONE_UP = 'u1';
@@ -1229,7 +1335,10 @@
       reso: state.reso || 0,
       resoBest: state.resoBest || 0,
       resoHits: state.resoHits || 0,
-      resoMiss: state.resoMiss || 0
+      resoMiss: state.resoMiss || 0,
+      // 流派和能量都属于「这颗星球」的进度，跟着快照走
+      buff: state.buff || '',
+      energy: num(state.energy)
     };
   }
 
@@ -1250,6 +1359,8 @@
     state.reso = 0;
     state.resoBest = 0;
     state.resoLastAt = Date.now();
+    state.buff = '';
+    state.energy = 0;
     const p = state.pdata && state.pdata[wi];
     if (!p) return;
     W().upgrades.forEach(u => {
@@ -1267,6 +1378,8 @@
     state.resoBest = clamp(num(p.resoBest), 0, RESO_MAX);
     state.resoHits = num(p.resoHits);
     state.resoMiss = num(p.resoMiss);
+    state.buff = typeof p.buff === 'string' ? p.buff : '';
+    state.energy = clamp(num(p.energy), 0, ENERGY_MAX);
   }
 
   // 只保留已解锁的星球；未解锁的空数据不算有效存档
@@ -1344,6 +1457,10 @@
     }
     state.idle = Object.assign(base.idle, d.idle || {});
     state.stats = Object.assign(base.stats, d.stats || {});
+    // 赌局是跨星球的；流派与能量跟着星球快照走（下面 loadPlanet 会以快照为准）
+    state.risk = Object.assign(base.risk, d.risk || {});
+    state.buff = typeof d.buff === 'string' ? d.buff : '';
+    state.energy = clamp(num(d.energy), 0, ENERGY_MAX);
 
     // 老字段先铺一层（旧存档没有 pdata）
     state.levels = {};
@@ -1365,7 +1482,13 @@
     }
     // 当前星球以它自己的快照为准；没有就把刚铺好的老字段拍成第一份
     if (state.pdata[state.world]) loadPlanet(state.world);
-    else state.pdata[state.world] = snapshotPlanet();
+    else {
+      // 没有这颗星球的快照 = 全新星球，流派和能量也必须清空，
+      // 否则会把上一颗星球的选择顺手带过来
+      state.buff = '';
+      state.energy = 0;
+      state.pdata[state.world] = snapshotPlanet();
+    }
   }
 
   function load() {
@@ -1717,9 +1840,12 @@
     // 虚空潮汐（第 6 颗星球起）：只给点击收益翻倍。
     // 以前是 fx.js 每 1.2 秒拿「星尘差值」再补一份，卖股票的本金会被一起翻倍。
     if (window.DDFX && window.DDFX.tideOn && window.DDFX.tideOn()) gain *= 2;
+    // 风暴与狂热：同样只放大手动点击
+    if (stormOn()) gain *= STORM_MULT;
+    if (frenzyOn()) gain *= FRENZY_MULT;
     let crit = false;
     if (Math.random() < critChance()) {
-      gain *= CRIT_MULTI;
+      gain *= CRIT_MULTI * buffCritMul();
       crit = true;
     }
 
@@ -1727,6 +1853,13 @@
     state.wclicks += 1;
     state.dust += gain;
     state.total += gain;
+
+    // 技能能量：点一下 +1，满了提醒一次
+    if (state.energy < ENERGY_MAX) state.energy += 1;
+    if (state.energy >= ENERGY_MAX && !energyHinted) {
+      energyHinted = true;
+      toast('⚡ 能量满了，点一下能量环放技能', 2400);
+    }
 
     // 键盘、鼠标、触屏都走 clickPlanet，所以三端都有点击音效
     try {
@@ -1768,7 +1901,8 @@
   }
 
   el.stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('.chip')) return;
+    // 技能按钮、风暴提示这些是界面控件，不能当成「点星球」
+    if (e.target.closest('.chip, .skill-hud, .storm-chip')) return;
     e.preventDefault();
     // 点过跃迁/购买之类的按钮后，焦点留在按钮上会让后续键盘全部失效
     const a = document.activeElement;
@@ -1777,6 +1911,233 @@
     const p = stagePoint(e.clientX, e.clientY);
     clickPlanet(p.x, p.y);
   });
+
+  /* ===================== 9.5 点击玩法：能量 / 技能 / 风暴 / 流派 / 赌局 ===================== */
+
+  function hideSkillPop() {
+    if (!el.skillPop) return;
+    el.skillPop.classList.add('hidden');
+    el.skillPop.innerHTML = '';
+  }
+
+  function renderEnergy() {
+    const pct = clamp(Math.round((state.energy / ENERGY_MAX) * 100), 0, 100);
+    if (el.energyPct) setText(el.energyPct, String(pct));
+    if (el.energyBtn) {
+      el.energyBtn.classList.toggle('full', pct >= 100);
+      // 环形进度用 CSS 变量驱动；值没变就不写样式，避免每 100ms 触发一次重绘
+      const p = pct + '%';
+      if (el.energyBtn.dataset.p !== p) {
+        el.energyBtn.dataset.p = p;
+        el.energyBtn.style.setProperty('--p', p);
+      }
+    }
+  }
+
+  function renderStorm() {
+    if (!el.stormChip) return;
+    if (stormOn()) {
+      el.stormChip.classList.remove('hidden');
+      if (el.stormLeft) setText(el.stormLeft, String(Math.ceil((stormUntil - Date.now()) / 1000)));
+    } else {
+      el.stormChip.classList.add('hidden');
+    }
+  }
+
+  // 放技能：消耗满格能量，二选一
+  function useSkill(id) {
+    if (!SKILLS[id]) return false;
+    if (state.energy < ENERGY_MAX) {
+      toast('能量 ' + Math.floor(state.energy) + '/' + ENERGY_MAX + '，再点点星球', 1800);
+      return false;
+    }
+    state.energy = 0;
+    energyHinted = false;
+    const now = Date.now();
+    if (id === 'rain') rainUntil = now + RAIN_SECS * 1000;
+    else frenzyUntil = now + RAIN_SECS * 1000;
+    const s = SKILLS[id];
+    toast(s.icon + ' ' + s.name + '！' + s.desc, 2600);
+    try {
+      if (window.DDFX) DDFX.sfx.mini(true);
+    } catch (_) {}
+    hideSkillPop();
+    renderEnergy();
+    render();
+    save();
+    return true;
+  }
+
+  function showSkillPop() {
+    if (!el.skillPop) return;
+    if (state.energy < ENERGY_MAX) {
+      toast('能量 ' + Math.floor(state.energy) + '/' + ENERGY_MAX + '，点星球就能攒', 1800);
+      return;
+    }
+    el.skillPop.innerHTML = Object.keys(SKILLS)
+      .map(function (id) {
+        const s = SKILLS[id];
+        return (
+          '<button class="skill-choice" type="button" data-skill="' +
+          id +
+          '"><b>' +
+          s.icon +
+          ' ' +
+          s.name +
+          '</b><span>' +
+          s.desc +
+          '</span></button>'
+        );
+      })
+      .join('');
+    el.skillPop.classList.remove('hidden');
+  }
+
+  if (el.energyBtn) {
+    el.energyBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (el.skillPop && !el.skillPop.classList.contains('hidden')) hideSkillPop();
+      else showSkillPop();
+    });
+  }
+  if (el.skillPop) {
+    el.skillPop.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-skill]');
+      if (!b) return;
+      e.stopPropagation();
+      useSkill(b.getAttribute('data-skill'));
+    });
+  }
+
+  // 星陨如雨：每 100ms 落「半下」点击（= 每秒 5 次），只算基础点击力（clickPower 已含流派倍率）
+  let rainFloatAt = 0;
+  function rainTick(now) {
+    if (!(rainUntil > now)) return;
+    const gain = clickPower() * 0.5;
+    if (!(gain > 0)) return;
+    state.dust += gain;
+    state.total += gain;
+    if (now - rainFloatAt > 550) {
+      rainFloatAt = now;
+      spawnFloatAt('☄️ +' + fmt(gain * 2), false, 50 + Math.random() * 60, 40 + Math.random() * 40, 'rain');
+    }
+  }
+
+  /* ---- 每星球开局三选一 ---- */
+  function offerBuff() {
+    if (!el.buffModal || !el.buffList) return;
+    if (buffOf()) return;
+    el.buffTitle.textContent = '「' + W().name + '」的流派';
+    el.buffList.innerHTML = BUFFS.map(function (b) {
+      return (
+        '<button class="buff-card" type="button" data-buff="' +
+        b.id +
+        '"><i>' +
+        b.icon +
+        '</i><b>' +
+        b.name +
+        '</b><span>' +
+        b.desc +
+        '</span><em>' +
+        b.line +
+        '</em></button>'
+      );
+    }).join('');
+    el.buffModal.classList.remove('hidden');
+  }
+
+  function pickBuff(id) {
+    let b = null;
+    for (let i = 0; i < BUFFS.length; i++) if (BUFFS[i].id === id) b = BUFFS[i];
+    if (!b) return;
+    state.buff = id;
+    el.buffModal.classList.add('hidden');
+    toast('🎴 已选「' + b.name + '」：' + b.desc, 3000);
+    stashPlanet();
+    save();
+    render();
+  }
+
+  if (el.buffList) {
+    el.buffList.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-buff]');
+      if (!b) return;
+      pickBuff(b.getAttribute('data-buff'));
+    });
+  }
+
+  /* ---- 星尘赌局：50% 翻倍 / 50% 归零，期望值为 0 ---- */
+  const RISK_CD = 30000;
+
+  function riskLeft() {
+    const r = state.risk || {};
+    return Math.max(0, num(r.at) + RISK_CD - Date.now());
+  }
+
+  function renderRisk() {
+    if (!el.riskTip) return;
+    const r = state.risk || {};
+    const s =
+      '胜负 ' +
+      num(r.wins) +
+      ':' +
+      num(r.losses) +
+      ' · 净' +
+      (num(r.net) >= 0 ? '+' : '-') +
+      fmt(Math.abs(num(r.net))) +
+      (riskLeft() > 0 ? ' · 冷却 ' + Math.ceil(riskLeft() / 1000) + 's' : ' · 可以开赌');
+    if (el.riskTip.textContent !== s) setText(el.riskTip, s);
+  }
+
+  function doBet(pct) {
+    const left = riskLeft();
+    if (left > 0) {
+      toast('赌局冷却中，还要等 ' + Math.ceil(left / 1000) + ' 秒', 1800);
+      return false;
+    }
+    const stake = Math.floor(num(state.dust) * (pct / 100));
+    if (!(stake >= 1)) {
+      toast('星尘太少，押不了', 1600);
+      return false;
+    }
+    if (!state.risk || typeof state.risk !== 'object')
+      state.risk = { at: 0, wins: 0, losses: 0, best: 0, net: 0 };
+    const r = state.risk;
+    r.at = Date.now();
+    if (Math.random() < 0.5) {
+      // 赢了：盘面多出赌注本身，累计收入也跟着涨
+      state.dust += stake;
+      state.total += stake;
+      r.wins = num(r.wins) + 1;
+      r.net = num(r.net) + stake;
+      if (stake > num(r.best)) r.best = stake;
+      toast('🎲 赌赢了！+' + fmt(stake) + ' 星尘', 2600);
+      try {
+        if (window.DDFX) DDFX.sfx.mini(true);
+      } catch (_) {}
+    } else {
+      // 输了：只扣盘面，累计收入不倒退（那本来就不是赚到的）
+      state.dust = Math.max(0, num(state.dust) - stake);
+      r.losses = num(r.losses) + 1;
+      r.net = num(r.net) - stake;
+      toast('💸 赌输了，-' + fmt(stake) + ' 星尘', 2600);
+      try {
+        if (window.DDFX) DDFX.sfx.mini(false);
+      } catch (_) {}
+    }
+    renderRisk();
+    render();
+    save();
+    return true;
+  }
+
+  if (el.riskBtns && el.riskBtns.length) {
+    Array.prototype.forEach.call(el.riskBtns, function (b) {
+      b.addEventListener('click', function () {
+        doBet(Number(b.getAttribute('data-pct')) || 0);
+      });
+    });
+  }
 
   /* 标签页 */
   const tabs = Array.from(document.querySelectorAll('.tab'));
@@ -2273,6 +2634,8 @@
     checkAchs();
 
     if (window.DDPets) DDPets.onWorldEnter();
+    // 新星球的流派：跃迁落地后立刻三选一（旧星球的选择不会带过来）
+    if (!buffOf()) setTimeout(offerBuff, 900);
     // 跃迁按钮在模态里，点完焦点留在按钮上会让新世界的键盘全部失效
     const act = document.activeElement;
     if (act && act !== document.body && typeof act.blur === 'function') act.blur();
@@ -2855,13 +3218,15 @@
     }
 
     const crit = critChance();
+    const bf = buffOf();
     setText(
       el.hint,
       '每次点击 +' +
         fmt(clickPower()) +
         ' 星尘' +
         (combo >= 2 ? '（连锁 +' + Math.round(chainBonus() * 100) + '%）' : '') +
-        (crit > 0 ? ' · 暴击率 ' + Math.round(crit * 100) + '%' : '')
+        (crit > 0 ? ' · 暴击率 ' + Math.round(crit * 100) + '%' : '') +
+        (bf ? ' · ' + bf.icon + ' ' + bf.name : '')
     );
 
     // 宠物状态
@@ -2947,6 +3312,9 @@
     }
 
     renderReso();
+    renderEnergy();
+    renderStorm();
+    renderRisk();
     if (pvIndex >= 0) updatePreviewGo();
   }
 
@@ -3222,6 +3590,15 @@
 
   playIntro();
 
+  // 第一次进游戏（或老存档第一次遇到流派系统）：等开场动画和新手说明都关掉再弹
+  setTimeout(function tryOfferBuff() {
+    if (!el.intro.classList.contains('hidden') || !el.guide.classList.contains('hidden')) {
+      setTimeout(tryOfferBuff, 1200);
+      return;
+    }
+    if (!buffOf()) offerBuff();
+  }, 1500);
+
   // 身份/成就的兜底检查：累计星尘、股价市值、宠物战力这些「看不见的增长」
   // 以前只有点击、购买、交易时才检查，自动产出涨过门槛后要等下一次操作才升级，
   // 看起来就像「明明够了却不识别」。这里每 0.4 秒补一次，任何路径都不会漏。
@@ -3244,6 +3621,12 @@
     if (combo > 0 && performance.now() - comboAt > CHAIN_WINDOW) comboBreak();
     resoTick();
     if (window.DDSystems) window.DDSystems.tick(100);
+    // 星陨如雨与星尘风暴都按真实时间走，切到后台就停（不然回来会一次性补一大笔）
+    const nowMs = Date.now();
+    if (!document.hidden) {
+      rainTick(nowMs);
+      stormTick(nowMs);
+    }
     markBests();
     render();
 
@@ -3331,6 +3714,20 @@
     get rep() {
       return totalRep();
     },
+    // 探索收益吃「潮汐共鸣」流派；pets.js 的 launch 里用
+    get buffExp() {
+      return buffExp();
+    },
+    get buffName() {
+      const b = buffOf();
+      return b ? b.name : '';
+    },
+    get energy() {
+      return state.energy || 0;
+    },
+    get energyMax() {
+      return ENERGY_MAX;
+    },
 
     // ===== 账号同步用：整份导出 / 整份替换，不做任何字段合并 =====
     exportData: function () {
@@ -3352,6 +3749,9 @@
       if (!d || typeof d !== 'object') return false;
       hydrate(d);
       applyWorld();
+      // 切号 / 拉云档时把上一份存档留下的弹窗收掉
+      el.buffModal.classList.add('hidden');
+      hideSkillPop();
       if (window.DD && window.DD.scene) window.DD.scene.setWorld(state.world);
       buildUpgrades();
       buildAssets();
@@ -3388,6 +3788,8 @@
       } catch (e) {}
       state = newState();
       applyWorld();
+      el.buffModal.classList.add('hidden');
+      hideSkillPop();
       if (window.DD && window.DD.scene) window.DD.scene.setWorld(0);
       buildUpgrades();
       buildAssets();

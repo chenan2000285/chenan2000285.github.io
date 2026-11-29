@@ -1047,8 +1047,11 @@
     }
     var secs = dest.min * 60;
     // 探索收益：基础公式整体 ×2（玩家要求提高探索产出，否则节奏太慢）
+    // 选了「潮汐共鸣」流派再 ×1.6；没选流派时 buffExp 是 1，老存档不受影响
     var reward = Math.round(
-      (D().cps * secs * dest.rate + 600 * gain() + petPower() * dest.rate * 0.5) * 2
+      (D().cps * secs * dest.rate + 600 * gain() + petPower() * dest.rate * 0.5) *
+        2 *
+        (D().buffExp || 1)
     );
     pets().exps[slot] = {
       dest: dest.id,
