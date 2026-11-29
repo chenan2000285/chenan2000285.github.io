@@ -1115,7 +1115,7 @@
     const cnt = $('fbCount');
     if (!t || !btn) return;
     const n = fbLen(t.value.trim());
-    if (cnt) cnt.textContent = n + ' / 50 字' + (n >= 50 ? ' ✓' : '');
+    if (cnt) cnt.textContent = '已写 ' + n + ' 字' + (n >= 50 ? ' ✓ 可以提交' : ' · 至少 50 字');
     btn.disabled = n < 50;
     btn.textContent = n >= 50 ? '提交建议' : '提交建议（至少 50 字）';
   }
