@@ -3038,9 +3038,9 @@
       const li = document.createElement('li');
       li.className = 'world-card' + (i === state.world ? ' on' : '');
       li.innerHTML =
-        '<span class="mini-planet" data-w="' +
-        i +
-        '"></span>' +
+        (i >= UNI2_FIRST
+          ? '<canvas class="mini-planet mini-anomaly" data-w="' + i + '"></canvas>'
+          : '<span class="mini-planet" data-w="' + i + '"></span>') +
         '<span class="wc-info">' +
         '<b>' +
         w.name +
@@ -3058,7 +3058,39 @@
         '</span>';
       li.addEventListener('click', () => openPreview(i));
       el.worlds.appendChild(li);
+      if (i >= UNI2_FIRST) paintWorldThumb(li.querySelector('.mini-anomaly'), i);
     });
+  }
+
+  /* 图鉴里第二宇宙的缩略图：直接借场景的异象绘制函数画一帧静态图，
+     所以卡片上看到的就是那颗星球真实的形态，而不是换个颜色的圆球。 */
+  function paintWorldThumb(cv, world) {
+    if (!cv || !cv.getContext) return;
+    var NS = window.PlanetScene;
+    if (!NS || !NS.prototype.drawAnomaly) return;
+    var box = 40;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(box * dpr);
+    cv.height = Math.round(box * dpr);
+    var ctx = cv.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, box, box);
+    try {
+      NS.prototype.drawAnomaly.call({
+        ctx: ctx,
+        world: world,
+        r: box * 0.3,
+        cx: box / 2,
+        cy: box / 2,
+        kick: 0,
+        reduced: true,
+        t: 2.2,
+        time: { daylight: 1 }
+      });
+    } catch (e) {
+      /* 缩略图只是装饰，失败就留空，不影响图鉴本身 */
+    }
   }
 
   function closePreview() {

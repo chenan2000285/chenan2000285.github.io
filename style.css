@@ -778,6 +778,31 @@ body[data-world='7'] {
 .mini-planet[data-w='3'] {
   background: radial-gradient(circle at 33% 28%, #cbd6a9, #536330 48%, #1c2413);
 }
+/* 4-7：中子星 / 黑洞 / 曜金 / 终焉——之前漏了配色，图鉴里是黑圈 */
+.mini-planet[data-w='4'] {
+  background: radial-gradient(circle at 33% 28%, #d8f6ff, #2f9fc4 48%, #04121a);
+}
+.mini-planet[data-w='5'] {
+  background: radial-gradient(circle at 33% 28%, #e6d2ff, #6b3fb0 48%, #0c0518);
+}
+.mini-planet[data-w='6'] {
+  background: radial-gradient(circle at 33% 28%, #fff2ba, #c08a12 48%, #1b1304);
+}
+.mini-planet[data-w='7'] {
+  background: radial-gradient(circle at 33% 28%, #ffcac2, #b62f34 48%, #1a080a);
+}
+/* 第二宇宙不是星球，缩略图直接画对应异象（canvas） */
+.mini-planet.mini-anomaly {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.mini-planet.mini-anomaly::after {
+  display: none;
+}
 
 /* ===== 成就 ===== */
 .ach-item {
