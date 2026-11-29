@@ -1141,9 +1141,9 @@
           fbSync();
         });
       });
-      const tip = $('fbTip');
-      if (tip) tip.textContent = '提交后即可开始游戏 · 每个账号只需提一次';
     }
+    const tip = $('fbTip');
+    if (tip) tip.textContent = '提交后即可开始游戏 · 每个账号只提一次，换手机登录也不会再问';
     m.classList.remove('hidden');
     fbSync();
     const t = $('fbText');
@@ -1180,7 +1180,13 @@
     if (res && res.ok) {
       fbMarkDone();
       closeFeedback();
-      toast('🙏 建议已收到，谢谢你');
+      toast('🙏 建议已收到，作者会认真看每一条');
+      return;
+    }
+    // 这个弹窗只对老玩家开放，新账号直接关掉不打扰
+    if (res && res.reason === 'new_user') {
+      fbMarkDone();
+      closeFeedback();
       return;
     }
     btn.disabled = false;

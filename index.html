@@ -8,7 +8,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=2.14" />
+    <link rel="stylesheet" href="style.css?v=2.15" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -494,8 +494,13 @@
         <h2>📝 给点点星球提个建议</h2>
         <p class="panel-tip">
           进游戏之前，请帮我们提一条建议：哪里玩得不爽？想加什么玩法、道具、星球？
-          <b>请写不少于 50 字</b>，写清楚一点，建议才会被采纳。你的建议会直接送到作者手里。
+          <b>请写不少于 50 字</b>，写清楚一点，你的建议会直接送到作者手里。
         </p>
+        <ul class="fb-points">
+          <li><b>合理就会采纳</b>：建议只要合情合理，作者都会认真看、认真考虑，能做的会排进更新。</li>
+          <li><b>不是故意整你</b>：这个弹窗只是想把玩家的想法收上来，不是刁难你，写一次就过去了。</li>
+          <li><b>一个账号只写一次</b>：每个账号提交一次即可，换手机、重装、清缓存再用同一账号登录，都不会再弹。</li>
+        </ul>
         <textarea
           id="fbText"
           class="lb-input fb-text"
@@ -514,10 +519,10 @@
         </div>
         <div class="fb-foot">
           <span id="fbCount">已写 0 字 · 至少 50 字</span>
-          <span class="fb-warn">乱写、灌水、粘贴无关内容会被封号</span>
+          <span class="fb-warn">乱写、灌水、粘贴无关内容会被封号；认真写的都会被看到</span>
         </div>
         <button id="fbSend" class="primary" type="button" disabled>提交建议（至少 50 字）</button>
-        <p class="panel-tip small" id="fbTip">提交后即可开始游戏 · 每个账号只需提一次</p>
+        <p class="panel-tip small" id="fbTip">提交后即可开始游戏 · 每个账号只提一次，换手机登录也不会再问</p>
       </div>
     </div>
 
@@ -609,11 +614,11 @@
     <!-- 脚本用静态标签 + defer：浏览器并行下载、按顺序执行，
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
-    <script defer src="scene.js?v=2.14"></script>
-    <script defer src="pets.js?v=2.14"></script>
-    <script defer src="game.js?v=2.14"></script>
-    <script defer src="systems.js?v=2.14"></script>
-    <script defer src="fx.js?v=2.14"></script>
-    <script defer src="cloud.js?v=2.14"></script>
+    <script defer src="scene.js?v=2.15"></script>
+    <script defer src="pets.js?v=2.15"></script>
+    <script defer src="game.js?v=2.15"></script>
+    <script defer src="systems.js?v=2.15"></script>
+    <script defer src="fx.js?v=2.15"></script>
+    <script defer src="cloud.js?v=2.15"></script>
   </body>
 </html>
