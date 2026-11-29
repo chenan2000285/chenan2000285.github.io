@@ -3590,3 +3590,72 @@ body[data-world='13'] {
   --glow: rgba(158, 255, 176, 0.32); --glow-rgb: 158, 255, 176;
   --panel: #0a1a0e;
 }
+
+/* ===== 第二宇宙：坍缩核心 =====
+   这一宇宙只有一条规则：质量攒满就坍缩，坍缩一层升一个身份。
+   所以把升级/资产/股市/玩法标签和共振小游戏都收起来，只留核心、宠物、身份、排行。 */
+body.u2 .tab[data-tab='up'],
+body.u2 .tab[data-tab='asset'],
+body.u2 .tab[data-tab='stock'],
+body.u2 .tab[data-tab='play'] {
+  display: none;
+}
+body.u2 #reso {
+  display: none;
+}
+
+.collapse-layers {
+  display: flex;
+  gap: 5px;
+  margin: 12px 2px 8px;
+}
+.collapse-layers i {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.collapse-layers i.on {
+  background: linear-gradient(90deg, var(--acc, #9d8cff), var(--acc2, #e6ddff));
+  box-shadow: 0 0 8px var(--glow, rgba(157, 140, 255, 0.6));
+}
+.collapse-bar {
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.collapse-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--acc, #5ccfff), var(--acc2, #9d8cff));
+  transition: width 0.15s linear;
+}
+.collapse-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+  opacity: 0.82;
+}
+
+.collapse-pets {
+  margin-top: 7px;
+  font-size: 12px;
+  opacity: 0.85;
+  color: var(--acc2, #e6ddff);
+}
+
+.collapse-back {
+  margin-top: 10px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--acc-soft, rgba(255, 255, 255, 0.18));
+  background: transparent;
+  color: var(--acc2, #e6ddff);
+  font-size: 12px;
+}

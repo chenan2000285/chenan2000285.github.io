@@ -1196,15 +1196,7 @@
   function boardScore() {
     // 第二宇宙四流共排：按兑换价把暗物质/反物质/奇点折成等效星尘，和星尘加在一起。
     // 这样榜上的数字既能横向比，也不会因为玩家把货囤在仓里就凭空掉分。
-    if (isU2()) {
-      const L = loomState();
-      return (
-        (Number(state.dust) || 0) +
-        (Number(L.dm) || 0) * LOOM_RATIO +
-        (Number(L.am) || 0) * LOOM_RATIO ** 2 +
-        (Number(L.frag) || 0) * LOOM_RATIO ** 3
-      );
-    }
+    // 第二宇宙也直接看手上星尘：坍缩核心的层数是身份，不是分数。
     return Number(state.dust) || 0;
   }
 
@@ -1244,9 +1236,8 @@
     const r = W().ranks[i];
     if (!r) return false;
     if (isU2()) {
-      // 第二宇宙：星尘只是原料，身份只看整条链的吞吐（历史峰值，掉了不降级）。
-      // 声望/共振/市值/宠物/星章都不再作为门槛，免得「数字到了却卡在别处」。
-      return loomPower() >= (r.pow || 0);
+      // 第二宇宙：身份不买，坍缩到第几层就是第几个身份（只升不降）。
+      return u2Layer() >= i + 1;
     }
     if (rankDust() < r.dust) return false;
     if (totalRep() < r.rep) return false;
@@ -1360,6 +1351,140 @@
     return m * colonyMul();
   };
   const lawClickMul = () => (lawId() === 'gravity' ? 0.4 : 1);
+
+  /* ===================== 第二宇宙：坍缩核心 =====================
+     第二宇宙不再有商店，也不再有「升级 / 资产 / 股市 / 身份购买」。
+     规则只有三条，一眼能看懂：
+
+       1. 点星球，或者挂着等 → 质量灌进核心
+       2. 质量攒满一池 → 核心坍缩：层数 +1，下一层更贵，但每层产出翻倍
+       3. 层数就是身份：坍缩到第 N 层，自动升到第 N 个身份
+
+     质量从 1e15 起算，所以界面上天生就是「京」级的数字。
+     星尘还在，但只用来养宠物（质量换成一点零头）。 */
+
+  const U2_UNIT = 1e17; // 一个质量单位：界面上天生就是「京」级
+  /* 六颗法则星球各有各的脾气，参数表按世界序号取：
+       引力星  点击更狠
+       熵增星  挂机快、星尘少
+       潮汐星  门槛更低、节奏更密
+       镜像星  需求砍半、产出也砍半（双倍节奏）
+       逆熵星  层数越高，自动越快
+       殖民星  宠物加成翻倍 */
+  const U2_TUNING = [
+    { rate: 1, click: 1.8, need: 1, pet: 1, ramp: 0 },
+    { rate: 1.5, click: 1, need: 1, pet: 1, dust: 0.5, ramp: 0 },
+    { rate: 1, click: 1, need: 0.75, pet: 1, ramp: 0 },
+    { rate: 0.6, click: 1, need: 0.45, pet: 1, ramp: 0 },
+    { rate: 1, click: 1, need: 1, pet: 1, ramp: 0.16 },
+    { rate: 0.85, click: 1, need: 1, pet: 2, ramp: 0 }
+  ];
+  const u2Tune = () => U2_TUNING[clamp(state.world - UNI2_FIRST, 0, 5)] || U2_TUNING[0];
+  const U2_NEED0 = 40; // 第 1 层要 40 单位
+  const U2_NEED_MUL = 2.3; // 每层需求涨 2.3 倍
+  const U2_RATE0 = 1; // 第 1 层每秒 +1 单位
+  const U2_RATE_MUL = 2; // 每层自动率涨 2 倍（比需求慢，越往后越久）
+  const U2_SURGE = 2.4; // 每坍缩一层的展示倍率
+  const U2_DUST = 0.01; // 质量里抽出 1% 作为星尘（买宠物用）
+
+  function u2State() {
+    if (!state.u2 || typeof state.u2 !== 'object') state.u2 = {};
+    const U = state.u2;
+    U.mass = num(U.mass) || 0;
+    U.layers = Math.max(0, Math.floor(num(U.layers) || 0));
+    U.peak = Math.max(0, num(U.peak) || 0);
+    return U;
+  }
+  const u2Layer = () => (isU2() ? u2State().layers : 0);
+
+  /* 宠物套路：每只养过的宠物按「槽位」给一条不同的引力特性，
+     等级越高越强。槽位是宠物 id 的最后一个数字（w0s2 → s2）：
+       s0 引力蛹 → 自动质量流速
+       s1 吸积兽 → 点击质量
+       s2 潮汐灵 → 星尘抽取
+       s3 镜面兽 → 降低下一层门槛
+     两条上限都卡住，免得十只满级宠物直接把宇宙点穿。 */
+  function u2PetBonus() {
+    const b = { rate: 0, click: 0, dust: 0, need: 0 };
+    if (!isU2()) return b;
+    const owned = state.pets && state.pets.owned;
+    if (!owned) return b;
+    for (const id in owned) {
+      const lv = num(owned[id] && owned[id].lv) || 0;
+      if (lv <= 0) continue;
+      const per = lv * 0.03;
+      const slot = id.slice(-1);
+      if (slot === '0') b.rate += per;
+      else if (slot === '1') b.click += per;
+      else if (slot === '2') b.dust += per;
+      else b.need += per;
+    }
+    b.rate = Math.min(2, b.rate);
+    b.click = Math.min(2, b.click);
+    b.dust = Math.min(1, b.dust);
+    b.need = Math.min(0.6, b.need);
+    return b;
+  }
+  const u2PetRate = () => 1 + u2PetBonus().rate;
+  const u2PetClick = () => 1 + u2PetBonus().click;
+  const u2PetDust = () => 1 + u2PetBonus().dust;
+  const u2PetNeed = () => 1 - u2PetBonus().need;
+  const u2DustRatio = () => U2_DUST * u2PetDust() * (u2Tune().dust || 1);
+
+  // 下一层需要多少质量（宠物 s3 会压低门槛）
+  const u2NeedMass = () =>
+    U2_UNIT * U2_NEED0 * Math.pow(U2_NEED_MUL, u2Layer()) * u2PetNeed() * u2Tune().need;
+  // 每秒自动灌多少质量（宠物 s0 加速；逆熵星随层数再加速）
+  const u2Rate = () =>
+    U2_UNIT *
+    U2_RATE0 *
+    Math.pow(U2_RATE_MUL, u2Layer()) *
+    u2PetRate() *
+    u2Tune().rate *
+    (1 + u2Tune().ramp * u2Layer());
+  // 点一下灌多少：约 2.5 秒的自动量，至少是当前一层的 4%，保证前期不磨手
+  const u2ClickMass = () =>
+    Math.max(u2Rate() * 2.5, u2NeedMass() * 0.04) * u2PetClick() * u2Tune().click;
+  // 展示用：坍缩带来的全产出倍率
+  const u2Mul = () => (isU2() ? Math.pow(U2_SURGE, u2Layer()) : 1);
+  const u2Fill = () => {
+    const U = u2State();
+    return clamp(U.mass / Math.max(1, u2NeedMass()), 0, 1);
+  };
+
+  // 往质量池里灌 mass；灌满了就连着坍缩
+  function u2Grow(mass) {
+    if (!isU2() || !(mass > 0)) return 0;
+    const U = u2State();
+    U.mass += mass;
+    let collapsed = 0;
+    let guard = 0;
+    while (U.layers < W().ranks.length && U.mass >= u2NeedMass() && guard++ < 40) {
+      U.mass -= u2NeedMass();
+      U.layers += 1;
+      U.peak = Math.max(U.peak, U.layers);
+      collapsed += 1;
+      try {
+        scene.kickIt();
+      } catch (e) {}
+      spawnConfetti(Math.min(60, 12 + U.layers * 4));
+      if (window.DDFX) {
+        try {
+          DDFX.ring(
+            (el.stage && el.stage.clientWidth) / 2 || 0,
+            (el.stage && el.stage.clientHeight) / 2 || 0,
+            '#9d8cff'
+          );
+        } catch (e) {}
+      }
+    }
+    if (collapsed > 0) {
+      toast('🌌 坍缩 ' + collapsed + ' 层 → 第 ' + U.layers + ' 层\n全产出 ×' + u2Mul().toFixed(1), 2600);
+      checkRanks();
+      save();
+    }
+    return collapsed;
+  }
 
   /* ===================== 宇宙织机（第二宇宙四流） =====================
      第一宇宙玩的是「攒」，第二宇宙玩的是「配」。
@@ -1688,7 +1813,9 @@
       resoMiss: state.resoMiss || 0,
       // 流派和能量都属于「这颗星球」的进度，跟着快照走
       buff: state.buff || '',
-      energy: num(state.energy)
+      energy: num(state.energy),
+      // 第二宇宙的坍缩核心（质量池 / 已坍缩层数）也按星球各存一份
+      u2: state.u2 ? Object.assign({}, state.u2) : null
     };
   }
 
@@ -1720,6 +1847,8 @@
       state.loom.peak = 0;
       state.loom.born = Date.now();
     }
+    // 坍缩核心是每颗星球自己的进度，换星球从头开始
+    state.u2 = { mass: 0, layers: 0, peak: 0 };
     const p = state.pdata && state.pdata[wi];
     if (!p) return;
     W().upgrades.forEach(u => {
@@ -1739,6 +1868,13 @@
     state.resoMiss = num(p.resoMiss);
     state.buff = typeof p.buff === 'string' ? p.buff : '';
     state.energy = clamp(num(p.energy), 0, ENERGY_MAX);
+    if (p.u2 && typeof p.u2 === 'object') {
+      state.u2 = {
+        mass: num(p.u2.mass) || 0,
+        layers: Math.max(0, Math.floor(num(p.u2.layers) || 0)),
+        peak: Math.max(0, num(p.u2.peak) || 0)
+      };
+    }
   }
 
   // 只保留已解锁的星球；未解锁的空数据不算有效存档
@@ -2227,6 +2363,12 @@
     comboStep();
 
     let gain = clickPower() * (1 + chainBonus());
+    // 第二宇宙的点击不是「星尘」，而是往坍缩核心灌质量；飘字显示换算出来的星尘
+    if (isU2()) {
+      const q = u2ClickMass();
+      u2Grow(q);
+      gain = q * u2DustRatio();
+    }
     // 虚空潮汐（第 6 颗星球起）：只给点击收益翻倍。
     // 以前是 fx.js 每 1.2 秒拿「星尘差值」再补一份，卖股票的本金会被一起翻倍。
     if (window.DDFX && window.DDFX.tideOn && window.DDFX.tideOn()) gain *= 2;
@@ -2246,6 +2388,7 @@
     state.wclicks += 1;
     state.dust += gain;
     state.total += gain;
+
 
     // 技能能量：点一下 +1，满了提醒一次
     if (state.energy < ENERGY_MAX) state.energy += 1;
@@ -2807,61 +2950,79 @@
   let achRows = [];
   let gachRows = [];
 
-  /* ---- 宇宙织机面板：四行产能条，只在第二宇宙出现 ---- */
-  let loomRows = [];
-  function buildLoom() {
-    if (!el.loomList) return;
-    loomRows = [];
-    const defs = [
-      { icon: '✨', name: '星尘' },
-      { icon: '🌑', name: '暗物质' },
-      { icon: '⚛️', name: '反物质' },
-      { icon: '🌌', name: '奇点' }
-    ];
-    el.loomList.innerHTML = '';
-    defs.forEach((d, i) => {
-      const li = document.createElement('li');
-      li.className = 'loom-row' + (i === 0 || i === 3 ? ' star' : '');
-      li.innerHTML =
-        '<span class="loom-name">' + d.icon + ' ' + d.name + '</span>' +
-        '<span class="loom-num">0</span>' +
-        '<span class="loom-bar"><i></i></span>';
-      el.loomList.appendChild(li);
-      loomRows.push({
-        num: li.querySelector('.loom-num'),
-        bar: li.querySelector('.loom-bar i'),
-        li: li
-      });
-    });
+  /* ---- 坍缩核心面板：层数 + 质量进度条，第二宇宙只有这一块 ---- */
+  let lastU2Skin = null;
+  let collapseFillEl = null,
+    collapseRateEl = null,
+    collapseNextEl = null,
+    collapseLayersEl = null;
+
+  function buildCollapse() {
+    if (!el.loom) return;
+    collapseFillEl = $('collapseFill');
+    collapseRateEl = $('collapseRate');
+    collapseNextEl = $('collapseNext');
+    collapseLayersEl = $('collapseLayers');
+    if (collapseLayersEl) {
+      let h = '';
+      for (let i = 0; i < 9; i++) h += '<i></i>';
+      collapseLayersEl.innerHTML = h;
+    }
+    const back = $('u2Back');
+    if (back && !back.dataset.bound) {
+      back.dataset.bound = '1';
+      back.addEventListener('click', switchUni);
+    }
   }
 
-  function renderLoom() {
+  const U2_HIDDEN_TABS = ['up', 'asset', 'stock', 'play'];
+
+  function applyU2Skin() {
+    const u2 = isU2();
+    document.body.classList.toggle('u2', u2);
+    const tip = $('rankTip');
+    if (tip)
+      tip.textContent = u2
+        ? '身份不用买：坍缩一层自动升一级，第 9 层就是本宇宙的最后一站。'
+        : '每晋一级：星尘 ×2 · 点击力 ×1.5 · 自动产出 +25%。身份只升不降，门槛会按本星球的曲线递增。';
+    if (!u2) return;
+    const active = tabs.find(x => x.classList.contains('active'));
+    if (active && U2_HIDDEN_TABS.indexOf(active.dataset.tab) >= 0) switchTab('rank');
+  }
+
+  function renderCollapse() {
     if (!el.loom) return;
     const show = isU2();
+    if (show !== lastU2Skin) {
+      lastU2Skin = show;
+      applyU2Skin();
+    }
     el.loom.classList.toggle('hidden', !show);
     if (!show) return;
-    if (!loomRows.length) buildLoom();
-    const L = loomState();
-    const f = loomLast;
-    const vals = [
-      { v: state.dust, cap: 0, rate: f ? f.dustUsed : 0 },
-      { v: L.dm, cap: loomCap(1), rate: f ? f.conv1 : 0 },
-      { v: L.am, cap: loomCap(2), rate: f ? f.conv2 : 0 },
-      { v: L.frag, cap: 0, rate: f ? f.conv3 : 0 }
-    ];
-    for (let i = 0; i < loomRows.length; i++) {
-      const row = loomRows[i];
-      const x = vals[i] || { v: 0, cap: 0, rate: 0 };
-      const pct = x.cap > 0 ? Math.min(100, (x.v / x.cap) * 100) : 0;
-      setText(
-        row.num,
-        fmt(x.v) + (x.cap > 0 ? ' / ' + fmt(x.cap) : '') + ' · +' + fmt(x.rate) + '/秒'
-      );
-      row.bar.style.width = pct.toFixed(1) + '%';
-      row.li.classList.toggle('full', x.cap > 0 && pct >= 99.5);
-      row.li.classList.toggle('warn', x.cap > 0 && pct >= 80 && pct < 99.5);
+    if (!collapseFillEl) buildCollapse();
+    const U = u2State();
+    const need = u2NeedMass();
+    const pct = clamp((U.mass / Math.max(1, need)) * 100, 0, 100);
+    const cap = W().ranks.length;
+    setText(el.loomPower, U.layers >= cap ? '坍缩 ' + U.layers + ' 层 · 已满' : '坍缩 ' + U.layers + ' 层');
+    if (collapseFillEl) collapseFillEl.style.width = pct.toFixed(2) + '%';
+    if (collapseRateEl)
+      setText(collapseRateEl, '质量 +' + fmt(u2Rate()) + '/秒 · 全产出 ×' + u2Mul().toFixed(1));
+    if (collapseNextEl) setText(collapseNextEl, '下一层 ' + fmt(U.mass) + ' / ' + fmt(need));
+    if (collapseLayersEl) {
+      const kids = collapseLayersEl.children;
+      for (let i = 0; i < kids.length; i++) kids[i].className = i < Math.min(9, U.layers) ? 'on' : '';
     }
-    setText(el.loomPower, '吞吐 ' + fmt(loomPower()) + '/秒');
+    const petEl = $('collapsePets');
+    if (petEl) {
+      const b = u2PetBonus();
+      const pats = [];
+      if (b.rate > 0) pats.push('引力 +' + Math.round(b.rate * 100) + '%');
+      if (b.click > 0) pats.push('点击 +' + Math.round(b.click * 100) + '%');
+      if (b.dust > 0) pats.push('星尘 +' + Math.round(b.dust * 100) + '%');
+      if (b.need > 0) pats.push('门槛 -' + Math.round(b.need * 100) + '%');
+      setText(petEl, pats.length ? '🐾 宠物加成：' + pats.join(' · ') : '🐾 宠物加成：还没有宠物上班');
+    }
   }
 
   function buildUpgrades() {
@@ -4027,7 +4188,7 @@
   function render() {
     applyLocksOnce();
     syncDrones();
-    renderLoom();
+    renderCollapse();
     if (panels.play && panels.play.classList.contains('active') && Date.now() - lastUniRender > 800) {
       lastUniRender = Date.now();
       renderUni();
@@ -4047,11 +4208,10 @@
     el.worldSub.textContent = isU2()
       ? '第 ' +
         (state.world + 1) +
-        ' 颗 · 吞吐门槛 ' +
-        fmt((world.ranks[0] || {}).pow || 0) +
-        ' 起 · 当前 ' +
-        fmt(loomPower()) +
-        '/秒'
+        ' 颗 · 已坍缩 ' +
+        u2Layer() +
+        ' 层 · 全产出 ×' +
+        u2Mul().toFixed(1)
       : '第 ' +
         (state.world + 1) +
         ' 颗 · 星尘门槛 ' +
@@ -4085,8 +4245,8 @@
       const rd = rankDust();
       const held = stockHeld();
       if (isU2()) {
-        // 第二宇宙不看星尘，只看整条链的吞吐
-        add(loomPower() >= (next.pow || 0), '吞吐', fmt(loomPower()) + '/秒', fmt(next.pow || 0) + '/秒');
+        // 第二宇宙：身份跟着坍缩层数自动升，这里只显示还差几层
+        add(u2Layer() >= state.rank + 1, '坍缩层数', String(u2Layer()), String(state.rank + 1));
       } else {
         const parts = [];
         if (Math.abs(state.dust - rd) > Math.max(1e-6, rd * 0.005))
@@ -4528,8 +4688,13 @@
       state.total += gain;
       pendingGain += gain;
     }
-    // 四流转化：每秒把产出压成暗物质 → 反物质 → 奇点
-    if (isU2()) loomLast = loomFlow(0.1);
+    // 第二宇宙：自动产出直接灌进坍缩核心的质量池，同时抽 1% 当星尘养宠物
+    if (isU2()) {
+      const m = u2Rate() * 0.1;
+      u2Grow(m);
+      state.dust += m * u2DustRatio();
+      state.total += m * u2DustRatio();
+    }
     // 熵增法则：每秒烧掉 0.5% 手上的星尘（累计星尘不减，只烧钱包）
     if (lawId() === 'entropy' && state.dust > 0) {
       state.dust *= Math.pow(0.995, 0.1);
