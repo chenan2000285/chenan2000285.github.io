@@ -473,39 +473,107 @@
   // 只拉长身份线（星尘/声望/市值），升级价格和倍率都不动，所以玩起来不会更爽，只会更久。
   const RANK_SLOW = [1, 1.8, 2.25, 2.8, 3.5, 4.4, 5.5, 8.6];
 
-  /* 第二宇宙六颗星共用一套「宇宙」名字：区别在法则和配色，不在文案。
-     这样每颗星一眼就能看出「换规则了」，而不是换皮重刷。 */
-  const UNI2_RANKS = [
-    { name: '观测者', icon: '🔭' },
-    { name: '星际旅人', icon: '🧭' },
-    { name: '曲率船长', icon: '🚀' },
-    { name: '星系领主', icon: '🌠' },
-    { name: '暗物质富豪', icon: '💠' },
-    { name: '维度商人', icon: '🧿' },
-    { name: '宇宙议员', icon: '🏛️' },
-    { name: '星系霸主', icon: '👑' },
-    { name: '第二宇宙之主', icon: '♾️' }
+  /* 第二宇宙六颗星各有一套身份/升级/资产名字：
+     和第一宇宙一样，每颗星落地就能看出「这次是个什么地方」，
+     但功能位一一对应（第 2/3/4 项永远是三级转化器），玩法不变。 */
+  const UNI2_RANK_SETS = [
+    // 引力星
+    [
+      { name: '观测者', icon: '🔭' }, { name: '轨道测绘员', icon: '📐' },
+      { name: '引力工程师', icon: '🧲' }, { name: '吸积管理者', icon: '🌀' },
+      { name: '奇点巡视员', icon: '🕳️' }, { name: '视界守门人', icon: '🚪' },
+      { name: '时空弯曲官', icon: '🪢' }, { name: '引力领主', icon: '👑' },
+      { name: '引力之主', icon: '♾️' }
+    ],
+    // 熵增星
+    [
+      { name: '测温者', icon: '🌡️' }, { name: '废热回收员', icon: '♻️' },
+      { name: '熵流调度', icon: '🔀' }, { name: '热寂清道夫', icon: '🧹' },
+      { name: '耗散工程师', icon: '⚙️' }, { name: '烈焰管事', icon: '🔥' },
+      { name: '熵皇', icon: '👑' }, { name: '熵之领主', icon: '💀' },
+      { name: '熵增之主', icon: '♾️' }
+    ],
+    // 潮汐星
+    [
+      { name: '观潮人', icon: '👀' }, { name: '浪谱记录员', icon: '📖' },
+      { name: '潮汐引航员', icon: '⛵' }, { name: '波峰管理者', icon: '🌊' },
+      { name: '深海舰长', icon: '🚢' }, { name: '潮汐总督', icon: '🔱' },
+      { name: '月相议员', icon: '🌗' }, { name: '潮汐领主', icon: '👑' },
+      { name: '潮汐之主', icon: '♾️' }
+    ],
+    // 镜像星
+    [
+      { name: '照镜人', icon: '🪞' }, { name: '光影测绘', icon: '📐' },
+      { name: '折射技师', icon: '🔬' }, { name: '棱镜设计师', icon: '🔺' },
+      { name: '对称审计官', icon: '⚖️' }, { name: '镜像执政官', icon: '🏛️' },
+      { name: '反射议员', icon: '💠' }, { name: '镜像领主', icon: '👑' },
+      { name: '镜像之主', icon: '♾️' }
+    ],
+    // 逆熵星
+    [
+      { name: '拾晶人', icon: '💎' }, { name: '结晶培育师', icon: '🌱' },
+      { name: '低温工程师', icon: '❄️' }, { name: '秩序编织者', icon: '🧶' },
+      { name: '晶格总督', icon: '🔷' }, { name: '零度守望', icon: '🧊' },
+      { name: '熵减议员', icon: '📉' }, { name: '逆熵领主', icon: '👑' },
+      { name: '逆熵之主', icon: '♾️' }
+    ],
+    // 殖民星
+    [
+      { name: '拓荒者', icon: '⛏️' }, { name: '基建队长', icon: '🏗️' },
+      { name: '轨道工程主管', icon: '🛠️' }, { name: '殖民总督', icon: '📜' },
+      { name: '星环执政官', icon: '🛰️' }, { name: '戴森总管', icon: '☀️' },
+      { name: '星系议员', icon: '🏛️' }, { name: '殖民领主', icon: '👑' },
+      { name: '殖民之主', icon: '♾️' }
+    ]
   ];
-  const UNI2_UPS = [
-    '宇宙指尖',
-    '曲率无人机',
-    '奇点护符',
-    '暗能反应堆',
-    '引力透镜',
-    '共振棱镜',
-    '反物质引擎',
-    '宇宙矩阵',
-    '星海熔炉',
-    '第二宇宙奇点'
+
+  // 10 项升级位对应：点击 / 星尘产出 / 凝聚 / 湮灭 / 奇点炉 / 溢流 / 暗物质仓 / 反物质仓 / 全链 / 奇点
+  const UNI2_UP_SETS = [
+    ['引力指尖', '轨道无人机', '引力凝聚器', '潮汐撕裂环', '事件视界炉', '逃逸阀', '吸积仓', '视界仓', '时空透镜', '引力奇点'],
+    ['燃指', '热流无人机', '废热凝聚器', '耗散环', '灰烬炉', '泄压阀', '余热仓', '灰烬仓', '熵流回路', '熵增奇点'],
+    ['潮指', '浪涌无人机', '潮汐凝聚器', '回流环', '深渊炉', '溢流闸', '浪仓', '深仓', '月潮回路', '潮汐奇点'],
+    ['镜像指', '折射无人机', '镜像凝聚器', '对映环', '棱镜炉', '对称阀', '影像仓', '倒影仓', '双生回路', '镜像奇点'],
+    ['霜指', '寒流无人机', '结晶凝聚器', '凝华环', '晶核炉', '缓释阀', '晶仓', '霜仓', '秩序回路', '逆熵奇点'],
+    ['星港指', '货运无人机', '殖民凝聚器', '轨道环', '戴森炉', '调度阀', '货舱', '星港仓', '殖民回路', '殖民奇点']
   ];
-  const UNI2_ASSETS = [
-    { name: '跃迁舱', icon: '🛸', rep: 10 },
-    { name: '曲率飞船', icon: '🚀', rep: 30 },
-    { name: '小行星公寓', icon: '🌑', rep: 60 },
-    { name: '星际游艇', icon: '⛵', rep: 120 },
-    { name: '星环别墅', icon: '💫', rep: 400 },
-    { name: '戴森城堡', icon: '☀️', rep: 1500 },
-    { name: '宇宙方舟', icon: '🌌', rep: 4000 }
+
+  const UNI2_ASSET_SETS = [
+    [
+      { name: '轨道舱', icon: '🛸', rep: 10 }, { name: '引力滑翔机', icon: '🛩️', rep: 30 },
+      { name: '吸积公寓', icon: '🏢', rep: 60 }, { name: '奇点游艇', icon: '⛵', rep: 120 },
+      { name: '视界别墅', icon: '🏡', rep: 400 }, { name: '引力要塞', icon: '🏰', rep: 1500 },
+      { name: '黑洞方舟', icon: '🌌', rep: 4000 }
+    ],
+    [
+      { name: '热气球', icon: '🎈', rep: 10 }, { name: '燃焰机车', icon: '🏍️', rep: 30 },
+      { name: '余热小屋', icon: '🏚️', rep: 60 }, { name: '烈焰游轮', icon: '🚢', rep: 120 },
+      { name: '灰烬庄园', icon: '🏡', rep: 400 }, { name: '熔炉城堡', icon: '🔥', rep: 1500 },
+      { name: '烈焰方舟', icon: '🌋', rep: 4000 }
+    ],
+    [
+      { name: '纸船', icon: '⛵', rep: 10 }, { name: '浪板', icon: '🏄', rep: 30 },
+      { name: '海崖居', icon: '🏖️', rep: 60 }, { name: '潮汐游轮', icon: '🚢', rep: 120 },
+      { name: '深海别墅', icon: '🐚', rep: 400 }, { name: '月潮城堡', icon: '🏰', rep: 1500 },
+      { name: '海洋方舟', icon: '🌊', rep: 4000 }
+    ],
+    [
+      { name: '镜厅', icon: '🪞', rep: 10 }, { name: '倒影车', icon: '🚗', rep: 30 },
+      { name: '对称公寓', icon: '🏢', rep: 60 }, { name: '棱镜游轮', icon: '🚢', rep: 120 },
+      { name: '镜像庄园', icon: '🏡', rep: 400 }, { name: '双生城堡', icon: '🏰', rep: 1500 },
+      { name: '反射方舟', icon: '💠', rep: 4000 }
+    ],
+    [
+      { name: '冰屋', icon: '🧊', rep: 10 }, { name: '雪橇', icon: '🛷', rep: 30 },
+      { name: '霜居', icon: '🏠', rep: 60 }, { name: '冰晶游轮', icon: '🚢', rep: 120 },
+      { name: '极光别墅', icon: '🌌', rep: 400 }, { name: '永冻城堡', icon: '🏰', rep: 1500 },
+      { name: '冰封方舟', icon: '❄️', rep: 4000 }
+    ],
+    [
+      { name: '殖民舱', icon: '🛸', rep: 10 }, { name: '货运船', icon: '🚀', rep: 30 },
+      { name: '轨道公寓', icon: '🏢', rep: 60 }, { name: '星际邮轮', icon: '🛳️', rep: 120 },
+      { name: '星环别墅', icon: '💫', rep: 400 }, { name: '戴森城堡', icon: '☀️', rep: 1500 },
+      { name: '殖民方舟', icon: '🌌', rep: 4000 }
+    ]
   ];
   const UNI2_RESO = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   const UNI2_BADGE = [0, 0, 0, 0, 0, 8, 12, 17, 23];
@@ -565,9 +633,9 @@
     }
   ];
 
-  const ranksOf = wi => (isUni2(wi) ? UNI2_RANKS : RANK_SETS[wi]);
-  const upsOf = wi => (isUni2(wi) ? UNI2_UPS : UP_NAMES[wi]);
-  const assetsOf = wi => (isUni2(wi) ? UNI2_ASSETS : ASSET_SETS[wi]);
+  const ranksOf = wi => (isUni2(wi) ? UNI2_RANK_SETS[wi - UNI2_FIRST] : RANK_SETS[wi]);
+  const upsOf = wi => (isUni2(wi) ? UNI2_UP_SETS[wi - UNI2_FIRST] : UP_NAMES[wi]);
+  const assetsOf = wi => (isUni2(wi) ? UNI2_ASSET_SETS[wi - UNI2_FIRST] : ASSET_SETS[wi]);
   const resoOf = wi => (isUni2(wi) ? UNI2_RESO : RESO_SETS[wi]);
   const badgeNeedOf = wi => (isUni2(wi) ? UNI2_BADGE : BADGE_NEED[wi]);
   const petNeedOf = wi => (isUni2(wi) ? UNI2_PET : PET_NEED[wi]);
@@ -718,7 +786,7 @@
     const upgrades = isUni2(wi)
       ? LOOM_UP_TIERS.map((t, k) => ({
           id: 'u' + k,
-          name: t.name,
+          name: (upsOf(wi) || [])[k] || t.name,
           desc: t.desc(),
           base: Math.round(t.base * need0 * lawPrice),
           growth: t.growth,

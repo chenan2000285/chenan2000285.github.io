@@ -1114,7 +1114,8 @@
 
     this.drawStars();
     this.drawCelestial();
-    this.drawPlanet();
+    if (this.world >= 8) this.drawAnomaly();
+    else this.drawPlanet();
     this.drawDrones();
     this.drawPets();
     this.drawParticles();
@@ -1220,6 +1221,209 @@
     ctx.stroke();
     ctx.restore();
     ctx.globalAlpha = 1;
+  };
+
+  /* ---------- 第二宇宙：六种宇宙异象 ----------
+     第二宇宙不再画「换色的星球」，而是六种形态完全不同的天体结构：
+     0 黑洞吸积盘、1 熵增残骸、2 潮汐波带、3 镜像棱镜、4 逆熵晶核、5 戴森环带。
+     几何中心仍是 this.cx / cy / r，所以点击判定、宠物站位、无人机巡航都不用改。 */
+  function hexPath(ctx, x, y, sz, rot) {
+    ctx.beginPath();
+    for (var i = 0; i < 6; i++) {
+      var a = rot + (i / 6) * TAU;
+      var px = x + Math.cos(a) * sz,
+        py = y + Math.sin(a) * sz;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  PlanetScene.prototype.drawAnomaly = function () {
+    var ctx = this.ctx;
+    var pal = PALETTES[this.world] || PALETTES[0];
+    var r = this.r;
+    var kick = this.kick || 0;
+    var sh = kick > 0 && !this.reduced ? Math.sin(this.t * 70) * r * 0.02 * kick : 0;
+    var cx = this.cx + sh,
+      cy = this.cy;
+    var t = this.t;
+    var dl = this.time.daylight;
+    var lite = pal.planet.light,
+      dark = pal.planet.dark,
+      base = pal.planet.base,
+      acc = pal.accent;
+    var idx = this.world - 8;
+
+    ctx.save();
+
+    if (idx === 0) {
+      /* 引力星：黑洞 + 旋转吸积盘 + 光子环 */
+      for (var i = 2; i >= 0; i--) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(t * (0.55 - i * 0.14));
+        ctx.scale(1, 0.3);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (0.98 + i * 0.3), 0, TAU);
+        ctx.strokeStyle = rgba(i === 1 ? acc : lite, 0.1 + 0.16 * dl + i * 0.035);
+        ctx.lineWidth = r * (0.11 - i * 0.022);
+        ctx.stroke();
+        ctx.restore();
+      }
+      var bh = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r * 0.66);
+      bh.addColorStop(0, 'rgba(0,0,0,1)');
+      bh.addColorStop(0.7, 'rgba(0,0,0,0.94)');
+      bh.addColorStop(1, rgba(dark, 0));
+      ctx.fillStyle = bh;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.66, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.66, 0, TAU);
+      ctx.strokeStyle = rgba(lite, 0.5 + 0.4 * dl);
+      ctx.lineWidth = Math.max(1.4, r * 0.034);
+      ctx.stroke();
+    } else if (idx === 1) {
+      /* 熵增星：中心残核 + 向外漂散的不规则碎块 */
+      var core = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.62);
+      core.addColorStop(0, rgba(acc, 0.5 + 0.35 * dl));
+      core.addColorStop(0.6, rgba(base, 0.4));
+      core.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.62, 0, TAU);
+      ctx.fill();
+      for (var j = 0; j < 22; j++) {
+        var a = j * 2.399 + t * 0.07 * ((j % 3) + 1);
+        var rad = r * (0.5 + (((j * 37) % 100) / 100) * 0.9);
+        var x = cx + Math.cos(a) * rad,
+          y = cy + Math.sin(a) * rad * 0.78;
+        var sz = r * (0.045 + (((j * 53) % 40) / 400));
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(t * 0.45 + j);
+        ctx.beginPath();
+        ctx.moveTo(-sz, -sz * 0.6);
+        ctx.lineTo(sz * 0.8, -sz * 0.95);
+        ctx.lineTo(sz, sz * 0.5);
+        ctx.lineTo(-sz * 0.4, sz);
+        ctx.closePath();
+        ctx.fillStyle = rgba(j % 4 ? base : acc, 0.3 + 0.3 * dl);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (idx === 2) {
+      /* 潮汐星：六层错相位的光波带，上下轻摆 */
+      for (var k = 0; k < 6; k++) {
+        var yy = cy + (k - 2.5) * r * 0.24;
+        var amp = r * (0.08 + k * 0.014);
+        ctx.beginPath();
+        var first = true;
+        for (var xx = -r * 1.15; xx <= r * 1.15; xx += r * 0.06) {
+          var yy2 = yy + Math.sin(xx / (r * 0.3) + t * (1.05 + k * 0.17) + k * 1.7) * amp;
+          if (first) {
+            ctx.moveTo(cx + xx, yy2);
+            first = false;
+          } else ctx.lineTo(cx + xx, yy2);
+        }
+        ctx.strokeStyle = rgba(k % 2 ? acc : lite, 0.16 + 0.14 * dl + k * 0.015);
+        ctx.lineWidth = Math.max(1.1, r * (0.014 + k * 0.004));
+        ctx.stroke();
+      }
+      var glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.7);
+      glow.addColorStop(0, rgba(acc, 0.28 + 0.2 * dl));
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.7, 0, TAU);
+      ctx.fill();
+    } else if (idx === 3) {
+      /* 镜像星：旋转三棱镜 + 反过来的倒影 */
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.32);
+      for (var m = 0; m < 3; m++) {
+        var a1 = (m / 3) * TAU,
+          a2 = ((m + 1) / 3) * TAU;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a1) * r * 0.92, Math.sin(a1) * r * 0.92);
+        ctx.lineTo(Math.cos(a2) * r * 0.92, Math.sin(a2) * r * 0.92);
+        ctx.closePath();
+        ctx.fillStyle = rgba(m % 2 ? acc : lite, 0.18 + 0.2 * dl);
+        ctx.fill();
+        ctx.strokeStyle = rgba(lite, 0.45 + 0.35 * dl);
+        ctx.lineWidth = Math.max(1, r * 0.012);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.translate(cx, cy + r * 0.95);
+      ctx.scale(1, -0.5);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(r * 0.55, -r * 0.5);
+      ctx.lineTo(-r * 0.5, -r * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = rgba(acc, 0.4);
+      ctx.fill();
+      ctx.restore();
+    } else if (idx === 4) {
+      /* 逆熵星：缓慢生长的六角冰晶簇 */
+      for (var q = 0; q < 7; q++) {
+        var aa = q * 2.399 + t * 0.09;
+        var rr2 = r * (0.3 + (((q * 29) % 100) / 140));
+        var qx = cx + Math.cos(aa) * rr2,
+          qy = cy + Math.sin(aa) * rr2 * 0.85;
+        var qsz = r * (0.1 + (((q * 17) % 50) / 240)) * (1 + 0.09 * Math.sin(t * 1.5 + q));
+        hexPath(ctx, qx, qy, qsz, t * 0.18 + q * 0.4);
+        ctx.strokeStyle = rgba(q % 2 ? acc : lite, 0.4 + 0.32 * dl);
+        ctx.lineWidth = Math.max(1, r * 0.011);
+        ctx.stroke();
+        ctx.fillStyle = rgba(lite, 0.05 + 0.05 * dl);
+        ctx.fill();
+      }
+      var ic = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.4);
+      ic.addColorStop(0, rgba(lite, 0.55 + 0.35 * dl));
+      ic.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ic;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.4, 0, TAU);
+      ctx.fill();
+    } else {
+      /* 殖民星：巨型戴森环 + 分段节点 + 沿环流动的光 */
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.sin(t * 0.14) * 0.1);
+      ctx.scale(1, 0.44);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.02, 0, TAU);
+      ctx.strokeStyle = rgba(acc, 0.3 + 0.28 * dl);
+      ctx.lineWidth = r * 0.045;
+      ctx.stroke();
+      ctx.restore();
+      for (var n2 = 0; n2 < 30; n2++) {
+        var an = (n2 / 30) * TAU + t * 0.11;
+        var nx = cx + Math.cos(an) * r * 1.02;
+        var ny = cy + Math.sin(an) * r * 1.02 * 0.44;
+        var front = Math.sin(an) > 0;
+        ctx.fillStyle = rgba(front ? lite : acc, front ? 0.75 : 0.3);
+        var ns = r * (front ? 0.024 : 0.018);
+        ctx.fillRect(nx - ns, ny - ns, ns * 2, ns * 2);
+      }
+      var hub = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 0.5);
+      hub.addColorStop(0, rgba(lite, 0.6 + 0.3 * dl));
+      hub.addColorStop(0.5, rgba(acc, 0.25));
+      hub.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = hub;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.5, 0, TAU);
+      ctx.fill();
+    }
+
+    ctx.restore();
   };
 
   PlanetScene.prototype.drawPlanet = function () {
