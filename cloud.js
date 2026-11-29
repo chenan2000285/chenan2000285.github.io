@@ -1130,6 +1130,17 @@
       if (t) t.addEventListener('input', fbSync);
       const btn = $('fbSend');
       if (btn) btn.addEventListener('click', () => submitFeedback());
+      // 想让玩家有点方向感：点一下把引导词填进输入框，剩下的他们自己补
+      document.querySelectorAll('.fb-ideas button').forEach(b => {
+        b.addEventListener('click', () => {
+          const t = $('fbText');
+          if (!t) return;
+          const seed = b.dataset.fb || '';
+          t.value = t.value.trim() ? t.value.replace(/\s+$/, '') + '\n' + seed : seed;
+          t.focus();
+          fbSync();
+        });
+      });
       const tip = $('fbTip');
       if (tip) tip.textContent = '提交后即可开始游戏 · 每个账号只需提一次';
     }
