@@ -8,7 +8,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=2.15" />
+    <link rel="stylesheet" href="style.css?v=2.16" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -491,7 +491,8 @@
     <!-- ===== 玩家建议：每个账号强制提一次 ===== -->
     <div id="fbModal" class="modal fb-modal hidden">
       <div class="modal-box fb-box">
-        <h2>📝 给点点星球提个建议</h2>
+        <button type="button" id="fbClose" class="fb-close hidden" aria-label="关闭">✕</button>
+        <h2 id="fbTitle">📝 给点点星球提个建议</h2>
         <p class="panel-tip">
           进游戏之前，请帮我们提一条建议：哪里玩得不爽？想加什么玩法、道具、星球？
           <b>请写不少于 50 字</b>，写清楚一点，你的建议会直接送到作者手里。
@@ -567,6 +568,9 @@
           <button class="set-row" id="setAccount" type="button">
             <span>👤 登录账号管理</span><em id="setAccName">未登录</em>
           </button>
+          <button class="set-row" id="setFeedback" type="button">
+            <span>💬 提交建议</span><em>随时可以提</em>
+          </button>
           <button class="set-row" id="setSfx" type="button">
             <span>🔊 音效</span><em id="setSfxVal">开</em>
           </button>
@@ -614,11 +618,11 @@
     <!-- 脚本用静态标签 + defer：浏览器并行下载、按顺序执行，
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
-    <script defer src="scene.js?v=2.15"></script>
-    <script defer src="pets.js?v=2.15"></script>
-    <script defer src="game.js?v=2.15"></script>
-    <script defer src="systems.js?v=2.15"></script>
-    <script defer src="fx.js?v=2.15"></script>
-    <script defer src="cloud.js?v=2.15"></script>
+    <script defer src="scene.js?v=2.16"></script>
+    <script defer src="pets.js?v=2.16"></script>
+    <script defer src="game.js?v=2.16"></script>
+    <script defer src="systems.js?v=2.16"></script>
+    <script defer src="fx.js?v=2.16"></script>
+    <script defer src="cloud.js?v=2.16"></script>
   </body>
 </html>

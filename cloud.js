@@ -1120,9 +1120,11 @@
     btn.textContent = n >= 50 ? '提交建议' : '提交建议（至少 50 字）';
   }
 
-  function openFeedback() {
+  function openFeedback(fromSettings) {
     const m = $('fbModal');
-    if (!m || fbShown) return;
+    if (!m) return;
+    // 强制弹窗只弹一次；设置里主动打开的随时可以再来
+    if (!fromSettings && fbShown) return;
     fbShown = true;
     if (!fbBound) {
       fbBound = true;
@@ -1130,6 +1132,8 @@
       if (t) t.addEventListener('input', fbSync);
       const btn = $('fbSend');
       if (btn) btn.addEventListener('click', () => submitFeedback());
+      const close = $('fbClose');
+      if (close) close.addEventListener('click', () => closeFeedback());
       // 想让玩家有点方向感：点一下把引导词填进输入框，剩下的他们自己补
       document.querySelectorAll('.fb-ideas button').forEach(b => {
         b.addEventListener('click', () => {
@@ -1142,8 +1146,17 @@
         });
       });
     }
+    const close = $('fbClose');
+    if (close) close.classList.toggle('hidden', !fromSettings);
+    const title = $('fbTitle');
+    if (title) title.textContent = fromSettings ? '💬 提交建议' : '📝 给点点星球提个建议';
     const tip = $('fbTip');
-    if (tip) tip.textContent = '提交后即可开始游戏 · 每个账号只提一次，换手机登录也不会再问';
+    if (tip)
+      tip.textContent = fromSettings
+        ? '随时可以提，不限次数 · 至少 50 字'
+        : '提交后即可开始游戏 · 每个账号只提一次，换手机登录也不会再问';
+    const send = $('fbSend');
+    if (send) send.dataset.src = fromSettings ? 'settings' : 'forced';
     m.classList.remove('hidden');
     fbSync();
     const t = $('fbText');
@@ -1173,14 +1186,21 @@
     }
     btn.disabled = true;
     if (tip) tip.textContent = '提交中…';
+    const src = btn.dataset.src === 'settings' ? 'settings' : 'forced';
     let res = null;
     try {
-      res = await rpc('api_feedback_submit', { p_token: tok(), p_body: body });
+      res = await rpc('api_feedback_submit', { p_token: tok(), p_body: body, p_source: src });
     } catch (e) {}
     if (res && res.ok) {
       fbMarkDone();
       closeFeedback();
-      toast('🙏 建议已收到，作者会认真看每一条');
+      if (src === 'settings') {
+        t.value = '';
+        fbSync();
+        toast('🙏 建议已收到，可以随时再提');
+      } else {
+        toast('🙏 建议已收到，作者会认真看每一条');
+      }
       return;
     }
     // 这个弹窗只对老玩家开放，新账号直接关掉不打扰
@@ -1377,6 +1397,7 @@
     },
     board: () => loadBoard(true),
     admin: () => loadAdmin(),
+    feedback: () => openFeedback(true),
     get ready() {
       return ready();
     },

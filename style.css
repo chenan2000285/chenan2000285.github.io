@@ -3669,6 +3669,29 @@ body.u2 #reso {
   margin-bottom: 8px;
 }
 
+.fb-box {
+  position: relative;
+}
+
+.fb-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #c9bda7;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fb-close:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+
 .fb-text {
   display: block;
   width: 100%;

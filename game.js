@@ -4467,6 +4467,15 @@
       openGuide();
     });
 
+    $('setFeedback').addEventListener('click', () => {
+      if (!window.Cloud || !window.Cloud.logged) {
+        toast('登录后才能提交建议');
+        return;
+      }
+      box.classList.add('hidden');
+      if (window.Cloud.feedback) window.Cloud.feedback();
+    });
+
     $('setSfx').addEventListener('click', () => {
       if (window.DDFX && window.DDFX.toggle) window.DDFX.toggle();
       setTimeout(paintSfx, 30);
