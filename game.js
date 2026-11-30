@@ -1699,6 +1699,8 @@
     u2Tune().rate *
     (1 + u2Tune().ramp * u2Layer());
   // 点一下灌多少：只有 0.22 秒的自动量。点击是「帮一把」，不是「按键通关」。
+  // 自动产出里抽 1% 当星尘（注释里的「养宠物」比例）；之前只调用没定义，第二宇宙会崩
+  const u2DustRatio = () => 0.01;
   const u2ClickMass = () => u2Rate() * U2_CLICK_TAU * u2PetClick() * u2Tune().click;
   // 展示用：坍缩带来的全产出倍率
   const u2Mul = () => (isU2() ? Math.pow(U2_SURGE, u2Layer()) : 1);
