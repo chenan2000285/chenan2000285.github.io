@@ -321,7 +321,7 @@
   RANK_SETS.push(
     [
       { name: '铜板', icon: '🪙' },
-      { name: '钱袋', icon: '👝' },
+      { name: '星尘囊', icon: '👝' },
       { name: '账房先生', icon: '🧮' },
       { name: '商号掌柜', icon: '🏪' },
       { name: '银行东家', icon: '🏦' },
@@ -421,7 +421,7 @@
     entropy: {
       name: '熵增法则',
       icon: '🔥',
-      desc: '自动产出 ×3.5，但每秒烧掉 0.5% 手上的星尘，攒不住钱'
+      desc: '自动产出 ×3.5，但每秒烧掉 0.5% 手上的星尘，攒不住星尘'
     },
     tide: {
       name: '潮汐法则',
@@ -976,6 +976,9 @@
     clicks: 0, // 总点击（跨星球）
     wclicks: 0, // 本星球点击
     world: 0,
+    // 到达过的最高星球：从星系切回旧星球时，世界序号会变小，
+    // 但后面星球的存档不能被裁剪掉。
+    maxWorld: 0,
     levels: {},
     assets: {},
     rank: 0,
@@ -1446,7 +1449,7 @@
     state.signin.last = dayStr();
     // 固定：天赋点 ×2
     state.tp = tpNow() + 2;
-    // 星辰 × 当日所有星球总产出的 5%
+    // 星尘 × 当日所有星球总产出的 5%
     const bonus = Math.round(dayAllOutput() * 0.05);
     if (bonus > 0) { state.dust += bonus; state.total += bonus; }
     // 星章 ×1，进入当前选中星球
@@ -1463,7 +1466,7 @@
       extra = ' · 连签 7 天：星章 +5、自动收集券 +1';
     }
     save(); render();
-    toast('✅ 签到成功：天赋点 +2 · 星章 +1 · 星辰 +' + fmt(bonus) + extra, 3200);
+    toast('✅ 签到成功：天赋点 +2 · 星章 +1 · 星尘 +' + fmt(bonus) + extra, 3200);
     return true;
   }
   // VIP 每日 30 星章：进入游戏/签到时补发到当前选中星球，每天一次
@@ -1574,13 +1577,13 @@
     const it = state.auction.list[idx];
     if (!it || it.settled) return false;
     const next = it.price > 0 ? Math.ceil(it.price * 1.1) : Math.max(1000, Math.round(cps() * 60));
-    if (num(state.dust) < next) { toast('星辰不够，需要 ' + fmt(next), 2200); return false; }
+    if (num(state.dust) < next) { toast('星尘不够，需要 ' + fmt(next), 2200); return false; }
     state.dust -= next;
     it.price = next;
     it.bidder = 'me';
     it.lastBid = Date.now();
     save(); render();
-    toast('已出价 ' + fmt(next) + ' 星辰 · 保持 1 小时无人加价即成交', 2600);
+    toast('已出价 ' + fmt(next) + ' 星尘 · 保持 1 小时无人加价即成交', 2600);
     return true;
   }
   const talentProdMul = () => 1 + 0.08 * num(state.tal && state.tal.prod);
@@ -2168,7 +2171,8 @@
   // 只保留已解锁的星球；未解锁的空数据不算有效存档
   function prunePlanets() {
     const keep = {};
-    for (let i = 0; i <= state.world && i < WORLDS.length; i++) {
+    const top = Math.max(num(state.world), num(state.maxWorld));
+    for (let i = 0; i <= top && i < WORLDS.length; i++) {
       if (state.pdata && state.pdata[i]) keep[i] = state.pdata[i];
     }
     state.pdata = keep;
@@ -2289,7 +2293,8 @@
         delete state.pets.powerBest[9];
       }
     }
-    for (let i = 0; i <= state.world; i++) {
+    state.maxWorld = Math.max(num(d.maxWorld), num(state.world));
+    for (let i = 0; i <= state.maxWorld && i < WORLDS.length; i++) {
       const p = pd[i] || pd[String(i)];
       if (p && typeof p === 'object') state.pdata[i] = p;
     }
@@ -2303,16 +2308,21 @@
       state.pdata[state.world] = snapshotPlanet();
     }
 
-    // v3 迁移：补齐新资源体系字段。老存档的 mini.badges 是「小游戏胜场等级」，
-    // 不是库存货币，不能直接当星章花；星章库存从 0 开始记。
-    if (!state.badgeStock || typeof state.badgeStock !== 'object') state.badgeStock = {};
-    if (!state.talTree || typeof state.talTree !== 'object') state.talTree = {};
-    if (!state.signin || typeof state.signin !== 'object') state.signin = { last: '', streak: 0 };
-    if (!state.auto || typeof state.auto !== 'object') state.auto = { at: 0, rates: {} };
-    if (!state.auction || typeof state.auction !== 'object') state.auction = { day: '', list: [] };
-    state.tp = Math.max(0, Math.floor(num(state.tp)));
-    state.vip = num(state.vip);
-    state.galaxyName = typeof state.galaxyName === 'string' ? state.galaxyName : '';
+    // v3：新资源体系字段必须从存档里读回来（Object.assign 只覆盖列出的旧字段，
+    // 不显式读就会每次刷新都退回默认值）。老存档没有这些字段时给默认值。
+    state.badgeStock = (d.badgeStock && typeof d.badgeStock === 'object') ? Object.assign({}, d.badgeStock) : {};
+    state.talTree = (d.talTree && typeof d.talTree === 'object') ? Object.assign({}, d.talTree) : {};
+    state.tp = Math.max(0, Math.floor(num(d.tp)));
+    state.vip = num(d.vip);
+    state.vipDay = typeof d.vipDay === 'string' ? d.vipDay : '';
+    state.tickets = Object.assign({ exp: 0, drone: 0, auto: 0 }, d.tickets || {});
+    state.boost = Object.assign({ droneUntil: 0, autoUntil: 0 }, d.boost || {});
+    state.signin = Object.assign({ last: '', streak: 0 }, d.signin || {});
+    state.auto = Object.assign({ at: 0, rates: {} }, d.auto || {});
+    state.auto.rates = Object.assign({}, (d.auto && d.auto.rates) || {});
+    state.auction = Object.assign({ day: '', list: [] }, d.auction || {});
+    state.extraPlanets = Object.assign({}, d.extraPlanets || {});
+    state.galaxyName = typeof d.galaxyName === 'string' ? d.galaxyName : '';
   }
 
   function load() {
@@ -2984,7 +2994,7 @@
   }
 
   /* ---- 星尘宝箱：舞台上不定时飘来的限时宝箱 ----
-     纯手动玩法：不花钱、不影响挂机，只在场上待 9 秒。
+     纯手动玩法：不花星尘、不影响挂机，只在场上待 9 秒。
      收益按 clickPower 算（它已经含 3 秒自动产出），所以前期后期都合适。 */
   const CHEST_LIFE = 9000; // 在场上待 9 秒
   const CHEST_GAP_MIN = 52000; // 两只箱子之间至少 52 秒
@@ -3782,6 +3792,7 @@
     // 旧星球进度原样存进 pdata，绝不和新星球混用
     stashPlanet();
     state.world += 1;
+    state.maxWorld = Math.max(num(state.maxWorld), state.world);
     state.dust = 0;
     loadPlanet(state.world); // 装回目标星球自己的进度（没有就是全新的）
     clickStamps.length = 0;
@@ -5137,6 +5148,8 @@
     state.world = i;
     loadPlanet(i);
     applyWorld();
+    if (window.DD && window.DD.scene) window.DD.scene.setWorld(i);
+    if (window.DDPets && window.DDPets.onWorldEnter) window.DDPets.onWorldEnter();
     if (window.DD && window.DD.rebuild) window.DD.rebuild();
     save();
     render();
@@ -5177,7 +5190,10 @@
     }
     html += '</div>';
     const box = gxEl('talList');
-    if (box) box.insertAdjacentHTML('afterbegin', html);
+    if (box) {
+      box.querySelectorAll('.tal-pay').forEach(x => x.remove());
+      box.insertAdjacentHTML('afterbegin', html);
+    }
   }
   function doTalentUnlock(id, wi) {
     if (unlockTalent(id, wi)) {
@@ -5193,14 +5209,15 @@
     const ownedPets = Object.keys((state.pets && state.pets.owned) || {}).length;
     let badges = '';
     for (let i = 0; i <= state.world; i++) {
-      badges += gxRow(WORLDS[i].emoji + ' ' + WORLDS[i].name + ' 星章', fmt(badgeStockOf(i)));
+      badges += gxRow(WORLDS[i].emoji + ' ' + WORLDS[i].name + ' 星章 / 累计', fmt(badgeStockOf(i)) + ' / ' + fmt(planetTotalOf(i)));
     }
     b.innerHTML =
-      gxRow('总星辰', fmt(state.dust)) +
+      gxRow('总星尘', fmt(state.dust)) +
       gxRow('每秒自动产出', '+' + fmt(cps())) +
       gxRow('星章合计（仅展示，不可消费）', fmt(badgeStockTotal())) +
       gxRow('天赋点', fmt(tpNow())) +
       gxRow('通关星球', (state.worldDone ? state.world + 1 : state.world) + ' / ' + WORLDS.length) +
+      gxRow('占领星球（含额外）', fmt(1 + Object.keys(state.extraPlanets || {}).length + state.world)) +
       gxRow('小游戏次数 / 胜场', fmt(num(state.mini && state.mini.plays)) + ' / ' + fmt(num(state.mini && state.mini.wins))) +
       gxRow('已招募宠物', fmt(ownedPets)) +
       gxRow('VIP', isVip() ? '生效中' : '未开通') +
@@ -5215,7 +5232,7 @@
       gxRow('今日状态', done ? '已签到' : '未签到') +
       gxRow('连续签到', fmt(num(state.signin && state.signin.streak)) + ' 天') +
       gxRow('固定奖励', '天赋点 ×2') +
-      gxRow('附加奖励', '星辰 × 当日总产出 5% · 星章 ×1（当前星球）') +
+      gxRow('附加奖励', '星尘 × 当日总产出 5% · 星章 ×1（当前星球）') +
       gxRow('加速券', '宠物探索 30 分 ×1 · 无人机 30 分 ×1') +
       gxRow('连签第 7 天', '星章 ×5 · 自动收集加速券 1 小时 ×1');
     const btn = gxEl('signBtn');
@@ -5268,7 +5285,7 @@
         '<div class="au-name">' + it.emoji + ' ' + it.name + '</div>' +
         '<div class="stat-row"><span>当前价</span><b>' + (it.price ? fmt(it.price) : '—') + '</b></div>' +
         '<div class="stat-row"><span>状态</span><b>' + status + '</b></div>' +
-        (it.settled ? '' : '<button type="button" data-bid="' + i + '">出价 ' + fmt(next) + ' 星辰</button>') +
+        (it.settled ? '' : '<button type="button" data-bid="' + i + '">出价 ' + fmt(next) + ' 星尘</button>') +
         '</div>';
     });
     const extra = Object.values(state.extraPlanets || {});
@@ -5281,7 +5298,7 @@
 
   function gxAction(name) {
     if (name === 'rank') { hideGalaxy(); switchTab('leader'); return; }
-    if (name === 'preview') { openPreview(state.world); return; }
+    if (name === 'preview') { hideGalaxy(); openPreview(state.world); return; }
     if (name === 'talent') { renderTalentModal(); openGxModal('talModal'); return; }
     if (name === 'stats') { renderStatModal(); openGxModal('statModal'); return; }
     if (name === 'signin') { renderSignModal(); openGxModal('signModal'); return; }

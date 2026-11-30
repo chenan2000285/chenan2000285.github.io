@@ -778,6 +778,12 @@
         rt.textContent = r.user_role === 'author' ? '作者' : '管理';
         nm.appendChild(rt);
       }
+      if (String(r.name || '').toLowerCase() === me && window.DD && window.DD.isVip && window.DD.isVip()) {
+        const vt = document.createElement('span');
+        vt.className = 'lb-tag';
+        vt.textContent = '⭐VIP';
+        nm.appendChild(vt);
+      }
       if (r.planets) {
         const pl = document.createElement('span');
         pl.className = 'lb-tag';
