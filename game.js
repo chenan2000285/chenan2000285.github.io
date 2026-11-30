@@ -4948,6 +4948,22 @@
   }
   renderUni();
 
+  // v3 自动收集：老存档没有「每颗星球产出速率」，按当前星球倍率估一份，
+  // 免得已经通关的星球在升级后完全不产出（玩家进过那颗星球后会被真实值覆盖）。
+  try {
+    if (state.auto && state.auto.rates) {
+      const curGain = (WORLDS[state.world] && WORLDS[state.world].gain) || 1;
+      const curCps = cps();
+      const top = Math.max(num(state.world), num(state.maxWorld));
+      for (let i = 0; i <= top && i < WORLDS.length; i++) {
+        if (state.auto.rates[i] == null) {
+          const g = (WORLDS[i] && WORLDS[i].gain) || 1;
+          state.auto.rates[i] = i === state.world ? curCps : curCps * (g / curGain) * 0.5;
+        }
+      }
+    }
+  } catch (e) {}
+
   // v3 星系总览：进入游戏先看星系主界面
   try {
     bindGalaxy();
@@ -5221,7 +5237,7 @@
       gxRow('星章合计（仅展示，不可消费）', fmt(badgeStockTotal())) +
       gxRow('天赋点', fmt(tpNow())) +
       gxRow('通关星球', (state.worldDone ? state.world + 1 : state.world) + ' / ' + WORLDS.length) +
-      gxRow('占领星球（含额外）', fmt(1 + Object.keys(state.extraPlanets || {}).length + state.world)) +
+      gxRow('占领星球（含额外）', fmt(Math.max(num(state.world), num(state.maxWorld)) + 1 + Object.keys(state.extraPlanets || {}).length)) +
       gxRow('小游戏次数 / 胜场', fmt(num(state.mini && state.mini.plays)) + ' / ' + fmt(num(state.mini && state.mini.wins))) +
       gxRow('已招募宠物', fmt(ownedPets)) +
       gxRow('VIP', isVip() ? '生效中' : '未开通') +

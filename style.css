@@ -3903,3 +3903,7 @@ body.u2 #reso {
 .tal-pay{border:1px solid rgba(120,170,255,.35);background:rgba(120,170,255,.08);border-radius:12px;padding:10px;margin-bottom:9px;display:flex;flex-direction:column;gap:7px;}
 .tal-pay button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#e8edf7;border-radius:9px;padding:8px;font-size:12.5px;}
 .tal-pay button:disabled{opacity:.35;}
+/* v3：顶部多了一个「星章」数值，小屏时允许换行，避免挤爆 */
+.top{flex-wrap:wrap;}
+.top .stat{min-width:72px;}
+.top .stat strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
