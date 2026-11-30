@@ -489,6 +489,37 @@
     [0, 0, 0, 0, 0, 3300, 8000, 17000, 34000]
   );
 
+  /* ---- 第 11 颗星球：金耀星（VIP 专属 · 通关永恒星球后的加时赛） ----
+     和前十颗一样是一颗「正常星球」：独立身份 / 升级 / 资产 / 共振 / 宠物 / 成就，
+     额外带专属玩法「点金」（见 GOLD_MAX 一段），并享受 1.6 倍收益。 */
+  RANK_SETS.push([
+    { name: '拾金者', icon: '🪙' },
+    { name: '点金学徒', icon: '✨' },
+    { name: '金脉行者', icon: '🌀' },
+    { name: '铸金匠', icon: '🔨' },
+    { name: '金库管家', icon: '🔐' },
+    { name: '黄金伯爵', icon: '👑' },
+    { name: '耀金领主', icon: '🌟' },
+    { name: '金河主宰', icon: '🌊' },
+    { name: '金耀之神', icon: '💫' }
+  ]);
+  UP_NAMES.push([
+    '点金指尖', '金丝无人机', '财运金符', '金核反应堆', '曜金透镜',
+    '金脉共鸣', '熔金引擎', '黄金矩阵', '点金熔炉', '金耀奇点'
+  ]);
+  ASSET_SETS.push([
+    { name: '金币袋', icon: '💰', rep: 10 },
+    { name: '鎏金马车', icon: '🐎', rep: 30 },
+    { name: '金砖大楼', icon: '🏦', rep: 60 },
+    { name: '黄金飞机', icon: '✈️', rep: 120 },
+    { name: '金箔别墅', icon: '🏡', rep: 400 },
+    { name: '耀金城堡', icon: '🏰', rep: 1500 },
+    { name: '黄金方舟', icon: '🛸', rep: 4000 }
+  ]);
+  RESO_SETS.push([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  BADGE_NEED.push([0, 0, 0, 0, 0, 10, 16, 23, 32]);
+  PET_NEED.push([0, 0, 0, 0, 0, 4000, 9500, 20000, 40000]);
+
   /* 十颗星球。三件事决定节奏：
      - need0 本星球第一个身份的星尘门槛（每颗星球数字都不同）
      - ratio 每升一个身份，门槛乘多少（越大越慢）
@@ -540,9 +571,13 @@
     { name: '曜金星球', emoji: '💰', need0: 120000, ratio: 6.6 },
     { name: '终焉星球', emoji: '♾️', need0: 270000, ratio: 6.95 },
     { name: '星云星球', emoji: '🌫️', need0: 620000, ratio: 7.2 },
-    { name: '永恒星球', emoji: '💫', need0: 1400000, ratio: 7.55 }
+    { name: '永恒星球', emoji: '💫', need0: 1400000, ratio: 7.55 },
+    { name: '金耀星', emoji: '🌟', need0: 3400000, ratio: 7.8 }
   ];
-  const UNI2_FIRST = 10;
+  // 第二宇宙入口已关闭，这里只留一道分界余量，不让第 11 颗星球被当成第二宇宙
+  const UNI2_FIRST = 11;
+  const GOLD_WORLD = 10; // 第 11 颗：VIP 专属金耀星
+  const MAIN_LAST = 9;   // 第一宇宙主线最后一颗：永恒星球
   const isUni2 = wi => wi >= UNI2_FIRST;
 
   // 第 i 个身份要的累计星尘：40 × ratio^i × 星球倍率
@@ -550,7 +585,7 @@
 
   // 第 1 颗星球保持原样；后面每颗的身份门槛再乘以这个系数。
   // 只拉长身份线（星尘/声望/市值），升级价格和倍率都不动，所以玩起来不会更爽，只会更久。
-  const RANK_SLOW = [2.5, 4.5, 5.625, 7, 8.75, 11, 13.75, 21.5, 27, 34];
+  const RANK_SLOW = [2.5, 4.5, 5.625, 7, 8.75, 11, 13.75, 21.5, 27, 34, 42];
 
   /* 第二宇宙六颗星各有一套身份/升级/资产名字：
      和第一宇宙一样，每颗星落地就能看出「这次是个什么地方」，
@@ -1091,6 +1126,10 @@
     neb: { c: 0, until: 0 },
     // 第 10 颗「永恒星球」的回响层数：0–12，满层后下一次点击引爆
     echo: 0,
+    // 第 11 颗「金耀星」的点金值：0–80，满层后下一次点击 ×3.2 并清零
+    goldC: 0,
+    // 金耀星是否已经拿到过「身份全满」奖励
+    goldReward: 0,
     // 星尘赌局：跨星球保留（和共振、宠物一样属于账号数据）
     risk: { at: 0, wins: 0, losses: 0, best: 0, net: 0 },
     // 星尘宝箱：跨星球保留的开箱统计（pity = 连续没出稀有的次数，到 10 保底）
@@ -2069,6 +2108,7 @@
     talentProdMul() *
     talBaseMul() *
     nebMul() *
+    goldBonus() *
     cpsMulUp() *
     extMul('cps');
 
@@ -2081,6 +2121,13 @@
        18 秒内全产出 ×2.6；涌动期间不再积攒，结束后从 0 开始。
      永恒星球「永恒回响」：每次点击叠 1 层回响（最多 12 层），
        满层后下一次点击引爆：点击收益 ×（1 + 0.35 × 12）并清零。 */
+  /* 金耀星「点金」：每次点击叠 1 点金值（最多 80），
+     满层后下一次点击收益 ×3.2 并清零；金耀星本身全产出 ×1.6。 */
+  const GOLD_MAX = 80;
+  const GOLD_KEEN = 3.2;
+  const goldReady = () => state.world === GOLD_WORLD && num(state.goldC) >= GOLD_MAX;
+  const goldBonus = () => (state.world === GOLD_WORLD ? 1.6 : 1);
+
   const NEB_MAX = 100;
   const NEB_SURGE_MS = 18000;
   const NEB_MULT = 2.6;
@@ -2350,6 +2397,7 @@
       // 星云涌动 / 永恒回响也按星球各存一份，换星球不会串
       neb: { c: num(state.neb && state.neb.c), until: num(state.neb && state.neb.until) },
       echo: num(state.echo),
+      goldC: num(state.goldC),
       // 第二宇宙的坍缩核心（质量池 / 已坍缩层数）也按星球各存一份
       u2: state.u2 ? Object.assign({}, state.u2) : null
     };
@@ -2379,6 +2427,7 @@
     state.energy = 0;
     state.neb = { c: 0, until: 0 };
     state.echo = 0;
+    state.goldC = 0;
     // 宇宙织机的中间产物不跨星球带（只有星尘钱包跨星球），
     // 换一颗星就是一套新的配平题，旧的暗物质/反物质直接清掉。
     if (state.loom && typeof state.loom === 'object') {
@@ -2422,6 +2471,7 @@
       until: num(p.neb && p.neb.until)
     };
     state.echo = clamp(num(p.echo), 0, ECHO_MAX);
+    state.goldC = clamp(num(p.goldC), 0, 80);
     if (p.u2 && typeof p.u2 === 'object') {
       state.u2 = {
         mass: num(p.u2.mass) || 0,
@@ -2466,6 +2516,7 @@
     if (!oldVer && wi > 7) wi = 7;
     state = Object.assign(base, {
       cleared2: !!d.cleared2,
+      goldReward: num(d.goldReward) || 0,
       shard: num(d.shard),
       tal: Object.assign({ prod: 0, click: 0, offline: 0 }, d.tal || {}),
       colony: Object.assign({}, d.colony || {}),
@@ -2990,6 +3041,17 @@
         state.echo = clamp(num(state.echo) + 1, 0, ECHO_MAX);
       }
     }
+    // 金耀星「点金」：满层这一击翻倍引爆，否则继续攒
+    let goldBurst = false;
+    if (state.world === GOLD_WORLD) {
+      if (goldReady()) {
+        gain *= GOLD_KEEN;
+        state.goldC = 0;
+        goldBurst = true;
+      } else {
+        state.goldC = clamp(num(state.goldC) + 1, 0, GOLD_MAX);
+      }
+    }
     // 星云星球：点击也给星云值充能
     if (state.world === 8) addNebula(NEB_CLICK);
 
@@ -3035,10 +3097,12 @@
     spawnFloatAt(
       isU2()
         ? '+' + fmt(u2q) + ' 质量'
-        : echoBurst
-          ? '♾️ 回响 +' + fmt(gain)
-          : (crit ? '暴击 +' : '+') + fmt(gain),
-      crit || echoBurst,
+        : goldBurst
+          ? '🌟 点金 +' + fmt(gain)
+          : echoBurst
+            ? '♾️ 回响 +' + fmt(gain)
+            : (crit ? '暴击 +' : '+') + fmt(gain),
+      crit || echoBurst || goldBurst,
       x,
       y
     );
@@ -3161,6 +3225,7 @@
       if (releaseNebula()) render();
       else if (state.world === 8 && nebOn()) toast('星云涌动进行中', 1400);
       else if (state.world === 9) toast('多点击星球攒回响，满 12 层下一击引爆', 2000);
+      else if (state.world === GOLD_WORLD) toast('点金值满 80 后，下一击收益 ×' + GOLD_KEEN, 2200);
     });
   }
   if (el.energyBtn) {
@@ -3885,6 +3950,7 @@
   }
 
   function worldStatus(i) {
+    if (i === GOLD_WORLD && !isVip() && i > state.world) return '🔒 VIP 专属';
     if (i === state.world) return state.worldDone ? '身份全满' : '当前星球';
     if (i < state.world) return '已点亮';
     if (i === state.world + 1) return state.worldDone ? '可以跃迁' : '下一站';
@@ -4043,6 +4109,9 @@
     } else if (!isNext) {
       el.pvGo.disabled = true;
       el.pvGo.textContent = pvIndex < state.world ? '已点亮' : '还不能去';
+    } else if (pvIndex === GOLD_WORLD && !isVip()) {
+      el.pvGo.disabled = true;
+      el.pvGo.textContent = '🔒 金耀星仅限 VIP';
     } else if (!state.worldDone) {
       el.pvGo.disabled = true;
       el.pvGo.textContent = '🔒 先把本星球身份拿满';
@@ -4156,7 +4225,20 @@
 
   function onWorldDone() {
     checkAchs();
-    if (isLastWorld()) {
+    if (state.world === GOLD_WORLD) {
+      // 金耀星是加时赛：身份全满只发奖励，不触发通关动画
+      const first = num(state.goldReward) < 1;
+      state.goldReward = Math.max(num(state.goldReward), 1);
+      if (first) state.shard = num(state.shard) + 5;
+      save();
+      spawnConfetti(80);
+      toast(
+        '🌟 「金耀星」身份全满！' + (first ? '宇宙碎片 +5，' : '') + '点金与 1.6 倍收益永久生效',
+        4600
+      );
+      return;
+    }
+    if (state.world >= MAIN_LAST) {
       // 永恒星球身份全满 = 通关，整款游戏到这里结束
       state.cleared = true;
       save();
@@ -4173,6 +4255,10 @@
   function travel() {
     const next = WORLDS[state.world + 1];
     if (!next || !state.worldDone || state.dust < W().gate) return false;
+    if (state.world + 1 === GOLD_WORLD && !isVip()) {
+      toast('金耀星是 VIP 专属星球，要作者开通了才能进去', 2600);
+      return false;
+    }
     // 记下旧星球的自动收集速率，跃迁后它仍在后台产星尘
     if (state.auto && state.auto.rates) state.auto.rates[state.world] = cps();
     // 旧星球进度原样存进 pdata，绝不和新星球混用
@@ -4227,6 +4313,33 @@
         (fresh.length ? '\n新玩法：' + fresh.map(k => FEAT_NAMES[k]).join('、') : ''),
       3800
     );
+    return true;
+  }
+
+  // 金耀星是加时赛：随时可以回永恒星球，两颗星进度各自存在 pdata 里
+  function backFromGold() {
+    if (state.world !== GOLD_WORLD) return false;
+    if (state.auto && state.auto.rates) state.auto.rates[state.world] = cps();
+    stashPlanet();
+    state.world = MAIN_LAST;
+    loadPlanet(state.world);
+    clickStamps.length = 0;
+    pendingGain = 0;
+    comboBreak();
+    applyWorld();
+    scene.setWorld(state.world);
+    buildUpgrades();
+    buildAssets();
+    buildRanks();
+    buildAchs();
+    buildWorldCards();
+    save();
+    render();
+    doFlash();
+    checkAchs();
+    if (window.DDPets) DDPets.onWorldEnter();
+    if (!buffOf()) setTimeout(offerBuff, 900);
+    toast('🔙 回到「' + W().name + '」，金耀星进度已保存', 2600);
     return true;
   }
 
@@ -4877,7 +4990,7 @@
   function renderMech() {
     const chip = el.mechChip;
     if (!chip) return;
-    const show = state.world === 8 || state.world === 9;
+    const show = state.world === 8 || state.world === 9 || state.world === GOLD_WORLD;
     chip.classList.toggle('hidden', !show);
     if (!show) return;
     if (state.world === 8) {
@@ -4907,6 +5020,17 @@
       chip.setAttribute(
         'aria-label',
         on ? '星云涌动生效中' : c >= NEB_MAX ? '释放星云涌动' : '星云值 ' + Math.floor(c) + '%'
+      );
+    } else if (state.world === GOLD_WORLD) {
+      const n = clamp(num(state.goldC), 0, GOLD_MAX);
+      el.mechIcon.textContent = '🌟';
+      el.mechName.textContent = '点金';
+      chip.dataset.mode = n >= GOLD_MAX ? 'burst' : 'echo';
+      el.mechFill.style.width = (n / GOLD_MAX) * 100 + '%';
+      el.mechVal.textContent = n >= GOLD_MAX ? '×' + GOLD_KEEN : Math.floor(n) + '/' + GOLD_MAX;
+      chip.setAttribute(
+        'aria-label',
+        n >= GOLD_MAX ? '点金就绪，点击星球引爆' : '点金 ' + Math.floor(n) + '/' + GOLD_MAX
       );
     } else {
       const n = clamp(num(state.echo), 0, ECHO_MAX);
@@ -5091,9 +5215,14 @@
 
     // 跃迁入口
     const nextWorld = WORLDS[state.world + 1];
-    const canTravel = state.worldDone && !!nextWorld;
+    const inGold = state.world === GOLD_WORLD;
+    const canTravel = inGold || (state.worldDone && !!nextWorld);
     el.travelBox.classList.toggle('hidden', !canTravel);
-    if (canTravel) {
+    if (inGold) {
+      el.travel.disabled = false;
+      el.travel.textContent = '🔙 返回永恒星球';
+      el.travelTip.textContent = '金耀星是通关后的加时赛，随时可以回永恒星球，两边的进度都各自保留。';
+    } else if (canTravel) {
       el.travel.disabled = false;
       el.travel.textContent = '🔭 预览下一颗星球';
       el.travelTip.textContent =
@@ -5279,7 +5408,13 @@
     else updatePreviewGo();
   });
 
-  el.travel.addEventListener('click', () => openPreview(state.world + 1));
+  el.travel.addEventListener('click', () => {
+    if (state.world === GOLD_WORLD) {
+      backFromGold();
+      return;
+    }
+    openPreview(state.world + 1);
+  });
 
   el.reset.addEventListener('click', () => {
     if (!confirm('清空所有进度、回到第一颗星球，确定吗？')) return;
@@ -5390,7 +5525,7 @@
   checkRanks();
   checkAchs();
 
-  if (state.worldDone && state.world === UNI2_FIRST - 1 && !state.cleared) {
+  if (state.worldDone && state.world === MAIN_LAST && !state.cleared) {
     state.cleared = true;
     save();
     checkAchs();
@@ -5723,7 +5858,7 @@
       gxRow('每秒自动产出', '+' + fmt(cps())) +
       gxRow('星章合计（仅展示，不可消费）', fmt(badgeStockTotal())) +
       gxRow('天赋点', fmt(tpNow())) +
-      gxRow('通关星球', (state.worldDone ? state.world + 1 : state.world) + ' / ' + WORLDS.length) +
+      gxRow('通关星球', Math.min(MAIN_LAST + 1, state.worldDone ? state.world + 1 : state.world) + ' / ' + (MAIN_LAST + 1)) +
       gxRow('占领星球（含额外）', fmt(Math.max(num(state.world), num(state.maxWorld)) + 1 + Object.keys(state.extraPlanets || {}).length)) +
       gxRow('小游戏次数 / 胜场', fmt(num(state.mini && state.mini.plays)) + ' / ' + fmt(num(state.mini && state.mini.wins))) +
       gxRow('已招募宠物', fmt(ownedPets)) +
@@ -5762,7 +5897,7 @@
       gxRow('VIP 状态', isVip() ? '生效中 · 还剩 ' + left + ' 天' : '未开通') +
       gxRow('权益 1', '每天 30 星章（存入当前星球）') +
       gxRow('权益 2', '解锁全部天赋，无需星章和天赋点') +
-      gxRow('权益 3', '绝版星球「金耀星」：高收益 / 特效 / 专属宠物') +
+      gxRow('权益 3', '绝版星球「金耀星」：独立身份/升级/资产 + 点金玩法 + 1.6 倍收益') +
       gxRow('权益 4', '排行榜专属称号') +
       gxRow('开通方式', '作者发放激活码，玩家不能自助开通');
     const acts = gxEl('vipActs');

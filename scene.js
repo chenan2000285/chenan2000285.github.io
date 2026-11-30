@@ -284,24 +284,24 @@
       ]
     },
     {
-      // 10 潮汐星：被潮水泡透的深青
-      accent: '#5ccfff',
+      // 10 金耀星（VIP 加时赛）：熔金海与鎏金天幕
+      accent: '#ffd24a',
       planet: {
-        base: '#1d3f5c',
-        light: '#d6f4ff',
-        dark: '#04121c',
-        blotch: '#2b618a',
-        blotch2: '#b9e8ff'
+        base: '#8a5a12',
+        light: '#ffeab0',
+        dark: '#2a1704',
+        blotch: '#c98f22',
+        blotch2: '#fff2c4'
       },
-      ring: { color: '#a8e6ff', tilt: 0.58 },
+      ring: { color: '#ffdf7a', tilt: 0.58 },
       sky: [
-        { h: 0, top: '#06121a', bot: '#02070b' },
-        { h: 5, top: '#0a2030', bot: '#040e16' },
-        { h: 7, top: '#123c58', bot: '#081d2c' },
-        { h: 12, top: '#184c6b', bot: '#0a2434' },
-        { h: 17.5, top: '#123a52', bot: '#081a26' },
-        { h: 20, top: '#061420', bot: '#02080e' },
-        { h: 24, top: '#06121a', bot: '#02070b' }
+        { h: 0, top: '#1a1206', bot: '#0a0602' },
+        { h: 5, top: '#2a1d08', bot: '#120c03' },
+        { h: 7, top: '#5a3f10', bot: '#241704' },
+        { h: 12, top: '#7a5614', bot: '#332006' },
+        { h: 17.5, top: '#6b4410', bot: '#2c1a05' },
+        { h: 20, top: '#241806', bot: '#0e0903' },
+        { h: 24, top: '#1a1206', bot: '#0a0602' }
       ]
     },
     {
@@ -705,9 +705,12 @@
         spec: list[i],
         a: prev ? prev.a : 0.55 + (i / Math.max(1, list.length)) * 1.9,
         dir: prev ? prev.dir : i % 2 ? 1 : -1,
-        sp: 0,
+        // v6：宠物真的会走了（以前 sp 恒为 0，所以一直站着不动）
+        sp: prev ? prev.sp : rand(0.26, 0.52),
         ph: rand(0, TAU),
-        hop: 0
+        hop: 0,
+        pause: rand(0, 2.2),
+        hopT: rand(0.8, 3.4)
       });
     }
   };
@@ -1009,19 +1012,35 @@
     }
     this.boltFlash = Math.max(0, this.boltFlash - dt * 2.4);
 
-    // 宠物踱步
+    // 宠物踱步：走一会儿、停一会儿、偶尔蹦一下，靠近边缘会转身
     for (i = 0; i < this.pets.length; i++) {
       s = this.pets[i];
-      if (s.sp) s.a += s.dir * s.sp * dt;
+      if (!s.sp) s.sp = rand(0.26, 0.52);
+      if (s.pause > 0) {
+        s.pause = Math.max(0, s.pause - dt);
+      } else if (s.sp) {
+        s.a += s.dir * s.sp * dt;
+        // 每走一阵子就停一下，看起来像在四处张望
+        if (Math.random() < dt * 0.35) s.pause = rand(0.5, 2.2);
+      }
       if (s.a < 0.48) {
         s.a = 0.48;
         s.dir = 1;
+        s.pause = Math.max(s.pause, 0.5);
       }
       if (s.a > 2.66) {
         s.a = 2.66;
         s.dir = -1;
+        s.pause = Math.max(s.pause, 0.5);
       }
-      if (s.hop > 0) s.hop = Math.max(0, s.hop - dt * 1.4);
+      // 蹦跳：hop 从 1 衰减到 0，绘制时按它做上下起伏
+      s.hopT = (s.hopT == null ? 3 : s.hopT) - dt;
+      if (s.hopT <= 0) {
+        s.hopT = rand(2.4, 7.5);
+        s.hop = 1;
+        s.pause = Math.max(s.pause, rand(0.25, 0.7));
+      }
+      if (s.hop > 0) s.hop = Math.max(0, s.hop - dt * 1.6);
     }
 
     // 无人机巡航
@@ -1694,7 +1713,17 @@
       var pos = this.petPos(p);
       var depth = 0.86 + Math.sin(p.a) * 0.14;
       var size = Math.max(12, this.r * 0.28 * depth * base);
-      art.drawPetFace(this.ctx, pos.x, pos.y, size, p.spec.id, p.spec.colors);
+      // 蹦跳的抛物线：hop 1→0，先升后落
+      var hop = p.hop > 0 ? Math.sin((1 - p.hop) * Math.PI) * 0.22 : 0;
+      var breathe = 1 + Math.sin((this.t || 0) * 2.2 + p.ph) * 0.02;
+      art.drawPetFace(
+        this.ctx,
+        pos.x + (p.dir < 0 ? 0 : 0),
+        pos.y - size * hop * 0.55,
+        size * (1 + hop * 0.06) * breathe,
+        p.spec.id,
+        p.spec.colors
+      );
     }
   };
 
