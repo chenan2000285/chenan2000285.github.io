@@ -808,6 +808,13 @@
     return Math.round(p.base * (1 + (lv - 1) * 0.35));
   }
 
+  // v3 宠物本星球限定：当前星球自己的伙伴才能出门/加成/上场景
+  function ownedHere() {
+    return species().filter(function (p) {
+      return !!owned(p.id);
+    });
+  }
+
   // 所有星球、所有已经招募到的伙伴（图鉴是全局的，不再只看当前星球）
   function allOwned() {
     var out = [];
@@ -828,7 +835,7 @@
   }
 
   function rankedFree() {
-    return allOwned()
+    return ownedHere()
       .filter(function (p) {
         return !onTrip(p.id);
       })
@@ -854,7 +861,7 @@
     var st = S();
     if (!st || !st.pets || !featOpen()) return 0;
     var sum = 0;
-    allOwned().forEach(function (p) {
+    ownedHere().forEach(function (p) {
       sum += powerOf(p, levelOf(p.id));
     });
     return sum;
@@ -892,7 +899,7 @@
     var st = S();
     if (!st || !st.pets || !featOpen()) return [];
     var out = [];
-    allOwned()
+    ownedHere()
       .sort(function (a, b) {
         return powerOf(b, levelOf(b.id)) - powerOf(a, levelOf(a.id));
       })
@@ -944,10 +951,12 @@
     var secs = dest.min * 60;
     // 探索收益：基础公式整体 ×2（玩家要求提高探索产出，否则节奏太慢）
     // 选了「潮汐共鸣」流派再 ×1.6；没选流派时 buffExp 是 1，老存档不受影响
+    var talPet = D().talOn && D().talOn('s2') ? 10 : 1;
     var reward = Math.round(
       (D().cps * secs * dest.rate + 600 * gain() + petPower() * dest.rate * 0.5) *
         2 *
-        (D().buffExp || 1)
+        (D().buffExp || 1) *
+        talPet
     );
     pets().exps[slot] = {
       dest: dest.id,

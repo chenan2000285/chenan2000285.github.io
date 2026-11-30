@@ -1031,8 +1031,34 @@
     },
     idle: { core: 0, auto: 0, report: null },
     stats: { trades: 0, exps: 0, miniDust: 0, stockProfit: 0, idleDust: 0 },
+    // ===== 星系总览 / 新资源体系（v3）=====
+    // 星章：每颗星球独立库存 { 星球序号: 数量 }，不能跨星球拼凑消费。
+    badgeStock: {},
+    // 天赋点：全局资源，签到、奖励发放。
+    tp: 0,
+    // 天赋树已解锁节点 { 节点id: true }。
+    talTree: {},
+    // VIP 到期时间戳（毫秒），0 = 不是 VIP。
+    vip: 0,
+    // VIP 每日 30 星章的上次发放日期。
+    vipDay: '',
+    // 签到/奖励发的加速券 { exp: 宠物探索, drone: 无人机, auto: 自动收集 }
+    tickets: { exp: 0, drone: 0, auto: 0 },
+    // 加速券生效截止时间戳（毫秒）
+    boost: { droneUntil: 0, autoUntil: 0 },
+    // 每日签到：last = 上次签到日期 YYYY-MM-DD，streak = 连续天数。
+    signin: { last: '', streak: 0 },
+    // 自动收集：上次结算时间 + 每颗星球的产出速率快照。
+    auto: { at: 0, rates: {} },
+    // 星球拍卖：服务器每天发两颗，前端占位（接后端后填充）。
+    auction: { day: '', list: [] },
+    // 拍卖拿到的额外星球 { id: { name, emoji, rate, at } }
+    extraPlanets: {},
+    // 星系名（玩家名 + 星系），空 = 用默认名。
+    galaxyName: '',
+
     // ===== 第二宇宙（跨星球、跨宇宙保留）=====
-    ver: 2, // 存档结构版本：2 = 八颗星球 + 第二宇宙
+    ver: 3, // 存档结构版本：3 = 星章独立库存 + 天赋点
     shard: 0, // 宇宙碎片
     tal: { prod: 0, click: 0, offline: 0 }, // 天赋等级
     colony: {}, // 第二宇宙每颗星球的殖民等级 { 世界序号: 等级 }
@@ -1053,6 +1079,7 @@
   const el = {
     dust: $('dust'),
     cps: $('cps'),
+    badgeStock: $('badgeStock'),
     rep: $('rep'),
     rankIcon: $('rankIcon'),
     rankName: $('rankName'),
@@ -1154,6 +1181,33 @@
   const petPower = () => (window.DDPets ? DDPets.petPower() : 0);
   const badges = () => (state.mini ? state.mini.badges : 0);
 
+  /* ---- v3 星章独立库存：每颗星球各存各的，不能跨星球拼凑 ---- */
+  const badgeStockOf = wi => {
+    const k = String(wi);
+    return Math.max(0, Math.floor(num(state.badgeStock && state.badgeStock[k])));
+  };
+  const badgeStockAdd = (wi, n) => {
+    const k = String(wi);
+    const v = badgeStockOf(wi) + Math.max(0, Math.floor(num(n)));
+    state.badgeStock[k] = v;
+    return v;
+  };
+  // 从指定星球扣星章；不够返回 false，不扣。
+  const badgeStockSpend = (wi, n) => {
+    const need = Math.max(0, Math.floor(num(n)));
+    if (badgeStockOf(wi) < need) return false;
+    state.badgeStock[String(wi)] = badgeStockOf(wi) - need;
+    return true;
+  };
+  // 展示用合计：只给统计/星系界面看，不能拿去消费。
+  const badgeStockTotal = () => {
+    let s = 0;
+    for (const k in (state.badgeStock || {})) s += Math.max(0, Math.floor(num(state.badgeStock[k])));
+    return s;
+  };
+  const tpNow = () => Math.max(0, Math.floor(num(state.tp)));
+  const isVip = () => num(state.vip) > Date.now();
+
   // 身份/成就看的是「曾经达到过」，不是「此刻还留着」。
   // 股票卖掉市值会归零、宠物战力也可能变动，如果只认实时值，玩家刚达标就被判定失败，
   // 表现就是「我明明买了股票/养了宠物，身份却没反应」。所以统一取实时值和历史最高值里的大的。
@@ -1241,7 +1295,8 @@
       return false;
     if (r.cap && capitalTop() < r.cap) return false;
     if (r.pet && petTop() < r.pet) return false;
-    if (r.badge && badges() < r.badge) return false;
+    // v3：星章按星球独立库存，晋升只看当前这颗星球的库存，不能拿别颗星的凑。
+    if (r.badge && badgeStockOf(state.world) < r.badge) return false;
     return true;
   }
 
@@ -1256,7 +1311,8 @@
   }
 
   // 共振每层 +7% 的全产出：层数越高越爽，但会随时间衰减
-  const resoMult = () => 1 + RESO_STEP * Math.min(state.reso, RESO_MAX);
+  // 基础天赋 4：共振产出 ×5
+  const resoMult = () => 1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 5 : 1);
 
   /* ---- 点击玩法：每星球开局三选一的流派 ---- */
   // 全都只改「乘区」，不改基础公式，所以任何一颗星球都能直接生效。
@@ -1327,6 +1383,206 @@
   const colonyLevel = () => num(state.colony && state.colony[state.world]);
   const colonyMul = () =>
     isU2() ? 1 + (lawId() === 'colony' ? 0.24 : 0.12) * colonyLevel() : 1;
+  /* ---- v3 天赋树：超级 2 + 基础 4。消耗天赋点；带星章价格的节点必须指定一颗星球支付 ---- */
+  const TAL_NODES = [
+    { id: 's1', tier: 'super', name: '暴击觉醒', desc: '暴击率 +100%，暴击倍率 ×3', badge: 50, tp: 10 },
+    { id: 's2', tier: 'super', name: '宠物共鸣', desc: '本星球宠物探索效果 ×10', badge: 30, tp: 10 },
+    { id: 'b1', tier: 'base', name: '星海丰饶', desc: '所有星球总产出 +15%', badge: 0, tp: 5 },
+    { id: 'b2', tier: 'base', name: '自动增殖', desc: '自动产出 ×5', badge: 0, tp: 10 },
+    { id: 'b3', tier: 'base', name: '永动挂机', desc: '挂机仍自动产出，无人机 ×5', badge: 0, tp: 10 },
+    { id: 'b4', tier: 'base', name: '共振强化', desc: '星河共振产出 ×5', badge: 20, tp: 10 }
+  ];
+  const talOn = id => !!(state.talTree && state.talTree[id]);
+  const talNode = id => TAL_NODES.find(n => n.id === id) || null;
+  const talBaseMul = () => (talOn('b1') ? 1.15 : 1) * (talOn('b2') ? 5 : 1);
+  function unlockTalent(id, wi) {
+    const n = talNode(id);
+    if (!n || talOn(id)) return false;
+    if (tpNow() < n.tp) { toast('天赋点不够', 2200); return false; }
+    if (n.badge > 0) {
+      const w = Number(wi);
+      if (!Number.isInteger(w)) { toast('先选一颗星球支付星章', 2200); return false; }
+      if (!badgeStockSpend(w, n.badge)) { toast('这颗星球的星章不够', 2200); return false; }
+    }
+    state.tp -= n.tp;
+    state.talTree[id] = true;
+    save(); render();
+    return true;
+  }
+  // VIP：解锁全部天赋（永久写进存档）
+  function unlockAllTalent() {
+    TAL_NODES.forEach(n => { state.talTree[n.id] = true; });
+  }
+
+  /* ---- v3 每日签到 / VIP 每日星章 / 星球拍卖 ---- */
+  const dayStr = (d) => {
+    const x = d || new Date();
+    return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate();
+  };
+  // 昨日日期串
+  function ydayStr() {
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    return dayStr(y);
+  }
+  // 当日所有已解锁星球的产出总和（速率 × 一天）
+  function dayAllOutput() {
+    let sum = 0;
+    if (state.auto && state.auto.rates) {
+      for (const k in state.auto.rates) {
+        if (num(k) <= state.world) sum += num(state.auto.rates[k]);
+      }
+    }
+    if (sum <= 0) sum = cps();
+    return sum * 86400;
+  }
+  function signinDone() {
+    return !!(state.signin && state.signin.last === dayStr());
+  }
+  function doSignin() {
+    if (!state.signin || typeof state.signin !== 'object') state.signin = { last: '', streak: 0 };
+    if (signinDone()) { toast('今天已经签过了，明天再来', 2000); return false; }
+    state.signin.streak = state.signin.last === ydayStr() ? num(state.signin.streak) + 1 : 1;
+    state.signin.last = dayStr();
+    // 固定：天赋点 ×2
+    state.tp = tpNow() + 2;
+    // 星辰 × 当日所有星球总产出的 5%
+    const bonus = Math.round(dayAllOutput() * 0.05);
+    if (bonus > 0) { state.dust += bonus; state.total += bonus; }
+    // 星章 ×1，进入当前选中星球
+    badgeStockAdd(state.world, 1);
+    // 加速券
+    if (!state.tickets || typeof state.tickets !== 'object') state.tickets = { exp: 0, drone: 0, auto: 0 };
+    state.tickets.exp = num(state.tickets.exp) + 1;
+    state.tickets.drone = num(state.tickets.drone) + 1;
+    let extra = '';
+    // 连续第 7 天额外
+    if (state.signin.streak > 0 && state.signin.streak % 7 === 0) {
+      badgeStockAdd(state.world, 5);
+      state.tickets.auto = num(state.tickets.auto) + 1;
+      extra = ' · 连签 7 天：星章 +5、自动收集券 +1';
+    }
+    save(); render();
+    toast('✅ 签到成功：天赋点 +2 · 星章 +1 · 星辰 +' + fmt(bonus) + extra, 3200);
+    return true;
+  }
+  // VIP 每日 30 星章：进入游戏/签到时补发到当前选中星球，每天一次
+  function vipDaily() {
+    if (!isVip()) return;
+    const today = dayStr();
+    if (state.vipDay === today) return;
+    state.vipDay = today;
+    badgeStockAdd(state.world, 30);
+    save();
+    toast('⭐ VIP 每日星章 +30（已存入当前星球）', 2600);
+  }
+  function activateVip(days) {
+    const d = Math.max(1, Math.floor(num(days) || 30));
+    state.vip = Math.max(Date.now(), num(state.vip)) + d * 86400000;
+    unlockAllTalent();
+    // VIP 权益 3：绝版星球「金耀星」高收益 + 自动收集
+    if (!state.extraPlanets || typeof state.extraPlanets !== 'object') state.extraPlanets = {};
+    if (!state.extraPlanets.gold) {
+      state.extraPlanets.gold = {
+        name: '金耀星',
+        emoji: '🌟',
+        rate: Math.max(1000000, Math.round(cps() * 100)),
+        at: Date.now(),
+        gold: true
+      };
+    }
+    vipDaily();
+    save(); render();
+    return state.vip;
+  }
+  // 加速券：exp = 宠物探索 30 分钟，drone = 无人机 30 分钟，auto = 自动收集 1 小时
+  function useTicket(kind) {
+    if (!state.tickets || typeof state.tickets !== 'object') return false;
+    if (!state.boost || typeof state.boost !== 'object') state.boost = { droneUntil: 0, autoUntil: 0 };
+    const n = num(state.tickets[kind]);
+    if (n <= 0) { toast('没有这种加速券', 1800); return false; }
+    state.tickets[kind] = n - 1;
+    const now = Date.now();
+    if (kind === 'exp') {
+      const exps = (state.pets && state.pets.exps) || [];
+      let hit = 0;
+      exps.forEach(e => {
+        if (e && e.endsAt > now) { e.endsAt = Math.max(now + 1000, e.endsAt - 30 * 60000); hit += 1; }
+      });
+      toast(hit ? '宠物探索时间缩短 30 分钟' : '现在没有进行中的探索', 2200);
+    } else if (kind === 'drone') {
+      state.boost.droneUntil = Math.max(now, num(state.boost.droneUntil)) + 30 * 60000;
+      toast('无人机加速 30 分钟', 2200);
+    } else if (kind === 'auto') {
+      state.boost.autoUntil = Math.max(now, num(state.boost.autoUntil)) + 60 * 60000;
+      toast('自动收集加速 1 小时', 2200);
+    }
+    save(); render();
+    return true;
+  }
+
+  /* ---- v3 星球拍卖：每天随机两颗，星尘出价，最高价保持 1 小时无人加价成交 ---- */
+  const AUCTION_NAMES = [
+    ['曜石星', '🪨'], ['流金海', '🌊'], ['霜语星', '❄️'], ['赤焰星', '🔥'],
+    ['幻光星', '💫'], ['静默星', '🌑'], ['青岚星', '🍃'], ['熔核星', '🌋'],
+    ['星尘岛', '🏝️'], ['极昼星', '☀️'], ['长夜星', '🌙'], ['碎晶星', '💎']
+  ];
+  function auctionPick(n) {
+    const pool = AUCTION_NAMES.slice();
+    const out = [];
+    for (let k = 0; k < n && pool.length; k++) {
+      const idx = Math.floor(Math.random() * pool.length);
+      const it = pool.splice(idx, 1)[0];
+      out.push({
+        id: 'au' + Date.now() + '_' + k + '_' + Math.random().toString(36).slice(2, 6),
+        name: it[0], emoji: it[1], price: 0, lastBid: 0, bidder: '', settled: false
+      });
+    }
+    return out;
+  }
+  function ensureAuction() {
+    if (!state.auction || typeof state.auction !== 'object') state.auction = { day: '', list: [] };
+    if (!state.extraPlanets || typeof state.extraPlanets !== 'object') state.extraPlanets = {};
+    const today = dayStr();
+    if (state.auction.day !== today || !Array.isArray(state.auction.list) || state.auction.list.length !== 2) {
+      state.auction.day = today;
+      state.auction.list = auctionPick(2);
+    }
+  }
+  function auctionStep() {
+    ensureAuction();
+    const now = Date.now();
+    let changed = false;
+    state.auction.list.forEach(it => {
+      if (!it || it.settled) return;
+      if (it.bidder === 'me' && it.lastBid > 0 && now - it.lastBid >= 3600000) {
+        it.settled = true;
+        changed = true;
+        state.extraPlanets[it.id] = {
+          name: it.name,
+          emoji: it.emoji,
+          rate: Math.max(1000, Math.round(cps() * 30)),
+          at: now
+        };
+        toast('🏆 拍卖成交：' + it.name + ' 已归你，开始自动收集', 3000);
+      }
+    });
+    if (changed) save();
+  }
+  function auctionBid(idx) {
+    ensureAuction();
+    const it = state.auction.list[idx];
+    if (!it || it.settled) return false;
+    const next = it.price > 0 ? Math.ceil(it.price * 1.1) : Math.max(1000, Math.round(cps() * 60));
+    if (num(state.dust) < next) { toast('星辰不够，需要 ' + fmt(next), 2200); return false; }
+    state.dust -= next;
+    it.price = next;
+    it.bidder = 'me';
+    it.lastBid = Date.now();
+    save(); render();
+    toast('已出价 ' + fmt(next) + ' 星辰 · 保持 1 小时无人加价即成交', 2600);
+    return true;
+  }
   const talentProdMul = () => 1 + 0.08 * num(state.tal && state.tal.prod);
   const talentClickMul = () => 1 + 0.15 * num(state.tal && state.tal.click);
   const talentOfflineMul = () => 1 + 0.06 * num(state.tal && state.tal.offline);
@@ -1619,13 +1875,19 @@
     buffCps() *
     lawCpsMul() *
     talentProdMul() *
+    talBaseMul() *
     cpsMulUp();
 
   // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
   // 放在 cps() 的乘区末尾，和法则/天赋叠加，不会破坏第一宇宙任何公式。
   const cpsMulUp = () => (isU2() ? Math.pow(1.04, loomLv('u9')) : 1);
 
-  const critChance = () => Math.min(CRIT_CAP, sumUp('crit') + buffCritAdd());
+  const critMulti = () => CRIT_MULTI * (talOn('s1') ? 3 : 1);
+  const critChance = () => {
+    let c = sumUp('crit') + buffCritAdd();
+    if (talOn('s1')) c *= 2; // 暴击率 +100%
+    return Math.min(talOn('s1') ? 0.7 : CRIT_CAP, c);
+  };
 
   /* ---- 技能能量 / 星尘风暴 / 狂热 ----
      三样都只放大「手动点击」，不碰 cps、不碰探索：
@@ -1672,7 +1934,12 @@
   // 采集无人机：就是升级列表里名字带「无人机」的那一档（每颗星球都是第 2 项）
   const DRONE_UP = 'u1';
   const droneLevel = () => state.levels[DRONE_UP] || 0;
-  const droneCount = () => Math.min(8, droneLevel());
+  // 基础天赋 3：无人机 ×5（上限跟着放宽）；无人机加速券再×2
+  const droneCount = () => {
+    let n = Math.min(talOn('b3') ? 40 : 8, droneLevel() * (talOn('b3') ? 5 : 1));
+    if (Date.now() < num(state.boost && state.boost.droneUntil)) n = Math.min(40, n * 2);
+    return n;
+  };
 
   function assetRep() {
     let s = 0;
@@ -2035,6 +2302,17 @@
       state.energy = 0;
       state.pdata[state.world] = snapshotPlanet();
     }
+
+    // v3 迁移：补齐新资源体系字段。老存档的 mini.badges 是「小游戏胜场等级」，
+    // 不是库存货币，不能直接当星章花；星章库存从 0 开始记。
+    if (!state.badgeStock || typeof state.badgeStock !== 'object') state.badgeStock = {};
+    if (!state.talTree || typeof state.talTree !== 'object') state.talTree = {};
+    if (!state.signin || typeof state.signin !== 'object') state.signin = { last: '', streak: 0 };
+    if (!state.auto || typeof state.auto !== 'object') state.auto = { at: 0, rates: {} };
+    if (!state.auction || typeof state.auction !== 'object') state.auction = { day: '', list: [] };
+    state.tp = Math.max(0, Math.floor(num(state.tp)));
+    state.vip = num(state.vip);
+    state.galaxyName = typeof state.galaxyName === 'string' ? state.galaxyName : '';
   }
 
   function load() {
@@ -2051,7 +2329,8 @@
       }
       const idleRate = Math.min(1, 0.55 + state.idle.core * 0.025);
       const gain =
-        ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate * talentOfflineMul();
+        ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate * talentOfflineMul() *
+        (talOn('b3') ? 5 : 1);
       if (away > 60000 && gain >= 1) {
         state.dust += gain;
         state.total += gain;
@@ -2402,7 +2681,7 @@
     }
     let crit = false;
     if (!isU2() && Math.random() < critChance()) {
-      gain *= CRIT_MULTI * buffCritMul();
+      gain *= critMulti() * buffCritMul();
       crit = true;
     }
 
@@ -3498,6 +3777,8 @@
   function travel() {
     const next = WORLDS[state.world + 1];
     if (!next || !state.worldDone || state.dust < W().gate) return false;
+    // 记下旧星球的自动收集速率，跃迁后它仍在后台产星尘
+    if (state.auto && state.auto.rates) state.auto.rates[state.world] = cps();
     // 旧星球进度原样存进 pdata，绝不和新星球混用
     stashPlanet();
     state.world += 1;
@@ -3592,7 +3873,7 @@
     el.clearStats.innerHTML =
       '<div><b>8</b>星球</div>' +
       '<div><b>' +
-      fmt(badges()) +
+      fmt(badgeStockTotal()) +
       '</b>星章</div>' +
       '<div><b>' +
       fmt(state.stats.trades) +
@@ -4210,6 +4491,7 @@
     const cpsNow = cps();
     setText(el.cps, cpsNow > 0 ? '+' + fmt(cpsNow) : '0');
     setText(el.rep, fmt(rep));
+    if (el.badgeStock) setText(el.badgeStock, fmt(badgeStockOf(state.world)));
 
     // 星球条
     el.worldEmoji.textContent = world.emoji;
@@ -4655,6 +4937,13 @@
   }
   renderUni();
 
+  // v3 星系总览：进入游戏先看星系主界面
+  try {
+    bindGalaxy();
+    vipDaily();
+    showGalaxy();
+  } catch (e) {}
+
   // 天气：先用缓存/模拟，再后台拉实时
   const cached = readWxCache();
   if (cached) {
@@ -4700,6 +4989,27 @@
       state.total += gain;
       pendingGain += gain;
     }
+    // v3 自动收集：所有已解锁星球都持续产出，通关后也不停。
+    // 当前星球按实时 cps 记速率；其余已解锁星球按上次记录的速率补星尘。
+    if (state.auto && state.auto.rates && typeof state.auto.rates === 'object') {
+      state.auto.rates[state.world] = cps();
+      for (const k in state.auto.rates) {
+        const wi = num(k);
+        if (wi === state.world || wi > state.world) continue;
+        const r = num(state.auto.rates[k]);
+        const boostMul = Date.now() < num(state.boost && state.boost.autoUntil) ? 2 : 1;
+        if (r > 0) state.dust += r * 0.1 * boostMul;
+      }
+    }
+    // 拍卖拿到的额外星球也持续产出
+    if (state.extraPlanets && typeof state.extraPlanets === 'object') {
+      const bm = Date.now() < num(state.boost && state.boost.autoUntil) ? 2 : 1;
+      for (const k in state.extraPlanets) {
+        const e = state.extraPlanets[k];
+        if (e && num(e.rate) > 0) state.dust += num(e.rate) * 0.1 * bm;
+      }
+    }
+    auctionStep();
     // 第二宇宙：自动产出直接灌进坍缩核心的质量池，同时抽 1% 当星尘养宠物
     if (isU2()) {
       const m = u2Rate() * 0.1;
@@ -4752,6 +5062,302 @@
   });
 
   /* ===================== 14. 给扩展系统用的接口 ===================== */
+  /* ===================== v3 星系总览 / 天赋 / 统计 / 签到 / VIP ===================== */
+  // 用函数声明/var：这两个在启动阶段（load 之后）就会被调用，
+  // 若写成 const/let 会撞上暂时性死区，整个星系界面会被 try 吞掉。
+  function gxEl(id) { return document.getElementById(id); }
+  var gxBound = false;
+  const gxRow = (k, v) => '<div class="stat-row"><span>' + k + '</span><b>' + v + '</b></div>';
+
+  function planetTotalOf(i) {
+    if (i === state.world) return num(state.total);
+    const p = state.pdata && state.pdata[i];
+    return p ? num(p.total) : 0;
+  }
+  function planetStateLabel(i) {
+    if (i > state.world) return '未解锁 · 通关前一颗';
+    if (i < state.world) return '已通关 · 自动收集中';
+    return state.worldDone ? '已通关 · 自动收集中' : '经营中 · 第 ' + (state.rank + 1) + ' 阶';
+  }
+  function renderGalaxy() {
+    const root = gxEl('galaxyView');
+    if (!root) return;
+    let who = '我的';
+    try { who = localStorage.getItem('aiweb.clicker.name') || '我的'; } catch (e) {}
+    const name = (state.galaxyName || '').trim();
+    if (gxEl('gxName')) gxEl('gxName').textContent = name || (who + ' 星系');
+    if (gxEl('gxDust')) gxEl('gxDust').textContent = fmt(state.dust);
+    if (gxEl('gxCps')) gxEl('gxCps').textContent = '+' + fmt(cps());
+    if (gxEl('gxBadge')) gxEl('gxBadge').textContent = fmt(badgeStockTotal());
+    if (gxEl('gxTp')) gxEl('gxTp').textContent = fmt(tpNow());
+    const grid = gxEl('gxGrid');
+    if (!grid) return;
+    let html = '';
+    WORLDS.forEach((w, i) => {
+      const cur = i === state.world;
+      const done = i < state.world || (cur && state.worldDone);
+      const locked = i > state.world;
+      html +=
+        '<div class="gx-card' + (locked ? ' locked' : '') + (done ? ' done' : '') + (cur ? ' cur' : '') +
+        '" data-planet="' + i + '">' +
+        '<span class="gx-emoji">' + w.emoji + '</span>' +
+        '<span class="gx-pname">' + w.name + '</span>' +
+        '<span class="gx-pstate">' + planetStateLabel(i) + '</span>' +
+        '<span class="gx-pbadge">星章 ' + fmt(badgeStockOf(i)) + '</span>' +
+        '<span class="gx-ptotal">累计 ' + fmt(planetTotalOf(i)) + '</span>' +
+        '</div>';
+    });
+    const extra = Object.values(state.extraPlanets || {});
+    extra.forEach(e => {
+      html +=
+        '<div class="gx-card done' + (e.gold ? ' gold' : '') + '">' +
+        '<span class="gx-emoji">' + (e.emoji || '🪐') + '</span>' +
+        '<span class="gx-pname">' + e.name + '</span>' +
+        '<span class="gx-pstate">拍卖占领 · 自动收集中</span>' +
+        '<span class="gx-ptotal">+' + fmt(e.rate) + ' /秒</span>' +
+        '</div>';
+    });
+    grid.innerHTML = html;
+  }
+  function showGalaxy() {
+    const root = gxEl('galaxyView');
+    if (!root) return;
+    root.classList.remove('hidden');
+    renderGalaxy();
+  }
+  function hideGalaxy() {
+    const root = gxEl('galaxyView');
+    if (root) root.classList.add('hidden');
+  }
+  function gxEnterPlanet(i) {
+    if (i > state.world) { toast('先通关前面的星球才能解锁这颗', 2200); return; }
+    if (i === state.world) { hideGalaxy(); return; }
+    if (state.auto && state.auto.rates) state.auto.rates[state.world] = cps();
+    stashPlanet();
+    state.world = i;
+    loadPlanet(i);
+    applyWorld();
+    if (window.DD && window.DD.rebuild) window.DD.rebuild();
+    save();
+    render();
+    hideGalaxy();
+    toast('已进入 ' + WORLDS[i].name + '，这颗星在自动收集中', 2200);
+  }
+  function openGxModal(id) { const m = gxEl(id); if (m) m.classList.remove('hidden'); }
+  function closeGxModal(id) { const m = gxEl(id); if (m) m.classList.add('hidden'); }
+
+  function renderTalentModal() {
+    const box = gxEl('talList');
+    if (!box) return;
+    let html = '';
+    TAL_NODES.forEach(n => {
+      const on = talOn(n.id);
+      const cost = (n.badge ? '星章 ' + n.badge + '（单星球支付） + ' : '') + '天赋点 ' + n.tp;
+      html +=
+        '<div class="tal-node' + (on ? ' on' : '') + '" data-tal="' + n.id + '">' +
+        '<span class="tal-ico">' + (n.tier === 'super' ? '🌟' : '✨') + '</span>' +
+        '<div class="tal-body">' +
+        '<span class="tal-name">' + n.name + '</span>' +
+        '<span class="tal-desc">' + n.desc + '</span>' +
+        '<span class="tal-cost">' + (on ? '已解锁' : cost) + '</span>' +
+        '</div>' +
+        (on ? '' : '<button type="button" data-unlock="' + n.id + '">解锁</button>') +
+        '</div>';
+    });
+    box.innerHTML = html;
+  }
+  function askTalentPay(id) {
+    const n = talNode(id);
+    if (!n) return;
+    let html = '<div class="tal-pay"><p class="gx-tip">选一颗星球支付 ' + n.badge + ' 星章（不能跨星球拼凑）</p>';
+    for (let i = 0; i <= state.world; i++) {
+      const ok = badgeStockOf(i) >= n.badge;
+      html += '<button type="button" data-paytal="' + id + ':' + i + '"' + (ok ? '' : ' disabled') + '>' +
+        WORLDS[i].emoji + ' ' + WORLDS[i].name + ' · 星章 ' + badgeStockOf(i) + '</button>';
+    }
+    html += '</div>';
+    const box = gxEl('talList');
+    if (box) box.insertAdjacentHTML('afterbegin', html);
+  }
+  function doTalentUnlock(id, wi) {
+    if (unlockTalent(id, wi)) {
+      renderTalentModal();
+      renderGalaxy();
+      toast('天赋已解锁', 1800);
+    }
+  }
+
+  function renderStatModal() {
+    const b = gxEl('statBody');
+    if (!b) return;
+    const ownedPets = Object.keys((state.pets && state.pets.owned) || {}).length;
+    let badges = '';
+    for (let i = 0; i <= state.world; i++) {
+      badges += gxRow(WORLDS[i].emoji + ' ' + WORLDS[i].name + ' 星章', fmt(badgeStockOf(i)));
+    }
+    b.innerHTML =
+      gxRow('总星辰', fmt(state.dust)) +
+      gxRow('每秒自动产出', '+' + fmt(cps())) +
+      gxRow('星章合计（仅展示，不可消费）', fmt(badgeStockTotal())) +
+      gxRow('天赋点', fmt(tpNow())) +
+      gxRow('通关星球', (state.worldDone ? state.world + 1 : state.world) + ' / ' + WORLDS.length) +
+      gxRow('小游戏次数 / 胜场', fmt(num(state.mini && state.mini.plays)) + ' / ' + fmt(num(state.mini && state.mini.wins))) +
+      gxRow('已招募宠物', fmt(ownedPets)) +
+      gxRow('VIP', isVip() ? '生效中' : '未开通') +
+      badges;
+  }
+
+  function renderSignModal() {
+    const b = gxEl('signBody');
+    if (!b) return;
+    const done = signinDone();
+    b.innerHTML =
+      gxRow('今日状态', done ? '已签到' : '未签到') +
+      gxRow('连续签到', fmt(num(state.signin && state.signin.streak)) + ' 天') +
+      gxRow('固定奖励', '天赋点 ×2') +
+      gxRow('附加奖励', '星辰 × 当日总产出 5% · 星章 ×1（当前星球）') +
+      gxRow('加速券', '宠物探索 30 分 ×1 · 无人机 30 分 ×1') +
+      gxRow('连签第 7 天', '星章 ×5 · 自动收集加速券 1 小时 ×1');
+    const btn = gxEl('signBtn');
+    if (btn) { btn.textContent = done ? '今天已签到' : '签到'; btn.disabled = done; }
+    const ta = gxEl('ticketActs');
+    if (ta) {
+      const t = state.tickets || {};
+      ta.innerHTML =
+        '<button type="button" data-ticket="exp">探索券 ' + num(t.exp) + '</button>' +
+        '<button type="button" data-ticket="drone">无人机券 ' + num(t.drone) + '</button>' +
+        '<button type="button" data-ticket="auto">自动收集券 ' + num(t.auto) + '</button>';
+    }
+  }
+
+  function renderVipModal() {
+    const b = gxEl('vipBody');
+    if (!b) return;
+    b.innerHTML =
+      gxRow('VIP 状态', isVip() ? '生效中' : '未开通') +
+      gxRow('权益 1', '每天 30 星章（存入当前星球）') +
+      gxRow('权益 2', '解锁全部天赋，无需星章和天赋点') +
+      gxRow('权益 3', '绝版星球「金耀星」：高收益 / 特效 / 专属宠物') +
+      gxRow('权益 4', '排行榜专属称号');
+    const acts = gxEl('vipActs');
+    if (acts) {
+      acts.innerHTML = isVip()
+        ? '<button type="button" data-vip="0">已是 VIP</button>'
+        : '<button type="button" data-vip="30">激活 VIP（30 天）</button>';
+    }
+  }
+
+  function renderAuctionModal() {
+    ensureAuction();
+    const b = gxEl('auctionBody');
+    if (!b) return;
+    const now = Date.now();
+    let html = '';
+    state.auction.list.forEach((it, i) => {
+      const left = it.bidder === 'me' && it.lastBid > 0 && !it.settled ? Math.max(0, 3600000 - (now - it.lastBid)) : 0;
+      const status = it.settled
+        ? '已成交（归你）'
+        : it.bidder === 'me'
+          ? '你是最高价 · 再保持 ' + Math.ceil(left / 60000) + ' 分钟'
+          : it.price > 0
+            ? '当前最高价（你之外）'
+            : '无人出价';
+      const next = it.price > 0 ? Math.ceil(it.price * 1.1) : Math.max(1000, Math.round(cps() * 60));
+      html +=
+        '<div class="au-item">' +
+        '<div class="au-name">' + it.emoji + ' ' + it.name + '</div>' +
+        '<div class="stat-row"><span>当前价</span><b>' + (it.price ? fmt(it.price) : '—') + '</b></div>' +
+        '<div class="stat-row"><span>状态</span><b>' + status + '</b></div>' +
+        (it.settled ? '' : '<button type="button" data-bid="' + i + '">出价 ' + fmt(next) + ' 星辰</button>') +
+        '</div>';
+    });
+    const extra = Object.values(state.extraPlanets || {});
+    if (extra.length) {
+      html += '<p class="gx-tip">已占领的额外星球（持续自动收集）</p>';
+      extra.forEach(e => { html += gxRow(e.emoji + ' ' + e.name, '+' + fmt(e.rate) + '/秒'); });
+    }
+    b.innerHTML = html;
+  }
+
+  function gxAction(name) {
+    if (name === 'rank') { hideGalaxy(); switchTab('leader'); return; }
+    if (name === 'preview') { openPreview(state.world); return; }
+    if (name === 'talent') { renderTalentModal(); openGxModal('talModal'); return; }
+    if (name === 'stats') { renderStatModal(); openGxModal('statModal'); return; }
+    if (name === 'signin') { renderSignModal(); openGxModal('signModal'); return; }
+    if (name === 'vip') { renderVipModal(); openGxModal('vipModal'); return; }
+    if (name === 'auction') { renderAuctionModal(); openGxModal('auctionModal'); return; }
+  }
+
+  function bindGalaxy() {
+    if (gxBound) return;
+    const root = gxEl('galaxyView');
+    if (!root) return;
+    gxBound = true;
+    root.addEventListener('click', e => {
+      const card = e.target.closest('[data-planet]');
+      if (card) { gxEnterPlanet(Number(card.dataset.planet)); return; }
+      const btn = e.target.closest('[data-gx]');
+      if (btn) { gxAction(btn.dataset.gx); return; }
+      if (e.target.closest('#gxClose')) hideGalaxy();
+    });
+    document.querySelectorAll('[data-close]').forEach(b => {
+      b.addEventListener('click', () => closeGxModal(b.dataset.close));
+    });
+    const talList = gxEl('talList');
+    if (talList) {
+      talList.addEventListener('click', e => {
+        const pay = e.target.closest('[data-paytal]');
+        if (pay) {
+          const parts = pay.dataset.paytal.split(':');
+          doTalentUnlock(parts[0], Number(parts[1]));
+          return;
+        }
+        const un = e.target.closest('[data-unlock]');
+        if (un) {
+          const id = un.dataset.unlock;
+          const n = talNode(id);
+          if (!n) return;
+          if (isVip()) { unlockAllTalent(); save(); renderTalentModal(); return; }
+          if (tpNow() < n.tp) { toast('天赋点不够', 2000); return; }
+          if (n.badge > 0) { askTalentPay(id); return; }
+          doTalentUnlock(id, undefined);
+        }
+      });
+    }
+    const signBtn = gxEl('signBtn');
+    if (signBtn) signBtn.addEventListener('click', () => { doSignin(); renderSignModal(); renderGalaxy(); });
+    const ticketActs = gxEl('ticketActs');
+    if (ticketActs) {
+      ticketActs.addEventListener('click', e => {
+        const b = e.target.closest('[data-ticket]');
+        if (!b) return;
+        useTicket(b.dataset.ticket);
+        renderSignModal();
+      });
+    }
+    const auctionBody = gxEl('auctionBody');
+    if (auctionBody) {
+      auctionBody.addEventListener('click', e => {
+        const b = e.target.closest('[data-bid]');
+        if (!b) return;
+        auctionBid(Number(b.dataset.bid));
+        renderAuctionModal();
+      });
+    }
+    const vipActs = gxEl('vipActs');
+    if (vipActs) {
+      vipActs.addEventListener('click', e => {
+        const b = e.target.closest('[data-vip]');
+        if (!b) return;
+        const days = Number(b.dataset.vip);
+        if (days > 0) { activateVip(days); renderVipModal(); renderGalaxy(); }
+      });
+    }
+    const gxOpen = gxEl('gxOpen');
+    if (gxOpen) gxOpen.addEventListener('click', showGalaxy);
+  }
+
   window.DD = {
     get state() {
       return state;
@@ -4787,6 +5393,17 @@
     renderUni: renderUni,
     // 登录门收起、跃迁等场景调用：把焦点从输入框上摘掉，让键盘继续能连点
     releaseKeys: blurField,
+    // v3 星章独立库存 / 天赋点 / VIP 接口
+    badgeStockOf: badgeStockOf,
+    badgeStockAdd: badgeStockAdd,
+    badgeStockSpend: badgeStockSpend,
+    badgeStockTotal: badgeStockTotal,
+    tpNow: tpNow,
+    isVip: isVip,
+    talOn: talOn,
+    talNodes: TAL_NODES,
+    unlockTalent: unlockTalent,
+    unlockAllTalent: unlockAllTalent,
     addDust: function (n) {
       if (!(n > 0)) return;
       state.dust += n;

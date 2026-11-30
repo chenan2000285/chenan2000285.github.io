@@ -16,7 +16,11 @@
     return window.DD ? window.DD.state : null;
   };
 
-  var MINI_PER_DAY = 100; // 小游戏每天最多玩 100 次，按手机本地日期重置
+  // v3：每颗星球自己的小游戏次数，第 1 颗 15 次，之后每颗 +15（15/30/45…）
+  function miniPerDay() {
+    var wi = S() && typeof S().world === 'number' ? S().world : 0;
+    return 15 * (wi + 1);
+  }
   var IDLE_CAP_H = 12;
 
   /* ===================== 股市 ===================== */
@@ -364,18 +368,27 @@
     return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   }
 
-  // 跨天自动清零，返回今天已经玩了几次
+  // 按星球分别记今天玩了几次：{ 星球序号: 次数 }
   function playsToday() {
     var m = S().mini;
     if (!m.day || m.day !== dayKey()) {
       m.day = dayKey();
+      m.todayBy = {};
       m.today = 0;
     }
-    return m.today || 0;
+    if (!m.todayBy || typeof m.todayBy !== 'object') m.todayBy = {};
+    var k = String(S().world);
+    return Number(m.todayBy[k]) || 0;
+  }
+  function setPlaysToday(n) {
+    var m = S().mini;
+    if (!m.todayBy || typeof m.todayBy !== 'object') m.todayBy = {};
+    m.todayBy[String(S().world)] = n;
+    m.today = n; // 兼容老字段
   }
 
   function playsLeft() {
-    return Math.max(0, MINI_PER_DAY - playsToday());
+    return Math.max(0, miniPerDay() - playsToday());
   }
 
   function badgeCount() {
@@ -404,6 +417,8 @@
     if (ops > 0) {
       m.wins += 1;
       m.badges = badgeCount();
+      // v3：本星球星章库存 +1（每局有效游玩）
+      if (D().badgeStockAdd) D().badgeStockAdd(S().world, 1);
     }
     if (!S().stats) S().stats = {};
     S().stats.miniDust = (Number(S().stats.miniDust) || 0) + rew;
@@ -421,11 +436,10 @@
 
   function openGame(g) {
     if (playsLeft() <= 0) {
-      D().toast('今天的 100 次玩完了，明天再来', 2400);
+      D().toast('今天的 ' + miniPerDay() + ' 次玩完了，明天再来', 2400);
       return;
     }
-    playsToday();
-    S().mini.today = (S().mini.today || 0) + 1;
+    setPlaysToday(playsToday() + 1);
     var body = $('miniBody');
     body.innerHTML = '';
     $('miniTitle').textContent = g.icon + ' ' + g.name;
@@ -886,7 +900,8 @@
     var m = S().mini;
     var left = playsLeft();
     m.badges = badgeCount();
-    $('miniEnergy').textContent = MINI_PER_DAY - left + '/' + MINI_PER_DAY;
+    var miniCap = miniPerDay();
+    $('miniEnergy').textContent = miniCap - left + '/' + miniCap;
     $('miniBadge').textContent = m.badges;
     $('miniWins').textContent = m.wins;
 

@@ -8,7 +8,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=2.17" />
+    <link rel="stylesheet" href="style.css?v=2.18" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -23,6 +23,11 @@
           <span class="label">每秒</span>
           <strong id="cps">0</strong>
         </div>
+        <div class="stat stat-s">
+          <span class="label">星章</span>
+          <strong id="badgeStock">0</strong>
+        </div>
+        <button id="gxOpen" class="icon-btn" type="button" aria-label="星系总览">🌌</button>
         <button id="help" class="icon-btn" type="button" aria-label="玩法说明">?</button>
         <button id="setBtn" class="icon-btn" type="button" aria-label="设置">⚙</button>
       </header>
@@ -328,6 +333,84 @@
       </footer>
     </main>
 
+    <!-- ===== v3 星系总览：主界面 ===== -->
+    <section id="galaxyView" class="galaxy-view">
+      <div class="gx-top">
+        <div class="gx-title">
+          <span class="gx-orbit">🌌</span>
+          <div class="gx-name-wrap">
+            <b id="gxName">我的星系</b>
+            <span id="gxSub">星系总览 · 点星球进去经营</span>
+          </div>
+        </div>
+        <button id="gxClose" class="gx-close" type="button" aria-label="收起星系">✕</button>
+      </div>
+
+      <div class="gx-metrics">
+        <div class="gx-m"><span>总星辰</span><b id="gxDust">0</b></div>
+        <div class="gx-m"><span>每秒</span><b id="gxCps">0</b></div>
+        <div class="gx-m"><span>星章合计</span><b id="gxBadge">0</b></div>
+        <div class="gx-m"><span>天赋点</span><b id="gxTp">0</b></div>
+      </div>
+
+      <div class="gx-grid" id="gxGrid"></div>
+
+      <div class="gx-nav">
+        <button data-gx="rank" type="button">🏆 排行榜</button>
+        <button data-gx="preview" type="button">🪐 星球预览</button>
+        <button data-gx="talent" type="button">✨ 天赋树</button>
+        <button data-gx="stats" type="button">📊 统计</button>
+        <button data-gx="auction" type="button">🔨 拍卖</button>
+        <button data-gx="signin" type="button">📅 签到</button>
+        <button data-gx="vip" type="button">⭐ VIP</button>
+      </div>
+    </section>
+
+    <!-- ===== v3 天赋树 ===== -->
+    <div id="talModal" class="gx-modal hidden">
+      <div class="gx-box">
+        <div class="gx-box-head"><b>✨ 天赋树</b><button class="gx-close" data-close="talModal" type="button">✕</button></div>
+        <p class="gx-tip">星章必须从同一颗星球支付，不能跨星球拼凑；VIP 可直接解锁全部天赋。</p>
+        <div id="talList" class="tal-list"></div>
+      </div>
+    </div>
+
+    <!-- ===== v3 统计 ===== -->
+    <div id="statModal" class="gx-modal hidden">
+      <div class="gx-box">
+        <div class="gx-box-head"><b>📊 统计</b><button class="gx-close" data-close="statModal" type="button">✕</button></div>
+        <div id="statBody" class="stat-body"></div>
+      </div>
+    </div>
+
+    <!-- ===== v3 每日签到 ===== -->
+    <div id="signModal" class="gx-modal hidden">
+      <div class="gx-box">
+        <div class="gx-box-head"><b>📅 每日签到</b><button class="gx-close" data-close="signModal" type="button">✕</button></div>
+        <div id="signBody" class="stat-body"></div>
+        <div id="ticketActs" class="vip-acts"></div>
+        <button id="signBtn" class="ghost wide" type="button">签到</button>
+      </div>
+    </div>
+
+    <!-- ===== v3 VIP ===== -->
+    <div id="vipModal" class="gx-modal hidden">
+      <div class="gx-box">
+        <div class="gx-box-head"><b>⭐ VIP 权益</b><button class="gx-close" data-close="vipModal" type="button">✕</button></div>
+        <div id="vipBody" class="stat-body"></div>
+        <div id="vipActs" class="vip-acts"></div>
+      </div>
+    </div>
+
+    <!-- ===== v3 星球拍卖 ===== -->
+    <div id="auctionModal" class="gx-modal hidden">
+      <div class="gx-box">
+        <div class="gx-box-head"><b>🔨 星球拍卖</b><button class="gx-close" data-close="auctionModal" type="button">✕</button></div>
+        <p class="gx-tip">每天随机两颗星球，用星辰出价；最高价保持 1 小时无人加价即成交。</p>
+        <div id="auctionBody" class="stat-body"></div>
+      </div>
+    </div>
+
     <!-- ===== 登录 / 注册：不登录不能玩 ===== -->
     <div id="loginGate" class="login-gate hidden">
       <div class="login-box">
@@ -618,11 +701,11 @@
     <!-- 脚本用静态标签 + defer：浏览器并行下载、按顺序执行，
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
-    <script defer src="scene.js?v=2.17"></script>
-    <script defer src="pets.js?v=2.17"></script>
-    <script defer src="game.js?v=2.17"></script>
-    <script defer src="systems.js?v=2.17"></script>
-    <script defer src="fx.js?v=2.17"></script>
-    <script defer src="cloud.js?v=2.17"></script>
+    <script defer src="scene.js?v=2.18"></script>
+    <script defer src="pets.js?v=2.18"></script>
+    <script defer src="game.js?v=2.18"></script>
+    <script defer src="systems.js?v=2.18"></script>
+    <script defer src="fx.js?v=2.18"></script>
+    <script defer src="cloud.js?v=2.18"></script>
   </body>
 </html>
