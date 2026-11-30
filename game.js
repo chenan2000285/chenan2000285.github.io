@@ -446,14 +446,15 @@
   };
 
   const WORLD_META = [
-    { name: '月亮', emoji: '🌕', need0: 300, ratio: 3.22 },
-    { name: '地球', emoji: '🌍', need0: 700, ratio: 3.74 },
-    { name: '土星', emoji: '🪐', need0: 1600, ratio: 4.24 },
-    { name: '太阳', emoji: '☀️', need0: 3600, ratio: 4.7 },
-    { name: '中子星', emoji: '💫', need0: 8000, ratio: 5.1 },
-    { name: '黑洞', emoji: '🕳️', need0: 18000, ratio: 5.45 },
-    { name: '曜金星球', emoji: '💰', need0: 40000, ratio: 5.7 },
-    { name: '终焉星球', emoji: '♾️', need0: 90000, ratio: 6.05 }
+    // v4 大幅上调：起点 ×3，每级门槛倍率 +0.9（后期难度成倍增加）
+    { name: '月亮', emoji: '🌕', need0: 900, ratio: 4.12 },
+    { name: '地球', emoji: '🌍', need0: 2100, ratio: 4.64 },
+    { name: '土星', emoji: '🪐', need0: 4800, ratio: 5.14 },
+    { name: '太阳', emoji: '☀️', need0: 10800, ratio: 5.6 },
+    { name: '中子星', emoji: '💫', need0: 24000, ratio: 6.0 },
+    { name: '黑洞', emoji: '🕳️', need0: 54000, ratio: 6.35 },
+    { name: '曜金星球', emoji: '💰', need0: 120000, ratio: 6.6 },
+    { name: '终焉星球', emoji: '♾️', need0: 270000, ratio: 6.95 }
   ];
   const UNI2_FIRST = 8;
   const isUni2 = wi => wi >= UNI2_FIRST;
@@ -463,7 +464,7 @@
 
   // 第 1 颗星球保持原样；后面每颗的身份门槛再乘以这个系数。
   // 只拉长身份线（星尘/声望/市值），升级价格和倍率都不动，所以玩起来不会更爽，只会更久。
-  const RANK_SLOW = [1, 1.8, 2.25, 2.8, 3.5, 4.4, 5.5, 8.6];
+  const RANK_SLOW = [2.5, 4.5, 5.625, 7, 8.75, 11, 13.75, 21.5];
 
   /* 第二宇宙六颗星各有一套身份/升级/资产名字：
      和第一宇宙一样，每颗星落地就能看出「这次是个什么地方」，
@@ -1061,7 +1062,7 @@
     galaxyName: '',
 
     // ===== 第二宇宙（跨星球、跨宇宙保留）=====
-    ver: 3, // 存档结构版本：3 = 星章独立库存 + 天赋点
+    ver: 4, // 存档结构版本：4 = 数值上调 + 关闭第二宇宙 + 全服重置
     shard: 0, // 宇宙碎片
     tal: { prod: 0, click: 0, offline: 0 }, // 天赋等级
     colony: {}, // 第二宇宙每颗星球的殖民等级 { 世界序号: 等级 }
@@ -2182,6 +2183,12 @@
 
   // 把一份存档对象铺进内存（不做任何合并：合并在账号逻辑里是禁令）
   function hydrate(d) {
+    // v4：全服进度重置。旧版本存档一律作废，账号本身保留（登录信息不在存档里），
+    // 下次自动上传会用新档覆盖云端旧进度。
+    if (!d || num(d.ver) < 4) {
+      state = newState();
+      return;
+    }
     // 云存档顶层的 total 是「所有星球累计之和」，只给排行榜用；
     // 本机需要的是当前星球的累计，换回上传时另存的真实值。
     if (d && d.boardTotal != null) {
@@ -3945,13 +3952,12 @@
     if (!el.uniTip || !el.uniStats) return;
     if (!isU2()) {
       el.uniTip.innerHTML = state.cleared
-        ? '第一宇宙已经通关，终焉星球上出现了一条通往第二宇宙的裂缝。'
-        : '通关第一宇宙（八颗星球全部身份刷满）后解锁：六颗星球各带一条改变打法的「法则」。';
+        ? '八颗星球已全部通关，恭喜毕业。'
+        : '通关八颗星球（每颗身份刷满）即毕业；第二宇宙已关闭。';
       el.uniStats.innerHTML = '<div><b>' + fmt(state.shard) + '</b><span>宇宙碎片</span></div>';
-      const canEnter = state.cleared && state.world === UNI2_FIRST - 1 && state.worldDone;
-      el.uniActions.innerHTML = canEnter
-        ? '<button data-uni="switch" type="button">🌌 奇点跃迁 · 进入第二宇宙</button>'
-        : '';
+      // v4：第二宇宙已关闭，第八颗星球通关即毕业
+      const canEnter = false;
+      el.uniActions.innerHTML = '';
       return;
     }
     const l = LAWS[lawId()];
@@ -3979,7 +3985,9 @@
 
   // 从终焉星球跳进第二宇宙（不要求攒够 gate，身份全满就够）
   function enterUni2() {
-    if (isU2()) return;
+    // v4：第二宇宙入口已关闭
+    toast('第二宇宙已关闭，八颗星球通关即毕业', 2400);
+    return;
     if (state.world !== UNI2_FIRST - 1 || !state.worldDone) {
       toast('先把第一宇宙最后一颗星球身份刷满');
       return;
