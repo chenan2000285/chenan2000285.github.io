@@ -917,8 +917,7 @@
   // 探索位 idx 该派谁：只派还没出门的，战力高的先上
   function tripPetFor(idx) {
     var free = rankedFree();
-    if (!free.length) return null;
-    return free[Math.min(idx, free.length - 1)];
+    return free[idx] || null;
   }
 
   // 探索位 idx 空着时，排队轮到谁（不足则 null，只用于界面提示）
@@ -1013,6 +1012,7 @@
       D().toast('宠物战力不够，先喂喂它们', 1600);
       return;
     }
+    if (slot >= ownedHere().length) return;
     var who = tripPetFor(slot);
     if (!who) {
       D().toast('能出门的伙伴都在路上了，先领回一只', 1800);
@@ -1573,10 +1573,13 @@
       });
     });
 
-    // 探索泊位
+    // 探索泊位：只画本星球真有的伙伴数，别在只有两只伙伴的星球画三个位
     var wrap = $('petExp');
     wrap.innerHTML = '';
+    var slotN = Math.min(SLOTS, Math.max(1, ownedHere().length));
     for (var i = 0; i < SLOTS; i++) {
+      // 超出伙伴数的空位直接不画；但已经有人在跑的例外（老存档兼容）
+      if (i >= slotN && !st.pets.exps[i]) continue;
       (function (idx) {
         var e = st.pets.exps[idx];
         var li = document.createElement('li');

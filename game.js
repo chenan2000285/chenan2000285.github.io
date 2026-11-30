@@ -1156,6 +1156,9 @@
     veteran: false,
     // 更新公告已看次数（一个账户看两次）
     notice: { seen: 0 },
+    // v6 扩展包（圣遗物 / 每日任务 / 入侵 / 异能伙伴 / 星球特性）：
+    // 结构交给 expand.js 自己定义，这里只留一个入口，旧存档读到 null 就行。
+    ex: null,
 
     // ===== 第二宇宙（跨星球、跨宇宙保留）=====
     ver: 4, // 存档结构版本：4 = 数值上调 + 关闭第二宇宙 + 全服重置
@@ -1344,11 +1347,22 @@
      口径：只看「当前这颗星球上现有的星尘」（state.dust，就是主界面那个大数字）。
      不累加别的星球、不算累计收入，也不补股市浮盈 —— 界面显示多少，榜上就是多少。
      换星球后钱包从 0 重新开始，榜分也跟着下来；服务器那边允许榜分下降。 */
+  // 榜分 = 所有星球累计星尘加起来（每颗星球各自赚到的总数）。
   function boardScore() {
-    // 第二宇宙四流共排：按兑换价把暗物质/反物质/奇点折成等效星尘，和星尘加在一起。
-    // 这样榜上的数字既能横向比，也不会因为玩家把货囤在仓里就凭空掉分。
-    // 第二宇宙也直接看手上星尘：坍缩核心的层数是身份，不是分数。
-    return Number(state.dust) || 0;
+    let sum = 0;
+    const pd = state.pdata && typeof state.pdata === 'object' ? state.pdata : {};
+    for (const k in pd) {
+      const p = pd[k];
+      if (p && typeof p === 'object') sum += num(p.total);
+    }
+    // 当前星球还没拍进快照时（极少见）用它自己的累计补上
+    const cur = pd[state.world];
+    if (!cur || typeof cur !== 'object') sum += num(state.total);
+    return sum;
+  }
+  // 所有星球累计之和（不依赖上传副本，界面统计用）
+  function allPlanetsTotal() {
+    return boardScore();
   }
 
   const petBest = () => {
@@ -1475,7 +1489,8 @@
     sysMult() *
     buffClick() *
     lawClickMul() *
-    talentClickMul();
+    talentClickMul() *
+    extMul('click');
   const cpsClickPower = () => cps() * CLICK_CPS * buffClick();
   const clickPower = () => baseClickPower() + cpsClickPower();
 
@@ -1581,7 +1596,51 @@
     save();
     toast('⭐ VIP 每日星章 +30（已存入当前星球）', 2600);
   }
-  function activateVip(days) {
+  /* ---- VIP 只由作者发放 ----
+     玩家和管理员都没有自助开通入口：作者在作者后台（或 VIP 面板）生成激活码，
+     激活码用内置密钥签名，改天数、改日期都会验证失败。 */
+  const VIP_SECRET = 'chenan-2026-vip-9f3a';
+  function vipHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(-6);
+  }
+  const vipExpDay = (d) => {
+    const x = d || new Date();
+    return x.getFullYear() * 10000 + (x.getMonth() + 1) * 100 + x.getDate();
+  };
+  // 作者生成：默认有效期 10 年，码里只带天数
+  function makeVipCode(days) {
+    const d = Math.max(1, Math.min(3650, Math.floor(num(days) || 30)));
+    const payload = d + '-' + vipExpDay(new Date(Date.now() + 3650 * 86400000));
+    return 'VIP-' + payload + '-' + vipHash(payload + VIP_SECRET);
+  }
+  // 玩家输入激活码：格式 / 签名 / 有效期三重校验
+  function redeemVipCode(raw) {
+    const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    const m = /^VIP-(\d{1,4})-(\d{8})-([0-9A-Z]{6})$/.exec(s);
+    if (!m) return { ok: false, why: '激活码格式不对' };
+    const days = Number(m[1]);
+    const expDay = Number(m[2]);
+    if (vipHash(days + '-' + expDay + VIP_SECRET) !== m[3]) return { ok: false, why: '激活码无效' };
+    if (vipExpDay() > expDay) return { ok: false, why: '激活码已过期' };
+    if (days < 1 || days > 3650) return { ok: false, why: '激活码无效' };
+    applyVip(days);
+    return { ok: true, days };
+  }
+  // 只有作者能直接给自己开通（后台用），界面上不暴露给管理员
+  function vipIsAuthor() {
+    try {
+      return !!(window.Cloud && typeof window.Cloud.role === 'function' && window.Cloud.role() === 'author');
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function applyVip(days) {
     const d = Math.max(1, Math.floor(num(days) || 30));
     state.vip = Math.max(Date.now(), num(state.vip)) + d * 86400000;
     unlockAllTalent();
@@ -1984,6 +2043,20 @@
   let loomLast = null;
   const loomPower = () => (isU2() ? num(loomState().peak) : 0);
 
+  /* ---- 扩展包（expand.js）的外部乘区 ----
+     圣遗物、异能伙伴、星球特性（日冕 / 金库）都只做乘区，
+     不写进基础公式；没加载 expand.js 时全部返回 1，老玩法一点不受影响。 */
+  const extMul = k => {
+    if (!window.DDX || typeof window.DDX.mul !== 'function') return 1;
+    try {
+      const m = window.DDX.mul();
+      const v = m ? Number(m[k]) : 1;
+      return v > 0 && isFinite(v) ? v : 1;
+    } catch (e) {
+      return 1;
+    }
+  };
+
   const cps = () =>
     sumUp('cps') *
     (1 + sumUp('mult')) *
@@ -1996,7 +2069,8 @@
     talentProdMul() *
     talBaseMul() *
     nebMul() *
-    cpsMulUp();
+    cpsMulUp() *
+    extMul('cps');
 
   // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
   // 放在 cps() 的乘区末尾，和法则/天赋叠加，不会破坏第一宇宙任何公式。
@@ -2256,6 +2330,12 @@
       levels: Object.assign({}, state.levels || {}),
       assets: Object.assign({}, state.assets || {}),
       rank: state.rank || 0,
+      // 星尘按星球各存一份：每颗星球的现金互不相通，切星球不会串数字
+      dust: num(state.dust),
+      // 探索队也按星球各存一份：在 A 星球出门的伙伴，切到 B 星球不该还在跑
+      exps: state.pets && Array.isArray(state.pets.exps)
+        ? JSON.parse(JSON.stringify(state.pets.exps))
+        : [null, null, null],
       worldDone: !!state.worldDone,
       wclicks: state.wclicks || 0,
       total: state.total || 0,
@@ -2285,6 +2365,9 @@
     state.levels = {};
     state.assets = {};
     state.rank = 0;
+    // 星尘跟着星球走：读不到快照就是一颗全新星球，从 0 开始
+    state.dust = 0;
+    if (state.pets && Array.isArray(state.pets.exps)) state.pets.exps = [null, null, null];
     state.worldDone = false;
     state.wclicks = 0;
     state.total = 0;
@@ -2319,6 +2402,14 @@
     state.worldDone = !!p.worldDone && state.rank >= W().ranks.length;
     state.wclicks = num(p.wclicks);
     state.total = num(p.total);
+    state.dust = num(p.dust);
+    if (state.pets) {
+      state.pets.exps =
+        Array.isArray(p.exps) && p.exps.length
+          ? JSON.parse(JSON.stringify(p.exps))
+          : [null, null, null];
+      while (state.pets.exps.length < 3) state.pets.exps.push(null);
+    }
     state.comboBest = num(p.comboBest);
     state.reso = clamp(num(p.reso), 0, RESO_MAX);
     state.resoBest = clamp(num(p.resoBest), 0, RESO_MAX);
@@ -2478,6 +2569,15 @@
       const p = pd[i] || pd[String(i)];
       if (p && typeof p === 'object') state.pdata[i] = p;
     }
+    // v13：星尘和探索队改为按星球各存一份。老存档里这两样是全局的，
+    // 直接归入当前星球，切星球时不会把钱和已经出门的伙伴弄丢。
+    const curP = state.pdata[state.world];
+    if (curP) {
+      if (curP.dust == null) curP.dust = num(d.dust);
+      if (!Array.isArray(curP.exps) && state.pets && Array.isArray(state.pets.exps)) {
+        curP.exps = JSON.parse(JSON.stringify(state.pets.exps));
+      }
+    }
     // 当前星球以它自己的快照为准；没有就把刚铺好的老字段拍成第一份
     if (state.pdata[state.world]) loadPlanet(state.world);
     else {
@@ -2505,6 +2605,8 @@
     state.galaxyName = typeof d.galaxyName === 'string' ? d.galaxyName : '';
     state.veteran = !!d.veteran;
     state.notice = Object.assign({ seen: 0 }, d.notice || {});
+    // v6 扩展包（expand.js）：整包原样读回来，缺字段由 expand.js 自己补
+    state.ex = d.ex && typeof d.ex === 'object' ? d.ex : null;
   }
 
   function load() {
@@ -2896,6 +2998,12 @@
     if (!isU2()) {
       state.dust += gain;
       state.total += gain;
+    }
+    // 扩展包：打怪 / 任务计数 / 星球特性充能都从这里接（出错不能影响正常点击）
+    if (window.DDX && typeof window.DDX.onClick === 'function') {
+      try {
+        window.DDX.onClick(gain, crit, x, y);
+      } catch (e) {}
     }
 
 
@@ -3400,8 +3508,7 @@
     rank: $('panel-rank'),
     stock: $('panel-stock'),
     pets: $('panel-pets'),
-    play: $('panel-play'),
-    leader: $('panel-leader')
+    play: $('panel-play')
   };
 
   function reducedMotion() {
@@ -3413,6 +3520,8 @@
   }
 
   function switchTab(name) {
+    // 排行榜已经搬到星球外面：切标签只当作「打开星际排行页」
+    if (name === 'leader') { showLeader(); return; }
     try {
       if (window.DDFX) DDFX.sfx.buy();
     } catch (_) {}
@@ -3426,6 +3535,75 @@
   tabs.forEach(t => {
     t.addEventListener('click', () => switchTab(t.dataset.tab));
   });
+
+  /* ---- 星际排行页：挂在星球外面，榜单分数 = 所有星球累计星尘之和 ---- */
+  let lastLbRender = 0;
+  function fmtDur(ms) {
+    const m = Math.max(0, Math.floor(num(ms) / 60000));
+    if (m < 60) return m + ' 分钟';
+    const h = Math.floor(m / 60);
+    if (h < 48) return h + ' 小时 ' + (m % 60) + ' 分';
+    return Math.floor(h / 24) + ' 天 ' + (h % 24) + ' 小时';
+  }
+
+  function renderLeaderStats() {
+    const box = gxEl('lbStats');
+    const list = gxEl('lbPlanets');
+    const total = allPlanetsTotal();
+    const ownedPets = Object.keys((state.pets && state.pets.owned) || {}).length;
+    const cell = (k, v, sub) =>
+      '<div class="lb-stat"><span>' + k + '</span><b>' + v + '</b>' +
+      (sub ? '<i>' + sub + '</i>' : '') + '</div>';
+    if (box) {
+      box.innerHTML =
+        cell('榜分 · 全星球累计', fmt(total), '排行榜上传的就是这个数') +
+        cell('当前星球累计', fmt(num(state.total)), WORLDS[state.world].emoji + ' ' + WORLDS[state.world].name) +
+        cell('本星球星尘', fmt(state.dust), '+' + fmt(cps()) + '/秒 · 各星球独立') +
+        cell('总点击', fmt(num(state.clicks)), '最高连锁 ' + fmt(num(state.comboBest))) +
+        cell('游戏时长', fmtDur(Date.now() - (num(state.startedAt) || Date.now())), '从第一颗星球算起') +
+        cell('星章合计', fmt(badgeStockTotal()), '天赋点 ' + fmt(tpNow())) +
+        cell('宠物', fmt(ownedPets) + ' 只', '战力 ' + fmt(num(window.DDPets ? DDPets.petPower() : 0))) +
+        cell('共振最高', fmt(num(state.resoBest)) + ' 层', '全产出 +' + Math.round(RESO_STEP * num(state.resoBest) * 100) + '%');
+    }
+    if (list) {
+      const top = Math.min(WORLDS.length - 1, Math.max(num(state.world), num(state.maxWorld)));
+      let html = '';
+      for (let i = 0; i <= top; i++) {
+        const t = planetTotalOf(i);
+        const pct = total > 0 ? Math.max(2, Math.round((t / total) * 100)) : 0;
+        html +=
+          '<li class="lb-planet' + (i === state.world ? ' cur' : '') + '">' +
+          '<span class="lb-pemoji">' + WORLDS[i].emoji + '</span>' +
+          '<span class="lb-pname">' + WORLDS[i].name + '</span>' +
+          '<span class="lb-pbar"><i style="width:' + pct + '%"></i></span>' +
+          '<b class="lb-ptotal">' + fmt(t) + '</b>' +
+          '</li>';
+      }
+      list.innerHTML = html;
+    }
+    if (gxEl('lbSub')) gxEl('lbSub').textContent = '榜分 = 全星球累计 ' + fmt(total);
+  }
+
+  function showLeader() {
+    const v = $('leaderView');
+    if (!v) return;
+    renderLeaderStats();
+    v.classList.remove('hidden');
+    document.body.classList.add('lb-open');
+    try {
+      if (window.Cloud && Cloud.board) Cloud.board();
+      if (window.Cloud && Cloud.admin) Cloud.admin();
+    } catch (e) {}
+    const sc = v.querySelector('.lb-scroll');
+    if (sc) sc.scrollTop = 0;
+  }
+  function hideLeader() {
+    const v = $('leaderView');
+    if (v) v.classList.add('hidden');
+    document.body.classList.remove('lb-open');
+  }
+  const lbCloseBtn = $('lbClose');
+  if (lbCloseBtn) lbCloseBtn.addEventListener('click', hideLeader);
 
   // 宇宙面板：事件委托，避免每次刷新 innerHTML 都重新绑一堆监听
   if (el.uniActions) {
@@ -4938,6 +5116,19 @@
     renderRisk();
     renderChest();
     if (pvIndex >= 0) updatePreviewGo();
+    // 扩展包：共振层数交给 CSS 做强度递增的光效，另外通知 expand.js 刷新自己的 UI
+    if (document.body.dataset.reso !== String(state.reso)) {
+      document.body.dataset.reso = String(state.reso);
+    }
+    if (window.DDX && typeof window.DDX.onRender === 'function') {
+      try {
+        window.DDX.onRender();
+      } catch (e) {}
+    }
+    if (document.body.classList.contains('lb-open') && Date.now() - lastLbRender > 1200) {
+      lastLbRender = Date.now();
+      renderLeaderStats();
+    }
   }
 
   /* ===================== 12. 交互 / 启动 ===================== */
@@ -5049,7 +5240,7 @@
     // 账号管理 / 后台：跳到排行榜页对应位置
     const gotoLeader = sel => {
       box.classList.add('hidden');
-      if (typeof switchTab === 'function') switchTab('leader');
+      showLeader();
       const target = $(sel);
       if (target) {
         target.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -5285,7 +5476,14 @@
         if (wi === state.world || wi > Math.max(num(state.world), num(state.maxWorld))) continue;
         const r = num(state.auto.rates[k]);
         const boostMul = Date.now() < num(state.boost && state.boost.autoUntil) ? 2 : 1;
-        if (r > 0) state.dust += r * 0.1 * boostMul;
+        if (r > 0) {
+          // 别的星球后台产出的星尘记在它自己账上，不能倒进当前星球的现金，
+          // 否则在第一颗星球待着，第二颗星球的收入会把第一颗的数字一起抬上去。
+          const g2 = r * 0.1 * boostMul;
+          if (!state.pdata[wi] || typeof state.pdata[wi] !== 'object') state.pdata[wi] = {};
+          state.pdata[wi].dust = num(state.pdata[wi].dust) + g2;
+          state.pdata[wi].total = num(state.pdata[wi].total) + g2;
+        }
       }
     }
     // 拍卖拿到的额外星球也持续产出
@@ -5559,18 +5757,41 @@
   function renderVipModal() {
     const b = gxEl('vipBody');
     if (!b) return;
+    const left = isVip() ? Math.max(0, Math.ceil((num(state.vip) - Date.now()) / 86400000)) : 0;
     b.innerHTML =
-      gxRow('VIP 状态', isVip() ? '生效中' : '未开通') +
+      gxRow('VIP 状态', isVip() ? '生效中 · 还剩 ' + left + ' 天' : '未开通') +
       gxRow('权益 1', '每天 30 星章（存入当前星球）') +
       gxRow('权益 2', '解锁全部天赋，无需星章和天赋点') +
       gxRow('权益 3', '绝版星球「金耀星」：高收益 / 特效 / 专属宠物') +
-      gxRow('权益 4', '排行榜专属称号');
+      gxRow('权益 4', '排行榜专属称号') +
+      gxRow('开通方式', '作者发放激活码，玩家不能自助开通');
     const acts = gxEl('vipActs');
-    if (acts) {
-      acts.innerHTML = isVip()
-        ? '<button type="button" data-vip="0">已是 VIP</button>'
-        : '<button type="button" data-vip="30">激活 VIP（30 天）</button>';
+    if (!acts) return;
+    let html = '';
+    if (!isVip()) {
+      html +=
+        '<div class="vip-code-box">' +
+        '<input id="vipCodeInput" class="vip-code-input" placeholder="输入作者发放的激活码" ' +
+        'autocomplete="off" autocapitalize="characters" spellcheck="false" />' +
+        '<button type="button" data-vip-redeem="1">激活</button>' +
+        '</div>' +
+        '<p class="vip-code-tip">激活码形如 VIP-30-20290101-ABC123，只有作者能生成；管理员也没有开通权限。</p>';
+    } else {
+      html += '<button type="button" data-vip="0">已是 VIP</button>';
     }
+    if (vipIsAuthor()) {
+      html +=
+        '<div class="vip-author-box">' +
+        '<div class="vip-author-head">🔑 作者工具：生成激活码</div>' +
+        '<div class="vip-code-box">' +
+        '<input id="vipGenDays" class="vip-code-input" type="number" min="1" max="3650" value="30" />' +
+        '<button type="button" data-vip-gen="1">生成</button>' +
+        '<button type="button" data-vip-self="1">直接开通</button>' +
+        '</div>' +
+        '<div id="vipGenOut" class="vip-gen-out"></div>' +
+        '</div>';
+    }
+    acts.innerHTML = html;
   }
 
   function renderAuctionModal() {
@@ -5607,6 +5828,7 @@
 
   /* ---- v5.1 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
   const NOTICE_HTML = [
+    '<h4>v5.2 修复：星球数据不再串</h4><ul><li>星尘按星球各算各的：第二颗星球赚到 90 亿，第一颗星球还是它自己的数，切来切去互不影响</li><li>探索队也按星球分开：在哪颗星球派的伙伴就只在那颗星球出门，换星球不会看到别人的队伍</li><li>探索位跟着本星球伙伴数走：只有两只伙伴就只画两个位</li><li>已通关星球的后台收入记在它自己账上，不再倒进当前星球</li></ul>',
     '<h4>会动的星系轨道</h4><p>星系总览里，已拥有的星球会沿各自轨道公转，点轨道上的星球直接进入经营。</p>',
     '<h4>曜金星球 · 终焉星球</h4><p>第一宇宙收尾两颗新星球，各有 9 级专属身份、建筑与奇观资产线。</p>',
     '<h4>新增第 9、10 颗星球</h4><p>星云星球与永恒星球，各有专属身份、升级、资产、伙伴与天色。</p>',
@@ -5624,7 +5846,7 @@
     if (!state.veteran) return;
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
     // 新版本公告重新计次，老玩家也能看到本次更新
-    if (state.notice.ver !== '5.1') state.notice.seen = 0;
+    if (state.notice.ver !== '5.2') state.notice.seen = 0;
     if (num(state.notice.seen) >= 2) return;
     const m = gxEl('noticeModal');
     const body = gxEl('noticeBody');
@@ -5637,12 +5859,12 @@
     if (m) m.classList.add('hidden');
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
     state.notice.seen = num(state.notice.seen) + 1;
-    state.notice.ver = '5.1';
+    state.notice.ver = '5.2';
     save();
   }
 
   function gxAction(name) {
-    if (name === 'rank') { hideGalaxy(); switchTab('leader'); return; }
+    if (name === 'rank') { showLeader(); return; }
     if (name === 'preview') { hideGalaxy(); openPreview(state.world); return; }
     if (name === 'talent') { renderTalentModal(); openGxModal('talModal'); return; }
     if (name === 'stats') { renderStatModal(); openGxModal('statModal'); return; }
@@ -5710,10 +5932,41 @@
     const vipActs = gxEl('vipActs');
     if (vipActs) {
       vipActs.addEventListener('click', e => {
-        const b = e.target.closest('[data-vip]');
-        if (!b) return;
-        const days = Number(b.dataset.vip);
-        if (days > 0) { activateVip(days); renderVipModal(); renderGalaxy(); }
+        // 换取激活码：只有作者签发的码能通过
+        if (e.target.closest('[data-vip-redeem]')) {
+          const inp = gxEl('vipCodeInput');
+          const r = redeemVipCode(inp ? inp.value : '');
+          if (!r.ok) { toast('❌ ' + r.why, 2400); return; }
+          toast('⭐ VIP 激活成功：' + r.days + ' 天', 3000);
+          renderVipModal();
+          renderGalaxy();
+          return;
+        }
+        // 作者工具：生成 / 直接开通
+        if (e.target.closest('[data-vip-gen]')) {
+          const inp = gxEl('vipGenDays');
+          const code = makeVipCode(inp ? inp.value : 30);
+          const out = gxEl('vipGenOut');
+          if (out) {
+            out.textContent = code;
+            out.classList.add('on');
+            out.addEventListener('click', () => {
+              try {
+                navigator.clipboard.writeText(code);
+                toast('激活码已复制', 1600);
+              } catch (_) {}
+            });
+          }
+          return;
+        }
+        if (e.target.closest('[data-vip-self]')) {
+          if (!vipIsAuthor()) return;
+          const inp = gxEl('vipGenDays');
+          applyVip(inp ? inp.value : 30);
+          toast('⭐ 作者已直接开通 VIP', 2400);
+          renderVipModal();
+          renderGalaxy();
+        }
       });
     }
     const noticeOk = gxEl('noticeOk');
@@ -5764,6 +6017,12 @@
     badgeStockTotal: badgeStockTotal,
     tpNow: tpNow,
     isVip: isVip,
+    // VIP 激活码：expand.js / 作者页都要用
+    makeVipCode: makeVipCode,
+    redeemVipCode: redeemVipCode,
+    vipIsAuthor: vipIsAuthor,
+    applyVip: applyVip,
+    renderVipModal: renderVipModal,
     maybeShowNotice: maybeShowNotice,
     talOn: talOn,
     talNodes: TAL_NODES,
@@ -5884,6 +6143,11 @@
       buildWorldCards();
       render();
     },
+    // 排行榜 / 统计（星球外独立页）
+    showLeader: showLeader,
+    hideLeader: hideLeader,
+    allTotal: allPlanetsTotal,
+    boardScore: boardScore,
     rebuild: function () {
       buildUpgrades();
       buildAssets();

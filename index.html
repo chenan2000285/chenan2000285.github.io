@@ -8,7 +8,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=2.22" />
+    <link rel="stylesheet" href="style.css?v=2.23" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -152,7 +152,6 @@
         <button class="tab" data-tab="stock" type="button">股市</button>
         <button class="tab" data-tab="pets" type="button">宠物</button>
         <button class="tab" data-tab="play" type="button">玩法</button>
-        <button class="tab" data-tab="leader" type="button">排行</button>
       </nav>
 
       <section class="panel active" id="panel-up">
@@ -272,12 +271,36 @@
         </div>
       </section>
 
-      <section class="panel" id="panel-leader">
-        <h2>星际排行</h2>
+      <footer class="bottom">
+        <span id="saveTip" class="tip">进度自动保存</span>
+        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v5.2</span>
+        <span class="tip">© 晨安 · AI 辅助</span>
+        <button id="reset" class="reset" type="button">重置</button>
+      </footer>
+    </main>
+
+    <!-- ===== 星际排行 + 统计：独立页面，挂在星球外面，不占星球界面 ===== -->
+    <section id="leaderView" class="leader-view hidden">
+      <div class="gx-top lb-top">
+        <div class="gx-title">
+          <span class="gx-orbit">🏆</span>
+          <div class="gx-name-wrap">
+            <b>星际排行</b>
+            <span id="lbSub">榜分 = 所有星球累计星尘</span>
+          </div>
+        </div>
+        <button id="lbClose" class="gx-close" type="button" aria-label="关闭排行榜">✕</button>
+      </div>
+      <div class="lb-scroll">
         <p class="panel-tip">
-          榜上显示的是「累计星尘」=
-          你这辈子赚到的总数（花掉的也算），所以它会比你钱包里现在有的多。钱包星尘会显示在状态行里。
+          榜分 = <b>所有星球累计星尘加起来</b>（每颗星球各自赚到的总数，花掉的也算）。
+          钱包里只剩当前这颗星球的星尘，所以榜分会比你身上多得多。
         </p>
+
+        <h2>我的星际档案</h2>
+        <div class="lb-stat-grid" id="lbStats"></div>
+        <h2>每颗星球的累计</h2>
+        <ul class="lb-planet-list" id="lbPlanets"></ul>
         <div id="lbSetup" class="lb-setup hidden">
           <p class="panel-tip small">
             第一次用：把 Supabase 的 Project URL 和 anon key 粘进来，只存在这台手机上。
@@ -330,15 +353,8 @@
           </div>
           <div id="fbList" class="fb-list hidden"></div>
         </div>
-      </section>
-
-      <footer class="bottom">
-        <span id="saveTip" class="tip">进度自动保存</span>
-        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v5.1</span>
-        <span class="tip">© 晨安 · AI 辅助</span>
-        <button id="reset" class="reset" type="button">重置</button>
-      </footer>
-    </main>
+      </div>
+    </section>
 
     <!-- ===== v3 星系总览：主界面 ===== -->
     <section id="galaxyView" class="galaxy-view hidden">
@@ -427,7 +443,7 @@
     <!-- ===== v4 更新公告 ===== -->
     <div id="noticeModal" class="gx-modal hidden">
       <div class="gx-box notice-box">
-        <div class="gx-box-head"><b>📢 v5.1 更新公告</b></div>
+        <div class="gx-box-head"><b>📢 v5.2 更新公告</b></div>
         <div id="noticeBody" class="notice-body"></div>
         <button id="noticeOk" class="ghost wide" type="button">知道了</button>
       </div>
@@ -729,8 +745,9 @@
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
     <script defer src="scene.js?v=2.20"></script>
-    <script defer src="pets.js?v=2.20"></script>
-    <script defer src="game.js?v=2.22"></script>
+    <script defer src="pets.js?v=2.23"></script>
+    <script defer src="game.js?v=2.23"></script>
+    <script defer src="expand.js?v=2.23"></script>
     <script defer src="systems.js?v=2.20"></script>
     <script defer src="fx.js?v=2.20"></script>
     <script defer src="cloud.js?v=2.20"></script>
