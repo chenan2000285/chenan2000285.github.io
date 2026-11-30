@@ -902,7 +902,8 @@
     m.badges = badgeCount();
     var miniCap = miniPerDay();
     $('miniEnergy').textContent = miniCap - left + '/' + miniCap;
-    $('miniBadge').textContent = m.badges;
+    // v3：这里显示的是「本星球星章库存」，不是小游戏胜场等级
+    $('miniBadge').textContent = D().badgeStockOf ? D().badgeStockOf(S().world) : m.badges;
     $('miniWins').textContent = m.wins;
 
     var list = $('miniList');
