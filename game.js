@@ -5140,6 +5140,31 @@
     if (i === state.world) return done ? '已通关 · 自动收集中' : '经营中 · 第 ' + (state.rank + 1) + ' 阶';
     return done ? '已通关 · 自动收集中' : '已解锁 · 可进入';
   }
+  // v5：星系轨道。只放已经拥有的星球，各自按不同半径/速度公转；
+  // 点轨道上的星球直接进入（复用 galaxyView 的 [data-planet] 事件委托）。
+  function renderOrbits() {
+    const box = gxEl('gxRings');
+    if (!box) return;
+    const top = Math.min(WORLDS.length - 1, Math.max(num(state.world), num(state.maxWorld)));
+    let html = '';
+    for (let i = 0; i <= top; i++) {
+      const w = WORLDS[i];
+      if (!w) continue;
+      const size = 108 + i * 26;
+      const dur = 26 + i * 6;
+      // 黄金角错开初始相位，打开星系时不会全部挤在 12 点方向
+      const delay = -(dur * ((i * 0.381966) % 1));
+      const cur = i === state.world;
+      html +=
+        '<div class="gx-ring" style="--size:' + size + 'px;--dur:' + dur + 's;--delay:' + delay.toFixed(1) + 's">' +
+        '<button class="gx-orb' + (cur ? ' cur' : '') + '" type="button" data-planet="' + i + '" aria-label="进入' + w.name + '">' +
+        '<b>' + w.emoji + '</b><i>' + w.name + '</i>' + (cur ? '<em>当前</em>' : '') +
+        '</button></div>';
+    }
+    box.innerHTML = html;
+    const tip = gxEl('gxMapTip');
+    if (tip) tip.textContent = '已拥有 ' + (top + 1) + ' 颗星球 · 点星球进入';
+  }
   function renderGalaxy() {
     const root = gxEl('galaxyView');
     if (!root) return;
@@ -5180,16 +5205,19 @@
         '</div>';
     });
     grid.innerHTML = html;
+    renderOrbits();
   }
   function showGalaxy() {
     const root = gxEl('galaxyView');
     if (!root) return;
     root.classList.remove('hidden');
+    document.body.classList.add('gx-open');
     renderGalaxy();
   }
   function hideGalaxy() {
     const root = gxEl('galaxyView');
     if (root) root.classList.add('hidden');
+    document.body.classList.remove('gx-open');
   }
   function gxEnterPlanet(i) {
     if (i > Math.max(num(state.world), num(state.maxWorld))) { toast('先通关前面的星球才能解锁这颗', 2200); return; }
@@ -5347,8 +5375,10 @@
     b.innerHTML = html;
   }
 
-  /* ---- v4 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
+  /* ---- v5 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
   const NOTICE_HTML = [
+    '<h4>会动的星系轨道</h4><p>星系总览里，已拥有的星球会沿各自轨道公转，点轨道上的星球直接进入经营。</p>',
+    '<h4>曜金星球 · 终焉星球</h4><p>第一宇宙收尾两颗新星球，各有 9 级专属身份、建筑与奇观资产线。</p>',
     '<h4>全新星系主界面</h4><p>进入游戏先看到自己的星系（玩家名 + 星系），有排行榜、星球预览、天赋树、统计；点星球才进去经营。</p>',
     '<h4>星章改为每颗星球独立库存</h4><p>各存各的，<b>不能跨星球拼凑</b>；解锁天赋必须指定一颗星球支付。</p>',
     '<h4>新增系统</h4><ul><li>天赋树：2 超级 + 4 基础，消耗星章和天赋点</li><li>每日签到：天赋点 ×2、星尘、星章、加速券，连签第 7 天额外奖励</li><li>VIP：每天 30 星章、解锁全部天赋、绝版星球「金耀星」、排行榜称号</li><li>星球拍卖：每天两颗，星尘出价，最高价保持 1 小时无人加价成交</li></ul>',
@@ -5361,6 +5391,8 @@
   function maybeShowNotice() {
     if (!state.veteran) return;
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
+    // 新版本公告重新计次，老玩家也能看到本次更新
+    if (state.notice.ver !== '5.0') state.notice.seen = 0;
     if (num(state.notice.seen) >= 2) return;
     const m = gxEl('noticeModal');
     const body = gxEl('noticeBody');
@@ -5373,6 +5405,7 @@
     if (m) m.classList.add('hidden');
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
     state.notice.seen = num(state.notice.seen) + 1;
+    state.notice.ver = '5.0';
     save();
   }
 

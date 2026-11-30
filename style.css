@@ -3837,7 +3837,7 @@ body.u2 #reso {
 /* ============================================================
    v3 星系总览 / 天赋树 / 统计 / 签到 / VIP
    ============================================================ */
-.galaxy-view{position:fixed;inset:0;z-index:60;overflow:auto;padding:18px 14px 96px;
+.galaxy-view{position:fixed;inset:0;z-index:60;overflow:auto;padding:18px 14px 132px;
   background:radial-gradient(120% 90% at 50% 0%,#1b2340 0%,#0b0e16 60%,#07090f 100%);
   color:#e8edf7;-webkit-overflow-scrolling:touch;}
 .galaxy-view.hidden{display:none;}
@@ -3847,9 +3847,46 @@ body.u2 #reso {
 .gx-name-wrap{display:flex;flex-direction:column;}
 .gx-name-wrap b{font-size:19px;letter-spacing:.5px;}
 .gx-name-wrap span{font-size:11px;opacity:.65;margin-top:2px;}
+/* v5：会动的星系轨道 —— 已拥有的星球在各自轨道上运行 */
+.gx-map{position:relative;height:356px;margin:0 0 14px;border-radius:18px;overflow:hidden;
+  border:1px solid rgba(120,150,255,.16);
+  background:
+    radial-gradient(circle at 22% 26%,rgba(255,255,255,.85) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 71% 18%,rgba(255,255,255,.7) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 84% 62%,rgba(200,220,255,.8) 0 1px,transparent 1.7px),
+    radial-gradient(circle at 36% 74%,rgba(255,255,255,.6) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 12% 58%,rgba(200,220,255,.55) 0 1px,transparent 1.7px),
+    radial-gradient(circle at 58% 40%,rgba(255,255,255,.5) 0 1px,transparent 1.6px),
+    radial-gradient(60% 60% at 50% 50%,rgba(80,110,210,.22),rgba(8,11,20,0) 72%),
+    #070a12;}
+.gx-rings{position:absolute;inset:0;}
+.gx-sun{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34px;height:34px;
+  border-radius:50%;display:grid;place-items:center;font-size:19px;z-index:2;
+  background:radial-gradient(circle,#fff3c4,#ffb347 58%,rgba(255,150,60,0) 74%);
+  box-shadow:0 0 26px 8px rgba(255,190,90,.32);}
+.gx-ring{position:absolute;left:50%;top:50%;width:var(--size);height:var(--size);
+  margin:calc(var(--size) / -2) 0 0 calc(var(--size) / -2);border:1px solid rgba(150,175,255,.15);
+  border-radius:50%;pointer-events:none;animation:gx-rot var(--dur) linear infinite;
+  animation-delay:var(--delay,0s);}
+.gx-orb{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);pointer-events:auto;
+  border:0;background:none;color:#e8edf7;padding:0;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  animation:gx-rot var(--dur) linear infinite reverse;
+  animation-delay:var(--delay,0s);}
+.gx-orb b{font-size:19px;line-height:1;filter:drop-shadow(0 0 6px rgba(160,190,255,.55));}
+.gx-orb i{font-style:normal;font-size:9px;opacity:.72;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000;}
+.gx-orb em{position:absolute;top:23px;font-style:normal;font-size:8px;color:#ffd479;
+  border:1px solid rgba(255,212,121,.5);border-radius:6px;padding:0 3px;white-space:nowrap;
+  background:rgba(20,16,6,.72);}
+.gx-orb.cur b{filter:drop-shadow(0 0 10px #ffd479);}
+.gx-orb.cur i{color:#ffd479;opacity:.95;}
+.gx-map-tip{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10px;opacity:.5;pointer-events:none;}
+/* 星系界面打开时收起场景特效，避免花瓣/落叶盖在星球和卡片上 */
+body.gx-open #fxLayer{display:none;}
+@keyframes gx-rot{from{rotate:0deg;}to{rotate:360deg;}}
+@media (prefers-reduced-motion:reduce){.gx-ring,.gx-orb{animation-duration:calc(var(--dur) * 4);}}
 .gx-close{border:0;background:rgba(255,255,255,.08);color:#cfd6e4;width:34px;height:34px;border-radius:50%;font-size:15px;line-height:1;}
-.gx-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px;}
-.gx-m{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;
+.gx-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px;}.gx-m{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;
   padding:8px 6px;display:flex;flex-direction:column;gap:3px;text-align:center;}
 .gx-m span{font-size:10px;opacity:.6;}
 .gx-m b{font-size:14px;color:var(--gold,#d8b25a);overflow:hidden;text-overflow:ellipsis;}
@@ -3868,8 +3905,8 @@ body.u2 #reso {
 .gx-ptotal{font-size:10.5px;opacity:.55;}
 .gx-nav{position:fixed;left:0;right:0;bottom:0;z-index:61;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;
   padding:12px 12px calc(12px + env(safe-area-inset-bottom));
-  background:linear-gradient(180deg,rgba(7,9,15,0),rgba(7,9,15,.92) 45%);}
-.gx-nav button{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#e8edf7;
+  background:linear-gradient(180deg,rgba(7,9,15,0),#07090f 30%);}
+.gx-nav button{border:1px solid rgba(255,255,255,.14);background:#161b26;color:#e8edf7;
   border-radius:10px;padding:9px 3px;font-size:11.5px;white-space:nowrap;}
 .gx-modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;}
 .gx-modal.hidden{display:none;}
