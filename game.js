@@ -1433,7 +1433,7 @@
     let sum = 0;
     if (state.auto && state.auto.rates) {
       for (const k in state.auto.rates) {
-        if (num(k) <= state.world) sum += num(state.auto.rates[k]);
+        if (num(k) <= Math.max(num(state.world), num(state.maxWorld))) sum += num(state.auto.rates[k]);
       }
     }
     if (sum <= 0) sum = cps();
@@ -5006,7 +5006,7 @@
       state.auto.rates[state.world] = cps();
       for (const k in state.auto.rates) {
         const wi = num(k);
-        if (wi === state.world || wi > state.world) continue;
+        if (wi === state.world || wi > Math.max(num(state.world), num(state.maxWorld))) continue;
         const r = num(state.auto.rates[k]);
         const boostMul = Date.now() < num(state.boost && state.boost.autoUntil) ? 2 : 1;
         if (r > 0) state.dust += r * 0.1 * boostMul;
@@ -5086,9 +5086,12 @@
     return p ? num(p.total) : 0;
   }
   function planetStateLabel(i) {
-    if (i > state.world) return '未解锁 · 通关前一颗';
-    if (i < state.world) return '已通关 · 自动收集中';
-    return state.worldDone ? '已通关 · 自动收集中' : '经营中 · 第 ' + (state.rank + 1) + ' 阶';
+    const reached = i <= Math.max(num(state.world), num(state.maxWorld));
+    if (!reached) return '未解锁 · 通关前一颗';
+    const p = state.pdata && state.pdata[i];
+    const done = p ? !!p.worldDone : i < state.world;
+    if (i === state.world) return done ? '已通关 · 自动收集中' : '经营中 · 第 ' + (state.rank + 1) + ' 阶';
+    return done ? '已通关 · 自动收集中' : '已解锁 · 可进入';
   }
   function renderGalaxy() {
     const root = gxEl('galaxyView');
@@ -5106,8 +5109,9 @@
     let html = '';
     WORLDS.forEach((w, i) => {
       const cur = i === state.world;
-      const done = i < state.world || (cur && state.worldDone);
-      const locked = i > state.world;
+      const p = state.pdata && state.pdata[i];
+      const done = i === state.world ? !!state.worldDone : !!(p && p.worldDone);
+      const locked = i > Math.max(num(state.world), num(state.maxWorld));
       html +=
         '<div class="gx-card' + (locked ? ' locked' : '') + (done ? ' done' : '') + (cur ? ' cur' : '') +
         '" data-planet="' + i + '">' +
@@ -5141,7 +5145,7 @@
     if (root) root.classList.add('hidden');
   }
   function gxEnterPlanet(i) {
-    if (i > state.world) { toast('先通关前面的星球才能解锁这颗', 2200); return; }
+    if (i > Math.max(num(state.world), num(state.maxWorld))) { toast('先通关前面的星球才能解锁这颗', 2200); return; }
     if (i === state.world) { hideGalaxy(); return; }
     if (state.auto && state.auto.rates) state.auto.rates[state.world] = cps();
     stashPlanet();
