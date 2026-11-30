@@ -1140,11 +1140,16 @@
     st.dust -= price;
     st.pets.skins[skin.id] = true;
     if (window.DDFX) DDFX.sfx.mini(true);
-    var pet = allOwned()[0];
+    // 新皮肤给「本星球」的伙伴先穿上；跨星球的伙伴皮肤表不同，不能乱套
+    var pet = ownedHere()[0];
     if (pet) {
       var idx = skinList(pet.world).indexOf(skin);
-      owned(pet.id).skin = idx;
-      refreshScene();
+      if (idx >= 0) {
+        owned(pet.id).skin = idx;
+        refreshScene();
+      } else {
+        pet = null;
+      }
     }
     D().toast(
       '👗 皮肤「' + skin.name + '」已收藏' + (pet ? '，' + pet.name + ' 先穿上了' : ''),
@@ -1160,7 +1165,8 @@
   var sayTimer = 0;
 
   function pickOwnedId() {
-    var list = allOwned();
+    // 本星球限定：别的星球的伙伴不会跑过来冒气泡/上场景
+    var list = ownedHere();
     if (!list.length) return null;
     return list[Math.floor(Math.random() * list.length)].id;
   }

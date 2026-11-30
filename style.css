@@ -3907,3 +3907,8 @@ body.u2 #reso {
 .top{flex-wrap:wrap;}
 .top .stat{min-width:72px;}
 .top .stat strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.notice-body{font-size:13px;line-height:1.75;max-height:62vh;overflow:auto;padding-right:4px;}
+.notice-body h4{margin:12px 0 4px;font-size:13.5px;color:#f0d79a;}
+.notice-body p{margin:0 0 6px;}
+.notice-body ul{margin:0 0 6px;padding-left:18px;}
+.notice-body li{margin:2px 0;}

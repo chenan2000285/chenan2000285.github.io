@@ -433,6 +433,8 @@
         }
         loadBoard();
         checkFeedback();
+        // 老玩家登录后弹更新公告（新用户 veteran=false 不弹，一个账户最多两次）
+        if (window.DD && window.DD.maybeShowNotice) setTimeout(window.DD.maybeShowNotice, 900);
       } catch (e) {
         status('连不上服务器，稍后再试', 'off');
       }

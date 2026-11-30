@@ -1060,6 +1060,10 @@
     extraPlanets: {},
     // 星系名（玩家名 + 星系），空 = 用默认名。
     galaxyName: '',
+    // 老玩家标记（v4 重置时识别）：只有老玩家才看更新公告，新用户不弹。
+    veteran: false,
+    // 更新公告已看次数（一个账户看两次）
+    notice: { seen: 0 },
 
     // ===== 第二宇宙（跨星球、跨宇宙保留）=====
     ver: 4, // 存档结构版本：4 = 数值上调 + 关闭第二宇宙 + 全服重置
@@ -1531,8 +1535,10 @@
     ['幻光星', '💫'], ['静默星', '🌑'], ['青岚星', '🍃'], ['熔核星', '🌋'],
     ['星尘岛', '🏝️'], ['极昼星', '☀️'], ['长夜星', '🌙'], ['碎晶星', '💎']
   ];
-  function auctionPick(n) {
-    const pool = AUCTION_NAMES.slice();
+  function auctionPick(n, exclude) {
+    const ex = {};
+    (exclude || []).forEach(function (nm) { ex[nm] = true; });
+    const pool = AUCTION_NAMES.filter(function (x) { return !ex[x[0]]; });
     const out = [];
     for (let k = 0; k < n && pool.length; k++) {
       const idx = Math.floor(Math.random() * pool.length);
@@ -1548,8 +1554,18 @@
     if (!state.auction || typeof state.auction !== 'object') state.auction = { day: '', list: [] };
     if (!state.extraPlanets || typeof state.extraPlanets !== 'object') state.extraPlanets = {};
     const today = dayStr();
-    if (state.auction.day !== today || !Array.isArray(state.auction.list) || state.auction.list.length !== 2) {
+    const listOk = Array.isArray(state.auction.list) && state.auction.list.length === 2;
+    if (state.auction.day !== today) {
+      // 换日刷新拍品时，保留还没成交的最高价：1 小时保护期不能被零点吞掉，
+      // 否则玩家 23:30 出的价过了半小时就凭空消失（星尘不退、星球也不给）。
+      const prev = listOk ? state.auction.list : [];
+      const keep = prev.filter(function (it) {
+        return it && !it.settled && it.bidder === 'me' && num(it.lastBid) > 0;
+      }).slice(0, 2);
+      const fresh = auctionPick(2 - keep.length, keep.map(function (it) { return it.name; }));
       state.auction.day = today;
+      state.auction.list = keep.concat(fresh).slice(0, 2);
+    } else if (!listOk) {
       state.auction.list = auctionPick(2);
     }
   }
@@ -2187,6 +2203,8 @@
     // 下次自动上传会用新档覆盖云端旧进度。
     if (!d || num(d.ver) < 4) {
       state = newState();
+      state.veteran = !!d; // 有旧存档 = 老玩家，看更新公告；新用户不看
+      state.notice = { seen: 0 };
       return;
     }
     // 云存档顶层的 total 是「所有星球累计之和」，只给排行榜用；
@@ -2332,6 +2350,8 @@
     state.auction = Object.assign({ day: '', list: [] }, d.auction || {});
     state.extraPlanets = Object.assign({}, d.extraPlanets || {});
     state.galaxyName = typeof d.galaxyName === 'string' ? d.galaxyName : '';
+    state.veteran = !!d.veteran;
+    state.notice = Object.assign({ seen: 0 }, d.notice || {});
   }
 
   function load() {
@@ -4979,6 +4999,7 @@
     bindGalaxy();
     vipDaily();
     showGalaxy();
+    setTimeout(maybeShowNotice, 1200);
   } catch (e) {}
 
   // 天气：先用缓存/模拟，再后台拉实时
@@ -5125,7 +5146,7 @@
     let who = '我的';
     try { who = localStorage.getItem('aiweb.clicker.name') || '我的'; } catch (e) {}
     const name = (state.galaxyName || '').trim();
-    if (gxEl('gxName')) gxEl('gxName').textContent = name || (who + ' 星系');
+    if (gxEl('gxName')) gxEl('gxName').textContent = name || (who + '星系');
     if (gxEl('gxDust')) gxEl('gxDust').textContent = fmt(state.dust);
     if (gxEl('gxCps')) gxEl('gxCps').textContent = '+' + fmt(cps());
     if (gxEl('gxBadge')) gxEl('gxBadge').textContent = fmt(badgeStockTotal());
@@ -5326,6 +5347,35 @@
     b.innerHTML = html;
   }
 
+  /* ---- v4 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
+  const NOTICE_HTML = [
+    '<h4>全新星系主界面</h4><p>进入游戏先看到自己的星系（玩家名 + 星系），有排行榜、星球预览、天赋树、统计；点星球才进去经营。</p>',
+    '<h4>星章改为每颗星球独立库存</h4><p>各存各的，<b>不能跨星球拼凑</b>；解锁天赋必须指定一颗星球支付。</p>',
+    '<h4>新增系统</h4><ul><li>天赋树：2 超级 + 4 基础，消耗星章和天赋点</li><li>每日签到：天赋点 ×2、星尘、星章、加速券，连签第 7 天额外奖励</li><li>VIP：每天 30 星章、解锁全部天赋、绝版星球「金耀星」、排行榜称号</li><li>星球拍卖：每天两颗，星尘出价，最高价保持 1 小时无人加价成交</li></ul>',
+    '<h4>玩法调整</h4><ul><li>每颗星球小游戏次数按 15 / 30 / 45… 递增</li><li>所有已通关星球后台持续自动收集星尘</li></ul>',
+    '<h4>难度大幅上调</h4><p>星球起点 ×3、每级门槛倍率 +0.9、身份线系数 ×2.5，后期明显更硬。</p>',
+    '<h4>第二宇宙关闭</h4><p>八颗星球通关即毕业。</p>',
+    '<h4>全服进度重置</h4><p>所有玩家进度已清零，账号保留，从第一颗星球重新开始。</p>'
+  ].join('');
+
+  function maybeShowNotice() {
+    if (!state.veteran) return;
+    if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
+    if (num(state.notice.seen) >= 2) return;
+    const m = gxEl('noticeModal');
+    const body = gxEl('noticeBody');
+    if (!m || !body) return;
+    body.innerHTML = NOTICE_HTML;
+    m.classList.remove('hidden');
+  }
+  function closeNotice() {
+    const m = gxEl('noticeModal');
+    if (m) m.classList.add('hidden');
+    if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
+    state.notice.seen = num(state.notice.seen) + 1;
+    save();
+  }
+
   function gxAction(name) {
     if (name === 'rank') { hideGalaxy(); switchTab('leader'); return; }
     if (name === 'preview') { hideGalaxy(); openPreview(state.world); return; }
@@ -5401,6 +5451,8 @@
         if (days > 0) { activateVip(days); renderVipModal(); renderGalaxy(); }
       });
     }
+    const noticeOk = gxEl('noticeOk');
+    if (noticeOk) noticeOk.addEventListener('click', closeNotice);
     const gxOpen = gxEl('gxOpen');
     if (gxOpen) gxOpen.addEventListener('click', showGalaxy);
   }
@@ -5447,6 +5499,7 @@
     badgeStockTotal: badgeStockTotal,
     tpNow: tpNow,
     isVip: isVip,
+    maybeShowNotice: maybeShowNotice,
     talOn: talOn,
     talNodes: TAL_NODES,
     unlockTalent: unlockTalent,
