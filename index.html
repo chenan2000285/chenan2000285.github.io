@@ -8,7 +8,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=2.21" />
+    <link rel="stylesheet" href="style.css?v=2.22" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -89,6 +89,13 @@
         <div class="storm-chip hidden" id="stormChip">
           🌠 星尘风暴 <b id="stormLeft">12</b>s · 点击 ×2
         </div>
+
+        <button class="mech-chip hidden" id="mechChip" type="button" aria-live="polite">
+          <span id="mechIcon">🌫️</span>
+          <span id="mechName">星云涌动</span>
+          <i class="mech-bar"><s id="mechFill"></s></i>
+          <em id="mechVal">0%</em>
+        </button>
 
         <div class="skill-hud" id="skillHud">
           <div class="skill-pop hidden" id="skillPop"></div>
@@ -327,7 +334,7 @@
 
       <footer class="bottom">
         <span id="saveTip" class="tip">进度自动保存</span>
-        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v5.0</span>
+        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v5.1</span>
         <span class="tip">© 晨安 · AI 辅助</span>
         <button id="reset" class="reset" type="button">重置</button>
       </footer>
@@ -420,7 +427,7 @@
     <!-- ===== v4 更新公告 ===== -->
     <div id="noticeModal" class="gx-modal hidden">
       <div class="gx-box notice-box">
-        <div class="gx-box-head"><b>📢 v5.0 更新公告</b></div>
+        <div class="gx-box-head"><b>📢 v5.1 更新公告</b></div>
         <div id="noticeBody" class="notice-body"></div>
         <button id="noticeOk" class="ghost wide" type="button">知道了</button>
       </div>
@@ -514,7 +521,12 @@
             小时；「采集核心」把效率从 55% 拉到 100%。
           </li>
           <li>
-            一共八颗星球，前六颗是<b>月亮、地球、土星、太阳、中子星、黑洞</b>，收尾是曜金和终焉。每颗 9 个身份、10
+            <b>星云星球</b>有「星云涌动」：星云值随时间和点击积攒，满了点<b>状态条</b>释放，18
+            秒内全产出 ×2.6；<b>永恒星球</b>有「永恒回响」：每次点击叠 1 层，满 12
+            层后下一击引爆，点击收益 ×5.2。
+          </li>
+          <li>
+            一共十颗星球，前六颗是<b>月亮、地球、土星、太阳、中子星、黑洞</b>，之后是曜金、终焉、星云和永恒。每颗 9 个身份、10
             项升级、7 种资产，正常玩到通关要好几天。
           </li>
           <li>
@@ -718,7 +730,7 @@
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
     <script defer src="scene.js?v=2.20"></script>
     <script defer src="pets.js?v=2.20"></script>
-    <script defer src="game.js?v=2.21"></script>
+    <script defer src="game.js?v=2.22"></script>
     <script defer src="systems.js?v=2.20"></script>
     <script defer src="fx.js?v=2.20"></script>
     <script defer src="cloud.js?v=2.20"></script>

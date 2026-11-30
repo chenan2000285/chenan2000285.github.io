@@ -57,7 +57,7 @@
   // 每颗星球：gain 收益倍率；升级/资产/共振门槛/成就全部独立
   // kind: click 点击 / cps 每秒 / crit 暴击率 / mult 全部产出加成
   /* ===================== 1.5 星球数据 =====================
-     八颗星球 × 9 个身份 × 10 项升级。每颗星球的「收益倍率」和
+     十颗星球 × 9 个身份 × 10 项升级。每颗星球的「收益倍率」和
      「物价」一起翻倍，所以节奏一致，只换皮和绝对数字。
      ======================================================= */
 
@@ -388,6 +388,77 @@
       { name: '无始之环', icon: '♾️', rep: 4000 }
     ]
   );
+  /* ---- 第 9–10 颗星球：星云 / 永恒（第一宇宙新收尾） ---- */
+  RANK_SETS.push(
+    [
+      { name: '星云拾荒者', icon: '🌫️' },
+      { name: '气态矿工', icon: '⛏️' },
+      { name: '云海领航', icon: '⛵' },
+      { name: '星尘织梦', icon: '🧶' },
+      { name: '极光牧者', icon: '🦌' },
+      { name: '星云商人', icon: '🛒' },
+      { name: '幻彩公爵', icon: '🎭' },
+      { name: '星海诗人', icon: '📜' },
+      { name: '星云之主', icon: '🌌' }
+    ],
+    [
+      { name: '第一缕光', icon: '🌅' },
+      { name: '时间旅人', icon: '⏳' },
+      { name: '光之记录者', icon: '📖' },
+      { name: '永恒工匠', icon: '🔨' },
+      { name: '回响守望', icon: '🔔' },
+      { name: '光年行者', icon: '🚀' },
+      { name: '永恒领主', icon: '👑' },
+      { name: '万古长明', icon: '🕯️' },
+      { name: '永恒之主', icon: '♾️' }
+    ]
+  );
+  UP_NAMES.push(
+    [
+      '星云指尖',
+      '气体采集机',
+      '星云护符',
+      '涌动反应堆',
+      '极光透镜',
+      '星尘共鸣',
+      '云海引擎',
+      '星云矩阵',
+      '幻彩熔炉',
+      '星海奇点'
+    ],
+    [
+      '永恒指尖',
+      '光尘无人机',
+      '回响护符',
+      '永动反应堆',
+      '时光透镜',
+      '回响共鸣',
+      '永恒引擎',
+      '时间矩阵',
+      '长明熔炉',
+      '永恒核心'
+    ]
+  );
+  ASSET_SETS.push(
+    [
+      { name: '云帆小艇', icon: '⛵', rep: 10 },
+      { name: '星尘滑翔翼', icon: '🪂', rep: 30 },
+      { name: '气态浮岛', icon: '🏝️', rep: 60 },
+      { name: '星云飞船', icon: '🚀', rep: 120 },
+      { name: '极光别墅', icon: '🏡', rep: 400 },
+      { name: '星海城堡', icon: '🏰', rep: 1500 },
+      { name: '星云方舟', icon: '🛸', rep: 4000 }
+    ],
+    [
+      { name: '时光沙漏', icon: '⏳', rep: 10 },
+      { name: '光年战车', icon: '🚙', rep: 30 },
+      { name: '永恒居所', icon: '🏠', rep: 60 },
+      { name: '回响飞船', icon: '🛰️', rep: 120 },
+      { name: '长明宫殿', icon: '🏯', rep: 400 },
+      { name: '永昼圣殿', icon: '⛩️', rep: 1500 },
+      { name: '永恒之环', icon: '💫', rep: 4000 }
+    ]
+  );
   RESO_SETS.push(
     [0, 1, 2, 3, 3, 4, 5, 6, 7],
     [0, 1, 2, 3, 4, 4, 5, 6, 7],
@@ -405,11 +476,24 @@
     [0, 0, 0, 0, 0, 2700, 6300, 13500, 27000]
   );
 
-  /* 八颗星球。三件事决定节奏：
+  RESO_SETS.push(
+    [0, 1, 2, 3, 4, 4, 5, 6, 8],
+    [0, 1, 2, 3, 4, 5, 5, 6, 8]
+  );
+  BADGE_NEED.push(
+    [0, 0, 0, 0, 0, 8, 12, 17, 24],
+    [0, 0, 0, 0, 0, 9, 14, 20, 28]
+  );
+  PET_NEED.push(
+    [0, 0, 0, 0, 0, 2200, 5400, 12000, 24000],
+    [0, 0, 0, 0, 0, 3300, 8000, 17000, 34000]
+  );
+
+  /* 十颗星球。三件事决定节奏：
      - need0 本星球第一个身份的星尘门槛（每颗星球数字都不同）
      - ratio 每升一个身份，门槛乘多少（越大越慢）
      - gain  内部物价与收入系数（不对外显示，只用来换算绝对值）
-     目标：第 1 颗约 30 分钟，八颗全部约 20 小时（积极点击，不含挂机）。 */
+     目标：第 1 颗约 30 分钟，十颗全部约 30 小时（积极点击，不含挂机）。 */
   /* ---- 第二宇宙：六颗星球各带一条「法则」，改变的是打法而不是数字 ----
      法则是乘区，不改基础公式；所以第一宇宙的一切数据照旧。 */
   const LAWS = {
@@ -454,9 +538,11 @@
     { name: '中子星', emoji: '💫', need0: 24000, ratio: 6.0 },
     { name: '黑洞', emoji: '🕳️', need0: 54000, ratio: 6.35 },
     { name: '曜金星球', emoji: '💰', need0: 120000, ratio: 6.6 },
-    { name: '终焉星球', emoji: '♾️', need0: 270000, ratio: 6.95 }
+    { name: '终焉星球', emoji: '♾️', need0: 270000, ratio: 6.95 },
+    { name: '星云星球', emoji: '🌫️', need0: 620000, ratio: 7.2 },
+    { name: '永恒星球', emoji: '💫', need0: 1400000, ratio: 7.55 }
   ];
-  const UNI2_FIRST = 8;
+  const UNI2_FIRST = 10;
   const isUni2 = wi => wi >= UNI2_FIRST;
 
   // 第 i 个身份要的累计星尘：40 × ratio^i × 星球倍率
@@ -464,7 +550,7 @@
 
   // 第 1 颗星球保持原样；后面每颗的身份门槛再乘以这个系数。
   // 只拉长身份线（星尘/声望/市值），升级价格和倍率都不动，所以玩起来不会更爽，只会更久。
-  const RANK_SLOW = [2.5, 4.5, 5.625, 7, 8.75, 11, 13.75, 21.5];
+  const RANK_SLOW = [2.5, 4.5, 5.625, 7, 8.75, 11, 13.75, 21.5, 27, 34];
 
   /* 第二宇宙六颗星各有一套身份/升级/资产名字：
      和第一宇宙一样，每颗星落地就能看出「这次是个什么地方」，
@@ -639,9 +725,11 @@
      END_SCALE = 5 × 2.8^wi：第 1 颗末级只放大 5 倍，第 10 颗放大到 5.3 万倍，
      所以终焉星球的最后一个身份落在几十「京」这个量级，而前期手感不受影响。
      资产价格、股市门槛、跃迁门槛都不吃这个系数，声望另用 rankRepBoost 压住。 */
-  // 第二宇宙不沿用 2.8^wi（到第 14 颗会翻到上亿倍），改用 1.7 的温和斜率
+  // 第二宇宙从第 11 颗起不沿用 2.8^wi（会翻到上亿倍），改用 1.7 的温和斜率
   const rankEndScale = wi =>
-    wi >= 8 ? 5 * Math.pow(2.8, 7) * Math.pow(1.7, wi - 7) : 5 * Math.pow(2.8, wi);
+    wi >= UNI2_FIRST
+      ? 5 * Math.pow(2.8, UNI2_FIRST - 1) * Math.pow(1.7, wi - (UNI2_FIRST - 1))
+      : 5 * Math.pow(2.8, wi);
   const rankBoost = (i, wi) => {
     const t = Math.max(0, Math.min(1, (i - 4) / 4));
     return 1 + (rankEndScale(wi) - 1) * Math.pow(t, 1.8);
@@ -938,7 +1026,7 @@
     {
       id: 'g_clear',
       name: '全剧终',
-      desc: '通关全部八颗星球',
+      desc: '通关全部十颗星球',
       reward: 50000000,
       ok: () => state.cleared
     }
@@ -999,6 +1087,10 @@
     // ===== 点击玩法（第 4 轮新增）=====
     buff: '', // 本星球的开局流派：gold / tide / crit，按星球各存一份
     energy: 0, // 本星球的技能能量：点一下星球 +1，满 100 可以放技能
+    // 第 9 颗「星云星球」的星云值：0–100，满了手动释放星云涌动
+    neb: { c: 0, until: 0 },
+    // 第 10 颗「永恒星球」的回响层数：0–12，满层后下一次点击引爆
+    echo: 0,
     // 星尘赌局：跨星球保留（和共振、宠物一样属于账号数据）
     risk: { at: 0, wins: 0, losses: 0, best: 0, net: 0 },
     // 星尘宝箱：跨星球保留的开箱统计（pity = 连续没出稀有的次数，到 10 保底）
@@ -1107,6 +1199,11 @@
     comboNum: $('comboNum'),
     comboBonus: $('comboBonus'),
     comboFill: $('comboFill'),
+    mechChip: $('mechChip'),
+    mechIcon: $('mechIcon'),
+    mechName: $('mechName'),
+    mechFill: $('mechFill'),
+    mechVal: $('mechVal'),
     ambient: $('ambient'),
     shop: $('shop'),
     assets: $('assets'),
@@ -1898,11 +1995,57 @@
     lawCpsMul() *
     talentProdMul() *
     talBaseMul() *
+    nebMul() *
     cpsMulUp();
 
   // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
   // 放在 cps() 的乘区末尾，和法则/天赋叠加，不会破坏第一宇宙任何公式。
   const cpsMulUp = () => (isU2() ? Math.pow(1.04, loomLv('u9')) : 1);
+
+  /* ---- 第 9、10 颗星球专属玩法 ----
+     星云星球「星云涌动」：星云值随时间与点击积攒，满 100 手动释放，
+       18 秒内全产出 ×2.6；涌动期间不再积攒，结束后从 0 开始。
+     永恒星球「永恒回响」：每次点击叠 1 层回响（最多 12 层），
+       满层后下一次点击引爆：点击收益 ×（1 + 0.35 × 12）并清零。 */
+  const NEB_MAX = 100;
+  const NEB_SURGE_MS = 18000;
+  const NEB_MULT = 2.6;
+  const NEB_CLICK = 0.5;
+  const NEB_RATE = 0.8;
+  const ECHO_MAX = 12;
+  const ECHO_GAIN = 0.35;
+
+  const nebOn = () => state.world === 8 && Date.now() < num(state.neb && state.neb.until);
+  const nebMul = () => (nebOn() ? NEB_MULT : 1);
+  const nebReady = () => state.world === 8 && !nebOn() && num(state.neb && state.neb.c) >= NEB_MAX;
+  const echoReady = () => state.world === 9 && num(state.echo) >= ECHO_MAX;
+  const echoMul = () => 1 + ECHO_GAIN * ECHO_MAX;
+
+  function addNebula(n) {
+    if (state.world !== 8 || nebOn()) return;
+    if (!state.neb || typeof state.neb !== 'object') state.neb = { c: 0, until: 0 };
+    const before = num(state.neb.c);
+    state.neb.c = clamp(before + n, 0, NEB_MAX);
+    if (before < NEB_MAX && state.neb.c >= NEB_MAX) {
+      toast('🌫️ 星云值满了，点状态条释放「星云涌动」', 2600);
+      if (window.DDFX) { try { DDFX.ring(innerWidth / 2, innerHeight / 2, '#c78cff'); } catch (_) {} }
+    }
+  }
+
+  function releaseNebula() {
+    if (!nebReady()) return false;
+    state.neb.c = 0;
+    state.neb.until = Date.now() + NEB_SURGE_MS;
+    toast('🌫️ 星云涌动！18 秒内全产出 ×' + NEB_MULT, 2800);
+    if (window.DDFX) { try { DDFX.ring(innerWidth / 2, innerHeight / 2, '#c78cff'); } catch (_) {} }
+    return true;
+  }
+
+  function nebTick(dt) {
+    if (state.world !== 8 || nebOn()) return;
+    if (!state.neb || typeof state.neb !== 'object') state.neb = { c: 0, until: 0 };
+    if (num(state.neb.c) < NEB_MAX) state.neb.c = Math.min(NEB_MAX, num(state.neb.c) + NEB_RATE * dt);
+  }
 
   const critMulti = () => CRIT_MULTI * (talOn('s1') ? 3 : 1);
   const critChance = () => {
@@ -2124,6 +2267,9 @@
       // 流派和能量都属于「这颗星球」的进度，跟着快照走
       buff: state.buff || '',
       energy: num(state.energy),
+      // 星云涌动 / 永恒回响也按星球各存一份，换星球不会串
+      neb: { c: num(state.neb && state.neb.c), until: num(state.neb && state.neb.until) },
+      echo: num(state.echo),
       // 第二宇宙的坍缩核心（质量池 / 已坍缩层数）也按星球各存一份
       u2: state.u2 ? Object.assign({}, state.u2) : null
     };
@@ -2148,6 +2294,8 @@
     state.resoLastAt = Date.now();
     state.buff = '';
     state.energy = 0;
+    state.neb = { c: 0, until: 0 };
+    state.echo = 0;
     // 宇宙织机的中间产物不跨星球带（只有星尘钱包跨星球），
     // 换一颗星就是一套新的配平题，旧的暗物质/反物质直接清掉。
     if (state.loom && typeof state.loom === 'object') {
@@ -2178,6 +2326,11 @@
     state.resoMiss = num(p.resoMiss);
     state.buff = typeof p.buff === 'string' ? p.buff : '';
     state.energy = clamp(num(p.energy), 0, ENERGY_MAX);
+    state.neb = {
+      c: clamp(num(p.neb && p.neb.c), 0, NEB_MAX),
+      until: num(p.neb && p.neb.until)
+    };
+    state.echo = clamp(num(p.echo), 0, ECHO_MAX);
     if (p.u2 && typeof p.u2 === 'object') {
       state.u2 = {
         mass: num(p.u2.mass) || 0,
@@ -2724,6 +2877,20 @@
       crit = true;
     }
 
+    // 永恒回响：满层时这一击引爆，回响倍率叠在点击收益上
+    let echoBurst = false;
+    if (state.world === 9) {
+      if (num(state.echo) >= ECHO_MAX) {
+        gain *= echoMul();
+        state.echo = 0;
+        echoBurst = true;
+      } else {
+        state.echo = clamp(num(state.echo) + 1, 0, ECHO_MAX);
+      }
+    }
+    // 星云星球：点击也给星云值充能
+    if (state.world === 8) addNebula(NEB_CLICK);
+
     state.clicks += 1;
     state.wclicks += 1;
     if (!isU2()) {
@@ -2758,8 +2925,12 @@
       }
     }
     spawnFloatAt(
-      isU2() ? '+' + fmt(u2q) + ' 质量' : (crit ? '暴击 +' : '+') + fmt(gain),
-      crit,
+      isU2()
+        ? '+' + fmt(u2q) + ' 质量'
+        : echoBurst
+          ? '♾️ 回响 +' + fmt(gain)
+          : (crit ? '暴击 +' : '+') + fmt(gain),
+      crit || echoBurst,
       x,
       y
     );
@@ -2876,6 +3047,14 @@
     el.skillPop.classList.remove('hidden');
   }
 
+  if (el.mechChip) {
+    el.mechChip.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (releaseNebula()) render();
+      else if (state.world === 8 && nebOn()) toast('星云涌动进行中', 1400);
+      else if (state.world === 9) toast('多点击星球攒回响，满 12 层下一击引爆', 2000);
+    });
+  }
   if (el.energyBtn) {
     el.energyBtn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -3800,7 +3979,7 @@
   function onWorldDone() {
     checkAchs();
     if (isLastWorld()) {
-      // 终焉星球身份全满 = 通关，整款游戏到这里结束
+      // 永恒星球身份全满 = 通关，整款游戏到这里结束
       state.cleared = true;
       save();
       spawnConfetti(80);
@@ -3907,7 +4086,7 @@
     clearMode = 'u1';
     el.clearEmoji.textContent = '🏆';
     el.clearTitle.textContent = '恭喜通关！';
-    el.clearSub.textContent = '从一粒尘埃到宇宙之王，八颗星球都被你点亮了。';
+    el.clearSub.textContent = '从一粒尘埃到永恒之主，十颗星球都被你点亮了。';
 
     const mins = Math.max(1, Math.floor((Date.now() - state.startedAt) / 60000));
     el.clearStats.innerHTML =
@@ -3972,10 +4151,10 @@
     if (!el.uniTip || !el.uniStats) return;
     if (!isU2()) {
       el.uniTip.innerHTML = state.cleared
-        ? '八颗星球已全部通关，恭喜毕业。'
-        : '通关八颗星球（每颗身份刷满）即毕业；第二宇宙已关闭。';
+        ? '十颗星球已全部通关，恭喜毕业。'
+        : '通关十颗星球（每颗身份刷满）即毕业；第二宇宙已关闭。';
       el.uniStats.innerHTML = '<div><b>' + fmt(state.shard) + '</b><span>宇宙碎片</span></div>';
-      // v4：第二宇宙已关闭，第八颗星球通关即毕业
+      // 第二宇宙已关闭，第十颗星球通关即毕业
       const canEnter = false;
       el.uniActions.innerHTML = '';
       return;
@@ -4006,7 +4185,7 @@
   // 从终焉星球跳进第二宇宙（不要求攒够 gate，身份全满就够）
   function enterUni2() {
     // v4：第二宇宙入口已关闭
-    toast('第二宇宙已关闭，八颗星球通关即毕业', 2400);
+    toast('第二宇宙已关闭，十颗星球通关即毕业', 2400);
     return;
     if (state.world !== UNI2_FIRST - 1 || !state.worldDone) {
       toast('先把第一宇宙最后一颗星球身份刷满');
@@ -4516,6 +4695,55 @@
   }
 
   let lastUniRender = 0;
+  let mechLastReady = false;
+  function renderMech() {
+    const chip = el.mechChip;
+    if (!chip) return;
+    const show = state.world === 8 || state.world === 9;
+    chip.classList.toggle('hidden', !show);
+    if (!show) return;
+    if (state.world === 8) {
+      const on = nebOn();
+      const c = clamp(num(state.neb && state.neb.c), 0, NEB_MAX);
+      el.mechIcon.textContent = '🌫️';
+      el.mechName.textContent = '星云涌动';
+      if (on) {
+        const left = Math.max(0, Math.ceil((num(state.neb.until) - Date.now()) / 1000));
+        chip.dataset.mode = 'active';
+        el.mechFill.style.width = '100%';
+        el.mechVal.textContent = left + 's · ×' + NEB_MULT;
+      } else if (c >= NEB_MAX) {
+        chip.dataset.mode = 'ready';
+        el.mechFill.style.width = '100%';
+        el.mechVal.textContent = '点此 ×' + NEB_MULT;
+        if (!mechLastReady) {
+          mechLastReady = true;
+          if (window.DDFX) { try { DDFX.ring(innerWidth / 2, innerHeight * 0.7, '#c78cff'); } catch (_) {} }
+        }
+      } else {
+        chip.dataset.mode = 'charge';
+        mechLastReady = false;
+        el.mechFill.style.width = (c / NEB_MAX) * 100 + '%';
+        el.mechVal.textContent = Math.floor(c) + '%';
+      }
+      chip.setAttribute(
+        'aria-label',
+        on ? '星云涌动生效中' : c >= NEB_MAX ? '释放星云涌动' : '星云值 ' + Math.floor(c) + '%'
+      );
+    } else {
+      const n = clamp(num(state.echo), 0, ECHO_MAX);
+      el.mechIcon.textContent = '♾️';
+      el.mechName.textContent = '永恒回响';
+      chip.dataset.mode = n >= ECHO_MAX ? 'burst' : 'echo';
+      el.mechFill.style.width = (n / ECHO_MAX) * 100 + '%';
+      el.mechVal.textContent = n >= ECHO_MAX ? '×' + echoMul().toFixed(1) : n + '/' + ECHO_MAX;
+      chip.setAttribute(
+        'aria-label',
+        n >= ECHO_MAX ? '回响就绪，点击星球引爆' : '回响 ' + n + '/' + ECHO_MAX
+      );
+    }
+  }
+
   function render() {
     applyLocksOnce();
     syncDrones();
@@ -4532,6 +4760,7 @@
     const cpsNow = cps();
     setText(el.cps, cpsNow > 0 ? '+' + fmt(cpsNow) : '0');
     setText(el.rep, fmt(rep));
+    renderMech();
     if (el.badgeStock) setText(el.badgeStock, fmt(badgeStockOf(state.world)));
 
     // 星球条
@@ -5081,6 +5310,7 @@
     }
 
     if (combo > 0 && performance.now() - comboAt > CHAIN_WINDOW) comboBreak();
+    nebTick(0.1);
     resoTick();
     if (window.DDSystems) window.DDSystems.tick(100);
     // 星陨如雨与星尘风暴都按真实时间走，切到后台就停（不然回来会一次性补一大笔）
@@ -5150,7 +5380,7 @@
     for (let i = 0; i <= top; i++) {
       const w = WORLDS[i];
       if (!w) continue;
-      const size = 108 + i * 26;
+      const size = 100 + i * 22;
       const dur = 26 + i * 6;
       // 黄金角错开初始相位，打开星系时不会全部挤在 12 点方向
       const delay = -(dur * ((i * 0.381966) % 1));
@@ -5375,16 +5605,18 @@
     b.innerHTML = html;
   }
 
-  /* ---- v5 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
+  /* ---- v5.1 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
   const NOTICE_HTML = [
     '<h4>会动的星系轨道</h4><p>星系总览里，已拥有的星球会沿各自轨道公转，点轨道上的星球直接进入经营。</p>',
     '<h4>曜金星球 · 终焉星球</h4><p>第一宇宙收尾两颗新星球，各有 9 级专属身份、建筑与奇观资产线。</p>',
+    '<h4>新增第 9、10 颗星球</h4><p>星云星球与永恒星球，各有专属身份、升级、资产、伙伴与天色。</p>',
+    '<h4>两套新玩法</h4><ul><li>星云星球「星云涌动」：星云值随时间和点击积攒，满了点状态条释放，18 秒全产出 ×2.6</li><li>永恒星球「永恒回响」：每次点击叠 1 层，满 12 层下一击引爆，点击收益 ×5.2</li></ul>',
     '<h4>全新星系主界面</h4><p>进入游戏先看到自己的星系（玩家名 + 星系），有排行榜、星球预览、天赋树、统计；点星球才进去经营。</p>',
     '<h4>星章改为每颗星球独立库存</h4><p>各存各的，<b>不能跨星球拼凑</b>；解锁天赋必须指定一颗星球支付。</p>',
     '<h4>新增系统</h4><ul><li>天赋树：2 超级 + 4 基础，消耗星章和天赋点</li><li>每日签到：天赋点 ×2、星尘、星章、加速券，连签第 7 天额外奖励</li><li>VIP：每天 30 星章、解锁全部天赋、绝版星球「金耀星」、排行榜称号</li><li>星球拍卖：每天两颗，星尘出价，最高价保持 1 小时无人加价成交</li></ul>',
     '<h4>玩法调整</h4><ul><li>每颗星球小游戏次数按 15 / 30 / 45… 递增</li><li>所有已通关星球后台持续自动收集星尘</li></ul>',
     '<h4>难度大幅上调</h4><p>星球起点 ×3、每级门槛倍率 +0.9、身份线系数 ×2.5，后期明显更硬。</p>',
-    '<h4>第二宇宙关闭</h4><p>八颗星球通关即毕业。</p>',
+    '<h4>第二宇宙关闭</h4><p>十颗星球通关即毕业。</p>',
     '<h4>全服进度重置</h4><p>所有玩家进度已清零，账号保留，从第一颗星球重新开始。</p>'
   ].join('');
 
@@ -5392,7 +5624,7 @@
     if (!state.veteran) return;
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
     // 新版本公告重新计次，老玩家也能看到本次更新
-    if (state.notice.ver !== '5.0') state.notice.seen = 0;
+    if (state.notice.ver !== '5.1') state.notice.seen = 0;
     if (num(state.notice.seen) >= 2) return;
     const m = gxEl('noticeModal');
     const body = gxEl('noticeBody');
@@ -5405,7 +5637,7 @@
     if (m) m.classList.add('hidden');
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
     state.notice.seen = num(state.notice.seen) + 1;
-    state.notice.ver = '5.0';
+    state.notice.ver = '5.1';
     save();
   }
 
