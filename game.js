@@ -1815,7 +1815,128 @@
       state.auction.list = auctionPick(2);
     }
   }
+  /* ---- 拍卖网络态：登录后走服务器，全服同一场 ----
+     老版本每台手机自己随机生成两颗拍品，所以你和朋友各拍各的、互相看不见。
+     现在拍品、价格、最高出价人、1 小时保护期都由服务器算，大家看的是同一份；
+     没登录 / 离线时才退回本机随机（只影响自己，界面会写清楚）。 */
+  const auctionNet = {
+    on: false,      // 是否拿到了服务器的数据
+    day: '',
+    items: [],
+    won: [],
+    at: 0,          // 上次拉取时间
+    busyPull: false,
+    busyBid: false
+  };
+  function auctionCloudOk() {
+    return !!(window.Cloud && window.Cloud.auction && window.Cloud.logged);
+  }
+  function auctionAward(it) {
+    if (!it || !it.id) return;
+    if (!state.extraPlanets || typeof state.extraPlanets !== 'object') state.extraPlanets = {};
+    if (state.extraPlanets[it.id]) return;
+    state.extraPlanets[it.id] = {
+      name: it.name,
+      emoji: it.emoji,
+      rate: Math.max(1000, Math.round(cps() * 30)),
+      at: Date.now()
+    };
+    toast('🏆 拍卖成交：' + it.name + ' 已归你，开始自动收集', 3000);
+    save();
+  }
+  // 成交的星球：先在服务器标记领取，再进本机 extraPlanets（同一 id 不会翻倍）
+  async function auctionClaimWon() {
+    const list = auctionNet.won || [];
+    for (let k = 0; k < list.length; k++) {
+      const it = list[k];
+      if (!it || !it.id) continue;
+      if (!state.extraPlanets || !state.extraPlanets[it.id]) {
+        try {
+          if (window.Cloud && window.Cloud.auction) await window.Cloud.auction.claim(it.id);
+        } catch (e) {}
+        auctionAward(it);
+      }
+    }
+  }
+  async function auctionPull(force) {
+    if (!auctionCloudOk()) {
+      auctionNet.on = false;
+      return;
+    }
+    if (auctionNet.busyPull) return;
+    if (!force && Date.now() - auctionNet.at < 4000) return;
+    auctionNet.busyPull = true;
+    auctionNet.at = Date.now();
+    try {
+      const res = await window.Cloud.auction.list();
+      if (res && res.ok && Array.isArray(res.items)) {
+        auctionNet.on = true;
+        auctionNet.day = res.day || '';
+        auctionNet.items = res.items;
+        auctionNet.won = Array.isArray(res.won) ? res.won : [];
+        // 留一份在本机存档里：断网时也能看到最后的价格
+        state.auction = {
+          day: auctionNet.day,
+          list: res.items.map(it => ({
+            id: it.id,
+            name: it.name,
+            emoji: it.emoji,
+            price: num(it.price),
+            lastBid: it.mine ? Date.now() - Math.max(0, num(it.leftMs)) : 0,
+            bidder: it.mine ? 'me' : it.bidder || '',
+            settled: !!it.settled
+          }))
+        };
+        auctionClaimWon();
+        const m = gxEl('auctionModal');
+        if (m && !m.classList.contains('hidden')) renderAuctionModal();
+      } else {
+        auctionNet.on = false;
+      }
+    } catch (e) {
+      auctionNet.on = false;
+    }
+    auctionNet.busyPull = false;
+  }
+  // 界面上的一行（服务器 / 本机两种来源统一成同一个形状）
+  function auctionRows() {
+    if (auctionNet.on && auctionNet.items.length) {
+      return auctionNet.items.map(it => ({
+        id: it.id,
+        name: it.name,
+        emoji: it.emoji,
+        price: num(it.price),
+        next: Math.max(1000, num(it.next)),
+        mine: !!it.mine,
+        settled: !!it.settled,
+        won: !!it.won,
+        leftMs: num(it.leftMs),
+        bidderName: it.bidder || '',
+        cloud: true
+      }));
+    }
+    ensureAuction();
+    const now = Date.now();
+    return state.auction.list.map(it => ({
+      id: it.id,
+      name: it.name,
+      emoji: it.emoji,
+      price: num(it.price),
+      next: it.price > 0 ? Math.ceil(it.price * 1.1) : Math.max(1000, Math.round(cps() * 60)),
+      mine: it.bidder === 'me',
+      settled: !!it.settled,
+      won: !!it.settled,
+      leftMs:
+        it.bidder === 'me' && it.lastBid > 0 && !it.settled
+          ? Math.max(0, 3600000 - (now - it.lastBid))
+          : 0,
+      bidderName: it.bidder === 'me' ? '你' : it.price > 0 ? '其他人' : '',
+      cloud: false
+    }));
+  }
   function auctionStep() {
+    // 走服务器时结算交给服务器，本机不再自己判成交
+    if (auctionNet.on) return;
     ensureAuction();
     const now = Date.now();
     let changed = false;
@@ -1835,18 +1956,48 @@
     });
     if (changed) save();
   }
-  function auctionBid(idx) {
-    ensureAuction();
-    const it = state.auction.list[idx];
+  async function auctionBid(idx) {
+    const rows = auctionRows();
+    const it = rows[idx];
     if (!it || it.settled) return false;
-    const next = it.price > 0 ? Math.ceil(it.price * 1.1) : Math.max(1000, Math.round(cps() * 60));
-    if (num(state.dust) < next) { toast('星尘不够，需要 ' + fmt(next), 2200); return false; }
+    if (it.mine) {
+      toast('你已经是最高价了，等 1 小时无人加价就成交', 2400);
+      return false;
+    }
+    const next = it.next;
+    if (num(state.dust) < next) {
+      toast('星尘不够，需要 ' + fmt(next), 2200);
+      return false;
+    }
+    if (it.cloud) {
+      if (auctionNet.busyBid) return false;
+      auctionNet.busyBid = true;
+      let res = null;
+      try {
+        res = await window.Cloud.auction.bid(it.id, next);
+      } catch (e) {}
+      auctionNet.busyBid = false;
+      if (!res || !res.ok) {
+        toast((res && res.reason) || '出价失败，刷新一下看看现在多少钱', 2800);
+        auctionPull(true);
+        return false;
+      }
+      state.dust -= num(res.price) || next;
+      toast('已出价 ' + fmt(num(res.price) || next) + ' 星尘 · 保持 1 小时无人加价即成交', 2600);
+      save();
+      render();
+      auctionPull(true);
+      return true;
+    }
     state.dust -= next;
-    it.price = next;
-    it.bidder = 'me';
-    it.lastBid = Date.now();
-    save(); render();
+    const raw = state.auction.list[idx];
+    raw.price = next;
+    raw.bidder = 'me';
+    raw.lastBid = Date.now();
+    save();
+    render();
     toast('已出价 ' + fmt(next) + ' 星尘 · 保持 1 小时无人加价即成交', 2600);
+    renderAuctionModal();
     return true;
   }
   const talentProdMul = () => 1 + 0.08 * num(state.tal && state.tal.prod);
@@ -5410,6 +5561,11 @@
       lastLbRender = Date.now();
       renderLeaderStats();
     }
+    // 拍卖弹窗开着时定时同步服务器：别人加价能马上看到
+    const auM = gxEl('auctionModal');
+    if (auM && !auM.classList.contains('hidden') && Date.now() - auctionNet.at > 5000) {
+      auctionPull(false);
+    }
   }
 
   /* ===================== 12. 交互 / 启动 ===================== */
@@ -6098,27 +6254,39 @@
   }
 
   function renderAuctionModal() {
-    ensureAuction();
     const b = gxEl('auctionBody');
     if (!b) return;
-    const now = Date.now();
-    let html = '';
-    state.auction.list.forEach((it, i) => {
-      const left = it.bidder === 'me' && it.lastBid > 0 && !it.settled ? Math.max(0, 3600000 - (now - it.lastBid)) : 0;
+    const rows = auctionRows();
+    const online = auctionNet.on;
+    const waiting = !online && auctionCloudOk() && !auctionNet.items.length;
+    let html =
+      '<p class="gx-tip">' +
+      (online
+        ? '全服同一场：所有人看到的两颗拍品、当前最高价都一样，出价被别人超过会立刻显示。'
+        : waiting
+          ? '正在连服务器…（连上后就是全服同一场）'
+          : '现在是本机离线拍场：没登录服务器，只有你自己看得到，登录后才和别人互通。') +
+      '</p>';
+    if (!waiting) rows.forEach((it, i) => {
       const status = it.settled
-        ? '已成交（归你）'
-        : it.bidder === 'me'
-          ? '你是最高价 · 再保持 ' + Math.ceil(left / 60000) + ' 分钟'
+        ? it.won
+          ? '已成交（归你）'
+          : '已成交' + (it.bidderName ? '（' + it.bidderName + '）' : '')
+        : it.mine
+          ? '你是最高价 · 再保持 ' + Math.ceil(it.leftMs / 60000) + ' 分钟'
           : it.price > 0
-            ? '当前最高价（你之外）'
+            ? '当前最高价：' + (it.bidderName || '其他人')
             : '无人出价';
-      const next = it.price > 0 ? Math.ceil(it.price * 1.1) : Math.max(1000, Math.round(cps() * 60));
       html +=
         '<div class="au-item">' +
         '<div class="au-name">' + it.emoji + ' ' + it.name + '</div>' +
         '<div class="stat-row"><span>当前价</span><b>' + (it.price ? fmt(it.price) : '—') + '</b></div>' +
         '<div class="stat-row"><span>状态</span><b>' + status + '</b></div>' +
-        (it.settled ? '' : '<button type="button" data-bid="' + i + '">出价 ' + fmt(next) + ' 星尘</button>') +
+        (it.settled
+          ? ''
+          : it.mine
+            ? '<button type="button" data-bid="' + i + '" disabled>已是最高价</button>'
+            : '<button type="button" data-bid="' + i + '">出价 ' + fmt(it.next) + ' 星尘</button>') +
         '</div>';
     });
     const extra = Object.values(state.extraPlanets || {});
@@ -6127,6 +6295,8 @@
       extra.forEach(e => { html += gxRow(e.emoji + ' ' + e.name, '+' + fmt(e.rate) + '/秒'); });
     }
     b.innerHTML = html;
+    // 打开/刷新弹窗时顺手拉一次服务器的价格（有节流，不会连点）
+    if (auctionCloudOk()) auctionPull(false);
   }
 
   /* ---- v5.1 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
@@ -6229,7 +6399,6 @@
         const b = e.target.closest('[data-bid]');
         if (!b) return;
         auctionBid(Number(b.dataset.bid));
-        renderAuctionModal();
       });
     }
     const vipActs = gxEl('vipActs');

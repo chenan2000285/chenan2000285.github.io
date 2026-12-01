@@ -1410,6 +1410,13 @@
       return clearCloud();
     },
     board: () => loadBoard(true),
+    // 星球拍卖：全服同一场，价格和最高出价人都在服务器上算
+    auction: {
+      list: () => rpc('api_auction_list', { p_token: tok() }),
+      bid: (id, amount) =>
+        rpc('api_auction_bid', { p_token: tok(), p_id: String(id), p_amount: Number(amount) || 0 }),
+      claim: id => rpc('api_auction_claim', { p_token: tok(), p_id: String(id) })
+    },
     admin: () => loadAdmin(),
     feedback: () => openFeedback(true),
     get ready() {
