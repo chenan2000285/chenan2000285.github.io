@@ -4034,3 +4034,203 @@ body.gx-open #fxLayer{display:none;}
 .mech-chip { pointer-events: none; }
 .mech-chip[data-mode='ready'],
 .mech-chip[data-mode='burst'] { pointer-events: auto; cursor: pointer; }
+
+/* ============================================================
+   v6：星际排行 + 统计（星球外面独立页）
+   ============================================================ */
+.leader-view{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;
+  background:
+    radial-gradient(120% 80% at 50% -10%,rgba(96,120,255,.20),rgba(7,9,15,0) 60%),
+    radial-gradient(90% 70% at 88% 12%,rgba(255,190,120,.12),rgba(7,9,15,0) 62%),
+    linear-gradient(180deg,#0b0f1a 0%,#070910 55%,#05070c 100%);
+  color:#e8edf7;}
+.leader-view.hidden{display:none;}
+.leader-view .lb-top{margin:0;padding:16px 14px 10px;flex:0 0 auto;}
+.lb-scroll{flex:1 1 auto;overflow:auto;padding:0 14px 120px;-webkit-overflow-scrolling:touch;}
+.lb-scroll h2{margin:18px 2px 8px;font-size:15px;letter-spacing:.4px;color:#cfd9ee;}
+.lb-scroll h2:first-of-type{margin-top:2px;}
+.lb-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.lb-stat{display:flex;flex-direction:column;gap:2px;padding:10px 11px;border-radius:12px;
+  border:1px solid rgba(120,150,255,.16);background:rgba(18,24,42,.66);}
+.lb-stat span{font-size:10.5px;opacity:.62;}
+.lb-stat b{font-size:15px;letter-spacing:.3px;color:#fff;word-break:break-all;}
+.lb-stat i{font-size:10px;font-style:normal;opacity:.5;}
+.lb-planet-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+.lb-planet{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;
+  border:1px solid rgba(120,150,255,.12);background:rgba(16,21,36,.6);font-size:12px;}
+.lb-planet.cur{border-color:rgba(255,214,121,.5);background:rgba(38,32,18,.6);}
+.lb-pemoji{font-size:15px;width:20px;text-align:center;}
+.lb-pname{flex:0 0 66px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9;}
+.lb-pbar{flex:1 1 auto;height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;}
+.lb-pbar i{display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,#6d8bff,#b9d0ff);transition:width .3s ease;}
+.lb-ptotal{flex:0 0 auto;font-size:11.5px;color:#dfe8ff;font-variant-numeric:tabular-nums;}
+body.lb-open .game{filter:blur(2px) brightness(.72);pointer-events:none;}
+body.lb-open .galaxy-view.hidden{display:none;}
+
+/* VIP 激活码 / 作者工具 */
+.vip-code-box{display:flex;gap:6px;margin:8px 0 4px;}
+.vip-code-input{flex:1 1 auto;min-width:0;padding:9px 10px;border-radius:10px;font-size:12.5px;
+  border:1px solid rgba(255,214,121,.3);background:rgba(12,15,26,.9);color:#ffe9b8;
+  letter-spacing:.5px;text-transform:uppercase;}
+.vip-code-box button{flex:0 0 auto;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,214,121,.45);
+  background:linear-gradient(180deg,#3a2f14,#241c0c);color:#ffd479;font-size:12.5px;}
+.vip-code-tip{margin:4px 0 8px;font-size:10.5px;line-height:1.6;opacity:.55;}
+.vip-author-box{margin-top:12px;padding:10px;border-radius:12px;
+  border:1px dashed rgba(255,214,121,.35);background:rgba(30,24,10,.5);}
+.vip-author-head{font-size:12px;color:#ffd479;margin-bottom:2px;}
+.vip-gen-out{margin-top:6px;font-size:12.5px;color:#ffe9b8;word-break:break-all;
+  font-family:ui-monospace,Menlo,monospace;cursor:copy;min-height:1px;}
+.vip-gen-out.on{padding:8px 10px;border-radius:9px;background:rgba(0,0,0,.4);border:1px solid rgba(255,214,121,.3);}
+
+/* ============================================================
+   v6 远征面板：每日任务 / 入侵 / 讨伐 / 圣遗物 / 异能伙伴
+   ============================================================ */
+#panel-exp .sys-head { margin-bottom: 4px; }
+.ex-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.ex-task { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 12px;
+  border: 1px solid rgba(140,165,220,.16); background: rgba(16,21,36,.62); }
+.ex-task.ok { border-color: rgba(140,220,170,.4); background: rgba(16,32,25,.55); }
+.ex-task.done { opacity: .5; }
+.ex-task-ico { font-size: 18px; width: 22px; text-align: center; }
+.ex-task-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ex-task-main b { font-size: 12.5px; font-weight: 600; }
+.ex-task-main i { font-size: 10px; font-style: normal; opacity: .55; }
+.ex-task-bar { height: 4px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.ex-task-bar s { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg,#6d8bff,#b9d0ff); }
+.ex-task-num { font-size: 10.5px; opacity: .6; font-variant-numeric: tabular-nums; }
+.ex-task button, .ex-task-btn { flex: 0 0 auto; padding: 6px 10px; border-radius: 9px; font-size: 11.5px;
+  border: 1px solid rgba(120,150,255,.35); background: rgba(30,40,70,.8); color: #cfe0ff; }
+.ex-task button:disabled { opacity: .4; }
+.ex-task-btn.done { opacity: .55; border-style: dashed; }
+
+.ex-inv-card { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 12px;
+  border: 1px solid rgba(255,120,140,.28); background: rgba(40,16,26,.55); }
+.ex-inv-emoji { font-size: 24px; }
+.ex-inv-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+.ex-inv-main b { font-size: 12.5px; }
+.ex-inv-main span { font-size: 10.5px; opacity: .6; }
+.ex-inv-count { font-size: 12px; color: #ffb3c1; font-variant-numeric: tabular-nums; }
+
+.ex-raid-card { padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255,180,110,.22);
+  background: rgba(36,26,14,.5); }
+.ex-raid-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ex-raid-head b { font-size: 13px; }
+.ex-raid-head span { font-size: 10.5px; opacity: .6; }
+.ex-raid-card button { margin-top: 8px; width: 100%; padding: 9px; border-radius: 10px; font-size: 12.5px;
+  border: 1px solid rgba(255,190,120,.35); background: linear-gradient(180deg,#3a2c14,#241a0a); color: #ffd79a; }
+.ex-raid-card button:disabled { opacity: .45; }
+
+.ex-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.ex-slot { display: flex; flex-direction: column; gap: 2px; padding: 9px; border-radius: 11px;
+  border: 1px dashed rgba(150,170,210,.22); background: rgba(14,18,30,.6); font-size: 11px; }
+.ex-slot.has { border-style: solid; }
+.ex-slot.r1 { border-color: rgba(154,166,184,.45); }
+.ex-slot.r2 { border-color: rgba(111,168,255,.5); }
+.ex-slot.r3 { border-color: rgba(199,140,255,.55); }
+.ex-slot.r4 { border-color: rgba(255,212,121,.6); box-shadow: 0 0 12px rgba(255,212,121,.12); }
+.ex-slot-ico { font-size: 16px; }
+.ex-slot b { font-size: 11.5px; }
+.ex-slot i { font-style: normal; font-size: 10px; opacity: .62; line-height: 1.4; }
+.ex-slot button { margin-top: 4px; padding: 4px; border-radius: 8px; font-size: 10.5px;
+  border: 1px solid rgba(150,170,210,.3); background: rgba(24,30,48,.8); color: #cfd9ee; }
+.ex-art-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 9px 0 6px; font-size: 11.5px; }
+.ex-art-foot button { padding: 7px 10px; border-radius: 9px; font-size: 11.5px;
+  border: 1px solid rgba(199,140,255,.4); background: rgba(34,22,48,.8); color: #e3c8ff; }
+.ex-bag { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ex-bag li { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 9px;
+  border-left: 3px solid #9aa6b8; background: rgba(14,18,30,.6); font-size: 11px; }
+.ex-bag li.r2 { border-left-color: #6fa8ff; }
+.ex-bag li.r3 { border-left-color: #c78cff; }
+.ex-bag li.r4 { border-left-color: #ffd479; }
+.ex-bag li.eq { background: rgba(30,40,60,.8); }
+.ex-bag li div { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.ex-bag li b { font-weight: 600; font-size: 11px; }
+.ex-bag li i { font-style: normal; font-size: 9.5px; opacity: .55; }
+.ex-bag li em { font-style: normal; font-size: 10px; color: #9fe3b5; }
+.ex-bag li button { padding: 4px 7px; border-radius: 7px; font-size: 10px;
+  border: 1px solid rgba(150,170,210,.28); background: rgba(22,28,44,.85); color: #cfd9ee; }
+
+.ex-pals { display: flex; flex-direction: column; gap: 8px; }
+.ex-pal { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px;
+  border: 1px solid rgba(150,170,210,.16); background: rgba(14,18,30,.62); }
+.ex-pal.own { border-color: rgba(140,220,170,.35); background: rgba(14,28,24,.55); }
+.ex-pal-ico { font-size: 26px; width: 32px; text-align: center; filter: drop-shadow(0 0 8px currentColor); }
+.ex-pal-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ex-pal-main b { font-size: 12.5px; }
+.ex-pal-main i { font-style: normal; font-size: 10px; opacity: .6; line-height: 1.5; }
+.ex-pal-bond { display: flex; align-items: center; gap: 6px; font-size: 9.5px; opacity: .7; margin-top: 3px; }
+.ex-pal-bond s { flex: 1 1 auto; height: 4px; border-radius: 99px; background: rgba(255,255,255,.1); text-decoration: none; }
+.ex-pal-bond u { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg,#ff9ec7,#ffd0e6); }
+.ex-pal-buy { flex: 0 0 auto; padding: 8px 10px; border-radius: 9px; font-size: 11px;
+  border: 1px solid rgba(255,212,121,.4); background: rgba(40,32,12,.8); color: #ffd479; }
+.ex-pal-acts button { padding: 7px 10px; border-radius: 9px; font-size: 11px;
+  border: 1px solid rgba(255,158,199,.4); background: rgba(40,20,30,.8); color: #ffc4dd; }
+.ex-pal-acts button:disabled { opacity: .45; }
+
+/* 入侵者：会自己飘的怪物 */
+.invader { position: absolute; z-index: 8; width: 54px; height: 54px; border-radius: 50%; padding: 0;
+  border: 1px solid rgba(255,120,150,.5); background: radial-gradient(circle at 35% 30%,rgba(255,120,150,.35),rgba(30,8,18,.9));
+  font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  animation: invFloat 3.2s ease-in-out infinite; box-shadow: 0 0 18px rgba(255,80,120,.35); }
+.invader span { display: block; transform: translateY(-2px); }
+.invader i { position: absolute; left: 6px; right: 6px; bottom: 5px; height: 3px; border-radius: 99px;
+  background: #ff5c7a; display: block; width: 100%; transition: width .1s linear; }
+.invader.hit { transform: scale(.88) rotate(-6deg); }
+@keyframes invFloat { 0%,100% { translate: 0 0; } 50% { translate: 6px -10px; } }
+
+/* 讨伐弹窗 */
+.raid-box { max-width: 340px; }
+.raid-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.raid-mon { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 10px 12px;
+  border-radius: 14px; cursor: pointer; user-select: none;
+  background: radial-gradient(circle at 50% 30%,rgba(255,120,150,.14),rgba(10,12,20,.6)); }
+.raid-mon:active { transform: scale(.985); }
+.raid-emoji { font-size: 62px; line-height: 1; filter: drop-shadow(0 6px 16px rgba(255,120,150,.35));
+  animation: raidBob 2s ease-in-out infinite; }
+.raid-hpbar { width: 86%; height: 8px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+.raid-hpbar i { display: block; height: 100%; width: 100%; border-radius: 99px;
+  background: linear-gradient(90deg,#ff5c7a,#ffb36b); transition: width .12s linear; }
+.raid-info { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11.5px; }
+.raid-info b { font-size: 13.5px; }
+.raid-info span { opacity: .6; }
+.raid-info i { font-style: normal; font-size: 10.5px; opacity: .75; font-variant-numeric: tabular-nums; }
+.raid-foot { margin-top: 10px; }
+.raid-foot button { width: 100%; padding: 10px; border-radius: 10px; font-size: 12.5px;
+  border: 1px solid rgba(255,190,120,.35); background: linear-gradient(180deg,#3a2c14,#241a0a); color: #ffd79a; }
+@keyframes raidBob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+
+/* 星球特性条：和星云涌动同款，靠底色区分 */
+.ex-mech[data-mode='charge'] .mech-bar s { background: linear-gradient(90deg,#ffb066,#ffe6a8); }
+.ex-mech[data-mode='ready'] { box-shadow: 0 0 20px rgba(255,190,120,.5); }
+.ex-mech[data-mode='active'] .mech-bar s { background: linear-gradient(90deg,#ffcf6b,#fff3cf); }
+
+/* ============================================================
+   v6 共振特效：层数越高，舞台越亮、光环越强
+   ============================================================ */
+#stage::after { content: ''; position: absolute; inset: -8%; pointer-events: none; z-index: 1;
+  border-radius: 50%; opacity: 0; transition: opacity .45s ease;
+  background: radial-gradient(circle at 50% 52%,rgba(140,190,255,.16),rgba(140,190,255,0) 62%); }
+body[data-reso='1'] #stage::after { opacity: .35; }
+body[data-reso='2'] #stage::after { opacity: .5; }
+body[data-reso='3'] #stage::after { opacity: .65; }
+body[data-reso='4'] #stage::after { opacity: .8; }
+body[data-reso='5'] #stage::after { opacity: .95; }
+body[data-reso='6'] #stage::after { opacity: 1.05; }
+body[data-reso='7'] #stage::after { opacity: 1.1; }
+body[data-reso='8'] #stage::after { opacity: 1.15; }
+body[data-reso] .reso-track { box-shadow: 0 0 18px rgba(140,190,255,.18); }
+body[data-reso='4'] .reso-track,
+body[data-reso='5'] .reso-track { box-shadow: 0 0 26px rgba(140,190,255,.3); }
+body[data-reso='6'] .reso-track,
+body[data-reso='7'] .reso-track,
+body[data-reso='8'] .reso-track {
+  box-shadow: 0 0 34px rgba(160,205,255,.42), 0 0 70px rgba(120,160,255,.18);
+  border-color: rgba(160,205,255,.5);
+}
+body[data-reso='8'] .reso-lv { color: #cfe6ff; text-shadow: 0 0 10px rgba(160,205,255,.8); }
+body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
+@keyframes resoPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.08); }
+}
