@@ -175,6 +175,11 @@
           <p class="panel-tip" id="travelTip"></p>
         </div>
 
+        <div id="goldBox" class="gold-box hidden">
+          <button id="goldOpen" class="travel gold-open" type="button">🌟 金曜星祭坛</button>
+          <p class="panel-tip" id="goldTip"></p>
+        </div>
+
         <h2>星球图鉴</h2>
         <ul id="worlds" class="world-list"></ul>
 
@@ -431,6 +436,15 @@
       </div>
     </div>
 
+    <!-- ===== 金曜星祭坛：卫星的独立升级面板 ===== -->
+    <div id="goldModal" class="gx-modal hidden">
+      <div class="gx-box">
+        <div class="gx-box-head"><b>🌟 金曜星祭坛</b><button class="gx-close" data-close="goldModal" type="button">✕</button></div>
+        <p class="gx-tip">金曜星是卫星：不按普通星球升级，只在这里用星章祭坛。升级加的属性对整个星系生效。</p>
+        <div id="goldBody" class="stat-body"></div>
+      </div>
+    </div>
+
     <!-- ===== v3 星球拍卖 ===== -->
     <div id="auctionModal" class="gx-modal hidden">
       <div class="gx-box">
@@ -443,7 +457,7 @@
     <!-- ===== v4 更新公告 ===== -->
     <div id="noticeModal" class="gx-modal hidden">
       <div class="gx-box notice-box">
-        <div class="gx-box-head"><b>📢 v5.2 更新公告</b></div>
+        <div class="gx-box-head"><b>📢 v5.3 更新公告</b></div>
         <div id="noticeBody" class="notice-body"></div>
         <button id="noticeOk" class="ghost wide" type="button">知道了</button>
       </div>
@@ -766,12 +780,12 @@
     <!-- 脚本用静态标签 + defer：浏览器并行下载、按顺序执行，
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
-    <script defer src="scene.js?v=2.20"></script>
-    <script defer src="pets.js?v=2.25"></script>
-    <script defer src="game.js?v=2.25"></script>
-    <script defer src="expand.js?v=2.25"></script>
-    <script defer src="systems.js?v=2.20"></script>
-    <script defer src="fx.js?v=2.20"></script>
-    <script defer src="cloud.js?v=2.20"></script>
+    <script defer src="scene.js?v=2.27"></script>
+    <script defer src="pets.js?v=2.27"></script>
+    <script defer src="game.js?v=2.27"></script>
+    <script defer src="expand.js?v=2.27"></script>
+    <script defer src="systems.js?v=2.27"></script>
+    <script defer src="fx.js?v=2.27"></script>
+    <script defer src="cloud.js?v=2.27"></script>
   </body>
 </html>

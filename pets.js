@@ -995,6 +995,8 @@
   function refreshScene() {
     var st = S();
     if (st && D() && D().scene && D().scene.setPets) D().scene.setPets(scenePets());
+    // 皮卡丘不属于任何星球：每次刷新场景都顺手确认它在不在
+    if (typeof pikaRefresh === 'function') pikaRefresh();
   }
 
   /* ===================== 4. 探索 ===================== */
@@ -1023,7 +1025,9 @@
       D().toast('能出门的伙伴都在路上了，先领回一只', 1800);
       return;
     }
-    var secs = dest.min * 60;
+    // 金曜星祭坛「宠物探索速度 +15%」：路上时间按倍数缩短，收益不变
+    var gExp = global.DDGold && DDGold.expMul ? DDGold.expMul() : 1;
+    var secs = (dest.min * 60) / (gExp > 0 ? gExp : 1);
     // 探索收益：基础公式整体 ×2（玩家要求提高探索产出，否则节奏太慢）
     // 选了「潮汐共鸣」流派再 ×1.6；没选流派时 buffExp 是 1，老存档不受影响
     var talPet = D().talOn && D().talOn('s2') ? 10 : 1;
@@ -1969,6 +1973,26 @@
         ctx.stroke();
       }
     }
+    if (kind === 'pika') {
+      // 闪电尾：黄底，末尾一截深色
+      ctx.beginPath();
+      ctx.moveTo(16, 26);
+      ctx.lineTo(40, 6);
+      ctx.lineTo(31, 3);
+      ctx.lineTo(46, -14);
+      ctx.lineTo(35, -17);
+      ctx.lineTo(41, -34);
+      ctx.lineTo(22, -10);
+      ctx.lineTo(33, -9);
+      ctx.lineTo(14, 9);
+      ctx.lineTo(25, 10);
+      ctx.closePath();
+      ctx.fillStyle = c.accent;
+      ctx.fill();
+      ctx.strokeStyle = rgba(c.shade, 0.55);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
     if (kind === 'rabbit') {
       ctx.beginPath();
       ctx.arc(24, 34, 7, 0, TAU);
@@ -2082,6 +2106,21 @@
       ctx.fillStyle = c.shade;
       ctx.fill();
       ctx.restore();
+    } else if (kind === 'pika') {
+      [-1, 1].forEach(function (sd) {
+        ctx.save();
+        ctx.translate(sd * 12, -32);
+        ctx.rotate(sd * 0.3);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 24, 0, 0, TAU);
+        ctx.fillStyle = c.body;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, -15, 6.3, 10, 0, 0, TAU);
+        ctx.fillStyle = c.eye;
+        ctx.fill();
+        ctx.restore();
+      });
     } else if (kind === 'rabbit') {
       ctx.save();
       ctx.translate(-11, -34);
@@ -2181,6 +2220,16 @@
     ctx.beginPath();
     ctx.ellipse(17, headY + 7, 5, 3, 0, 0, TAU);
     ctx.fill();
+    // 皮卡丘：两颗很圆的红腮
+    if (kind === 'pika') {
+      ctx.fillStyle = 'rgba(238,86,74,.9)';
+      ctx.beginPath();
+      ctx.arc(-16, headY + 8, 5.4, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(16, headY + 8, 5.4, 0, TAU);
+      ctx.fill();
+    }
     // 嘴
     if (kind !== 'bird') {
       ctx.strokeStyle = rgba(c.eye, 0.85);
@@ -2330,6 +2379,99 @@
 
   var attached = false;
 
+  /* ===================== 皮卡丘：全星系通用的跟班 =====================
+     和普通宠物不同：它不属于任何一颗星球，退出星球、跃迁到新星球都一直挂在屏幕上；
+     不赚钱，纯粹是陪伴——点它会叫，点星球每 60 次它会给你打一次气。
+     只有金曜星祭坛用 30 星章招募过才会出现。
+     =============================================================== */
+  var pikaEl = null;
+  var pikaCv = null;
+  var pikaHopAt = 0;
+  var pikaCheerN = 0;
+  var PIKA_C = {
+    body: '#ffd93b',
+    shade: '#dfa600',
+    belly: '#fff6b8',
+    accent: '#ffcf33',
+    eye: '#3a2a00',
+    glow: '#fff2a0'
+  };
+  var PIKA_SAY = [
+    '皮卡皮！',
+    '皮卡～皮卡！',
+    '再点两下嘛',
+    '你今天也很能点',
+    '星尘攒得好快',
+    '陪你一起冲身份'
+  ];
+  function pikaOn() {
+    return !!(global.DDGold && DDGold.petOn && DDGold.petOn());
+  }
+
+  function pikaFrame(ts) {
+    if (!pikaEl || !pikaCv) return;
+    var ctx = pikaCv.getContext('2d');
+    if (!ctx) return;
+    var w = pikaCv.width;
+    var h = pikaCv.height;
+    ctx.clearRect(0, 0, w, h);
+    var hop = 0;
+    if (pikaHopAt) {
+      var pr = (Date.now() - pikaHopAt) / 560;
+      if (pr >= 1) pikaHopAt = 0;
+      else hop = Math.sin(Math.PI * pr);
+    }
+    drawCreature(ctx, w / 2, h * 0.58, h * 0.78, 'pika', PIKA_C, ts / 1000, false, hop, 'none');
+    requestAnimationFrame(pikaFrame);
+  }
+
+  function pikaSay() {
+    var t = PIKA_SAY[Math.floor(Math.random() * PIKA_SAY.length)];
+    if (D().toast) D().toast('⚡ 皮卡丘：' + t, 1700);
+  }
+
+  function pikaMount() {
+    if (pikaEl) return pikaEl;
+    if (!pikaOn()) return null;
+    if (!document.body) return null;
+    var el = document.createElement('div');
+    el.className = 'pika-pet';
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', '皮卡丘');
+    el.innerHTML = '<div class="pika-body"><canvas width="112" height="112"></canvas></div>';
+    document.body.appendChild(el);
+    pikaEl = el;
+    pikaCv = el.querySelector('canvas');
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+      pikaHopAt = Date.now();
+      pikaSay();
+    });
+    requestAnimationFrame(pikaFrame);
+    return el;
+  }
+
+  function pikaRefresh() {
+    if (!pikaOn()) {
+      if (pikaEl && pikaEl.parentNode) pikaEl.parentNode.removeChild(pikaEl);
+      pikaEl = null;
+      pikaCv = null;
+      return;
+    }
+    pikaMount();
+  }
+
+  // 点星球时攒次数，每 60 次鼓励一次（不产出星尘，只跳一下 + 说话）
+  function pikaCheer() {
+    if (!pikaOn()) return false;
+    pikaCheerN += 1;
+    if (pikaCheerN % 60 !== 0) return false;
+    pikaHopAt = Date.now();
+    pikaSay();
+    return true;
+  }
+
   function attach() {
     if (!window.DD || !window.DD.state) return;
     // 只挂一次：重复调用会重复注册下面的定时器，越积越多越卡
@@ -2445,6 +2587,9 @@
       return S() && pets() ? pets().done : 0;
     },
     scenePets: scenePets,
+    pikaRefresh: pikaRefresh,
+    pikaCheer: pikaCheer,
+    pikaOn: pikaOn,
     previewPet: previewPet,
     speak: speak,
     adopt: adopt,

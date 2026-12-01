@@ -4349,3 +4349,54 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
   border-color: rgba(168, 200, 255, 0.45);
   background: linear-gradient(160deg, rgba(120, 160, 255, 0.14), rgba(20, 30, 60, 0.16));
 }
+
+/* ===== 金曜星祭坛（卫星的独立升级面板） ===== */
+.gold-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.gold-open {
+  color: #2a1c00;
+  background: linear-gradient(180deg, #ffe28a 0%, #ffcf3d 52%, #e2a600 100%);
+  box-shadow:
+    0 8px 22px -10px rgba(226, 166, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* ===== 皮卡丘：全星系通用的小跟班 ===== */
+.pika-pet {
+  position: fixed;
+  right: 6px;
+  bottom: 42%;
+  width: 84px;
+  height: 84px;
+  z-index: 35;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+  transition: transform 0.16s ease;
+}
+
+.pika-pet:active {
+  transform: scale(0.92);
+}
+
+.pika-body,
+.pika-pet canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+@media (max-width: 380px) {
+  .pika-pet {
+    width: 66px;
+    height: 66px;
+    right: 4px;
+    bottom: 38%;
+  }
+}

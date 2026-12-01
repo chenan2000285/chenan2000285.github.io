@@ -1162,6 +1162,8 @@
     goldC: 0,
     // 金曜星是否已经拿到过「身份全满」奖励
     goldReward: 0,
+    // 金曜星独立升级（星章祭坛）：pet = 皮卡丘是否已招募，prod/exp = 两条升级链的等级
+    gold: { pet: 0, prod: 0, exp: 0 },
     // 星尘赌局：跨星球保留（和共振、宠物一样属于账号数据）
     risk: { at: 0, wins: 0, losses: 0, best: 0, net: 0 },
     // 星尘宝箱：跨星球保留的开箱统计（pity = 连续没出稀有的次数，到 10 保底）
@@ -1304,6 +1306,9 @@
     travelBox: $('travelBox'),
     travel: $('travel'),
     travelTip: $('travelTip'),
+    goldBox: $('goldBox'),
+    goldOpen: $('goldOpen'),
+    goldTip: $('goldTip'),
     tip: $('saveTip'),
     reset: $('reset'),
     toast: $('toast'),
@@ -1655,6 +1660,29 @@
   function signinDone() {
     return !!(state.signin && state.signin.last === dayStr());
   }
+  // 签到卫星的专属名字池：一眼能看出是签到来的，不和拍卖的重名
+  const SIGN_SAT_NAMES = [
+    ['星愿星', '🌠'],
+    ['晨光星', '🌅'],
+    ['微光岛', '🕯️'],
+    ['小满星', '🌱'],
+    ['晚安星', '🌙']
+  ];
+  // 连签 7 天的卫星：走拍卖同一套技能池，等级从 1 起（偶尔 2）
+  function signinSatAward() {
+    if (!state.extraPlanets || typeof state.extraPlanets !== 'object') state.extraPlanets = {};
+    const pick = SIGN_SAT_NAMES[Math.floor(Math.random() * SIGN_SAT_NAMES.length)];
+    let id = 'sign_' + dayStr() + '_' + Math.floor(Math.random() * 1e6);
+    // 极端情况下同一天两个号撞 id，补一个后缀
+    while (state.extraPlanets[id]) id += '_x';
+    const kinds = SAT_KINDS;
+    const skill = {
+      kind: kinds[Math.floor(Math.random() * kinds.length)],
+      lv: Math.random() < 0.25 ? 2 : 1
+    };
+    state.extraPlanets[id] = { name: pick[0], emoji: pick[1], skill: skill, at: Date.now() };
+    return pick[0];
+  }
   function doSignin() {
     if (!state.signin || typeof state.signin !== 'object') state.signin = { last: '', streak: 0 };
     if (signinDone()) { toast('今天已经签过了，明天再来', 2000); return false; }
@@ -1676,7 +1704,9 @@
     if (state.signin.streak > 0 && state.signin.streak % 7 === 0) {
       badgeStockAdd(state.world, 5);
       state.tickets.auto = num(state.tickets.auto) + 1;
-      extra = ' · 连签 7 天：星章 +5、自动收集券 +1';
+      // 连签 7 天再送一颗「签到卫星」：和拍卖卫星同一套技能池，按卫星处理
+      const sat = signinSatAward();
+      extra = ' · 连签 7 天：星章 +5、自动收集券 +1' + (sat ? '、卫星「' + sat + '」' : '');
     }
     save(); render();
     toast('✅ 签到成功：天赋点 +2 · 星章 +1 · 星尘 +' + fmt(bonus) + extra, 3200);
@@ -2408,6 +2438,7 @@
     goldBonus() *
     cpsMulUp() *
     (1 + satBest('cps')) *
+    goldProdMul() *
     extMul('cps');
 
   // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
@@ -2426,6 +2457,67 @@
   const goldReady = () => state.world === GOLD_WORLD && num(state.goldC) >= GOLD_MAX;
   // 金曜星的 ×GOLD_RATE 已经在 W().gain 里算进公式，此处只保留接口不再重复乘
   const goldBonus = () => 1;
+
+  /* ---- 金曜星祭坛：卫星的独立升级面板（用金曜星自己的星章） ----
+     规则：总产量 +15% / 宠物探索速度 +15%，价格从 5 星章起，每级 +1（5、6、7、8…）；
+     皮卡丘一次性 30 星章。全部走 badgeStock(10)，和主线星章的库存互不挪用。 */
+  const GOLD_PROD_STEP = 0.15;
+  const GOLD_EXP_STEP = 0.15;
+  const GOLD_PET_COST = 30;
+  // 用 function 声明：cps() 在模块初始化期间就可能被调用，const 会撞上 TDZ
+  function goldSt() {
+    // state 还没建好时（模块初始化的极早期）不能碰它，返回一份空档
+    if (!state) return { pet: 0, prod: 0, exp: 0 };
+    if (!state.gold || typeof state.gold !== 'object') state.gold = { pet: 0, prod: 0, exp: 0 };
+    return state.gold;
+  }
+  function goldLv(k) {
+    return Math.max(0, Math.floor(num(goldSt()[k])));
+  }
+  function goldPetOn() {
+    return goldLv('pet') > 0;
+  }
+  // 价格曲线：等级 0 → 5，等级 1 → 6，依次递增，不封顶
+  function goldCost(k) {
+    return k === 'pet' ? GOLD_PET_COST : 5 + goldLv(k);
+  }
+  function goldProdMul() {
+    return 1 + GOLD_PROD_STEP * goldLv('prod');
+  }
+  function goldExpMul() {
+    return 1 + GOLD_EXP_STEP * goldLv('exp');
+  }
+  function goldBuy(k) {
+    if (k !== 'pet' && k !== 'prod' && k !== 'exp') return false;
+    const st = goldSt();
+    if (k === 'pet' && goldPetOn()) return false;
+    const cost = goldCost(k);
+    // 只认金曜星这颗星球（wi = GOLD_WORLD）上的星章
+    if (!badgeStockSpend(GOLD_WORLD, cost)) {
+      toast('金曜星上的星章不够，还差 ' + (cost - badgeStockOf(GOLD_WORLD)) + ' 枚', 2400);
+      return false;
+    }
+    if (k === 'pet') st.pet = 1;
+    else st[k] = goldLv(k) + 1;
+    if (k === 'pet') {
+      toast('⚡ 皮卡丘加入了！它会一直挂在你身边，点星球时偶尔给你打气', 3800);
+      if (window.DDPets && DDPets.pikaRefresh) DDPets.pikaRefresh();
+    } else if (k === 'prod') {
+      toast('🌟 总产量 → ×' + goldProdMul().toFixed(2) + '（+15%）', 2400);
+    } else {
+      toast('🐾 宠物探索速度 → ×' + goldExpMul().toFixed(2) + '（+15%）', 2400);
+    }
+    save();
+    render();
+    return true;
+  }
+  // pets.js 通过它拿到金曜星加成，避免两个文件互相硬引用
+  window.DDGold = {
+    prodMul: () => goldProdMul(),
+    expMul: () => goldExpMul(),
+    petOn: () => goldPetOn()
+  };
+
 
   const NEB_MAX = 100;
   const NEB_SURGE_MS = 18000;
@@ -2825,6 +2917,8 @@
     state = Object.assign(base, {
       cleared2: !!d.cleared2,
       goldReward: num(d.goldReward) || 0,
+      // 金曜星祭坛：老存档没有就按 0 级起步，不影响主线任何数值
+      gold: Object.assign({ pet: 0, prod: 0, exp: 0 }, d.gold || {}),
       shard: num(d.shard),
       tal: Object.assign({ prod: 0, click: 0, offline: 0 }, d.tal || {}),
       colony: Object.assign({}, d.colony || {}),
@@ -3385,6 +3479,12 @@
 
     state.clicks += 1;
     state.wclicks += 1;
+    // 皮卡丘：每 60 次点击跳一下打个气（不产出星尘，纯陪伴）
+    if (window.DDPets && DDPets.pikaCheer) {
+      try {
+        DDPets.pikaCheer();
+      } catch (e) {}
+    }
     if (!isU2()) {
       state.dust += gain;
       state.total += gain;
@@ -5756,6 +5856,7 @@
             '。';
     }
 
+    renderGoldBox();
     renderReso();
     renderEnergy();
     renderStorm();
@@ -6452,7 +6553,7 @@
       gxRow('固定奖励', '天赋点 ×2') +
       gxRow('附加奖励', '星尘 × 当日总产出 5% · 星章 ×1（当前星球）') +
       gxRow('加速券', '宠物探索 30 分 ×1 · 无人机 30 分 ×1') +
-      gxRow('连签第 7 天', '星章 ×5 · 自动收集加速券 1 小时 ×1');
+      gxRow('连签第 7 天', '星章 ×5 · 自动收集加速券 1 小时 ×1 · 签到卫星 ×1（按卫星处理，自带一种技能）');
     const btn = gxEl('signBtn');
     if (btn) { btn.textContent = done ? '今天已签到' : '签到'; btn.disabled = done; }
     const ta = gxEl('ticketActs');
@@ -6505,6 +6606,64 @@
     acts.innerHTML = html;
   }
 
+  /* ---- 金曜星祭坛：卫星的独立升级面板 ---- */
+  function renderGoldBox() {
+    const box = el.goldBox;
+    if (!box) return;
+    // 祭坛只在金曜星里出现：星章也是这颗星球的库存，别处点不进
+    const on = state.world === GOLD_WORLD;
+    box.classList.toggle('hidden', !on);
+    if (!on) return;
+    const have = badgeStockOf(GOLD_WORLD);
+    setText(
+      el.goldTip,
+      '星章 ' + fmt(have) + ' 枚 · 总产量 ×' + goldProdMul().toFixed(2) +
+      ' · 探索速度 ×' + goldExpMul().toFixed(2) +
+      (goldPetOn() ? ' · 皮卡丘已就位' : '')
+    );
+  }
+
+  function renderGoldModal() {
+    const b = gxEl('goldBody');
+    if (!b) return;
+    const have = badgeStockOf(GOLD_WORLD);
+    const pet = goldPetOn();
+    const prodLv = goldLv('prod');
+    const expLv = goldLv('exp');
+    const prodCost = goldCost('prod');
+    const expCost = goldCost('exp');
+    let html =
+      gxRow('金曜星星章', fmt(have) + ' 枚（只在这颗星球攒）') +
+      gxRow('总产量加成', '×' + goldProdMul().toFixed(2) + '（Lv.' + prodLv + '）') +
+      gxRow('探索速度加成', '×' + goldExpMul().toFixed(2) + '（Lv.' + expLv + '）');
+    html +=
+      '<div class="au-item">' +
+      '<div class="au-name">📈 总产量 +15%</div>' +
+      '<div class="au-skill">每级 +15%，对整个星系生效 · 下一级 ' + prodCost + ' 星章</div>' +
+      '<button type="button" data-gold="prod"' + (have < prodCost ? ' disabled' : '') + '>' +
+      '升到 Lv.' + (prodLv + 1) + '（' + prodCost + ' 星章）</button>' +
+      '</div>' +
+      '<div class="au-item">' +
+      '<div class="au-name">🐾 宠物探索速度 +15%</div>' +
+      '<div class="au-skill">每级 +15%，宠物出门更快回来 · 下一级 ' + expCost + ' 星章</div>' +
+      '<button type="button" data-gold="exp"' + (have < expCost ? ' disabled' : '') + '>' +
+      '升到 Lv.' + (expLv + 1) + '（' + expCost + ' 星章）</button>' +
+      '</div>' +
+      '<div class="au-item">' +
+      '<div class="au-name">⚡ 皮卡丘</div>' +
+      '<div class="au-skill">' +
+      (pet
+        ? '已招募 · 全星系悬浮，点星球时每 60 次给你打一次气。不赚钱，纯陪伴。'
+        : '一次性 ' + GOLD_PET_COST + ' 星章 · 招募后全星系通用，退出星球也在。') +
+      '</div>' +
+      (pet
+        ? '<button type="button" disabled>已招募</button>'
+        : '<button type="button" data-gold="pet"' + (have < GOLD_PET_COST ? ' disabled' : '') + '>' +
+          '招募（' + GOLD_PET_COST + ' 星章）</button>') +
+      '</div>';
+    b.innerHTML = html;
+  }
+
   function renderAuctionModal() {
     const b = gxEl('auctionBody');
     if (!b) return;
@@ -6554,6 +6713,7 @@
 
   /* ---- v5.1 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
   const NOTICE_HTML = [
+    '<h4>v5.3 金曜星：卫星的第一块自己的面板</h4><ul><li>金曜星新增「🌟 金曜星祭坛」：不按普通星球升级，只在这里用金曜星上攒的星章升级</li><li>总产量 +15%、宠物探索速度 +15%，价格从 5 星章起每级递增（5、6、7、8…），加成对整个星系生效</li><li>30 星章招募「皮卡丘」：全星系通用，退出星球、跃迁新星球都一直挂在你身边；点它会叫，点星球每 60 次给你打一次气</li><li>签到连签第 7 天额外送一颗「签到卫星」：和拍卖卫星同一套技能池，按卫星处理</li></ul>',
     '<h4>v5.2 修复：星球数据不再串</h4><ul><li>星尘按星球各算各的：第二颗星球赚到 90 亿，第一颗星球还是它自己的数，切来切去互不影响</li><li>探索队也按星球分开：在哪颗星球派的伙伴就只在那颗星球出门，换星球不会看到别人的队伍</li><li>探索位跟着本星球伙伴数走：只有两只伙伴就只画两个位</li><li>已通关星球的后台收入记在它自己账上，不再倒进当前星球</li></ul>',
     '<h4>会动的星系轨道</h4><p>星系总览里，已拥有的星球会沿各自轨道公转，点轨道上的星球直接进入经营。</p>',
     '<h4>曜金星球 · 终焉星球</h4><p>第一宇宙收尾两颗新星球，各有 9 级专属身份、建筑与奇观资产线。</p>',
@@ -6572,7 +6732,7 @@
     if (!state.veteran) return;
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
     // 新版本公告重新计次，老玩家也能看到本次更新
-    if (state.notice.ver !== '5.2') state.notice.seen = 0;
+    if (state.notice.ver !== '5.3') state.notice.seen = 0;
     if (num(state.notice.seen) >= 2) return;
     const m = gxEl('noticeModal');
     const body = gxEl('noticeBody');
@@ -6585,7 +6745,7 @@
     if (m) m.classList.add('hidden');
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
     state.notice.seen = num(state.notice.seen) + 1;
-    state.notice.ver = '5.2';
+    state.notice.ver = '5.3';
     save();
   }
 
@@ -6698,6 +6858,17 @@
     if (noticeOk) noticeOk.addEventListener('click', closeNotice);
     const gxOpen = gxEl('gxOpen');
     if (gxOpen) gxOpen.addEventListener('click', showGalaxy);
+    // 金曜星祭坛：入口 + 弹窗里的升级按钮
+    if (el.goldOpen) el.goldOpen.addEventListener('click', () => { renderGoldModal(); openGxModal('goldModal'); });
+    const goldBody = gxEl('goldBody');
+    if (goldBody) {
+      goldBody.addEventListener('click', e => {
+        const b2 = e.target.closest('[data-gold]');
+        if (!b2) return;
+        goldBuy(b2.dataset.gold);
+        renderGoldModal();
+      });
+    }
   }
 
   window.DD = {
