@@ -215,7 +215,7 @@
     { color: '#ff8a7a', shape: 'ember', size: [2, 5], spd: [0.9, 2.8], grav: -0.04, life: 1250 }, // 7 终焉 · 余烬
     { color: '#9d8cff', shape: 'void', size: [2, 5], spd: [0.6, 2.4], grav: -0.02, life: 1300 }, // 8 引力 · 紫尘
     { color: '#ff8f5c', shape: 'ember', size: [2, 5], spd: [1.4, 3.8], grav: -0.06, life: 1000 }, // 9 熵增 · 飞灰
-    { color: '#ffd24a', shape: 'shard', size: [2, 5.5], spd: [1.3, 3.8], grav: 0.04, life: 1150 }, // 10 金耀星 · 金屑
+    { color: '#ffd24a', shape: 'shard', size: [2, 5.5], spd: [1.3, 3.8], grav: 0.04, life: 1150 }, // 10 金曜星 · 金屑
     { color: '#c9d6ee', shape: 'arc', size: [2, 4], spd: [1.2, 3.4], grav: 0, life: 800 }, // 11 镜像 · 镜屑
     { color: '#8ffff0', shape: 'shard', size: [2, 4.5], spd: [1.1, 3.2], grav: 0.03, life: 1100 }, // 12 逆熵 · 冰晶
     { color: '#9effb0', shape: 'leaf', size: [2.5, 5], spd: [0.9, 2.6], grav: 0.02, life: 1250 } // 13 殖民 · 孢子

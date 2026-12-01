@@ -489,7 +489,7 @@
     [0, 0, 0, 0, 0, 3300, 8000, 17000, 34000]
   );
 
-  /* ---- 第 11 颗星球：金耀星（VIP 专属 · 通关永恒星球后的加时赛） ----
+  /* ---- 第 11 颗星球：金曜星（VIP 专属 · 通关永恒星球后的加时赛） ----
      和前十颗一样是一颗「正常星球」：独立身份 / 升级 / 资产 / 共振 / 宠物 / 成就，
      额外带专属玩法「点金」（见 GOLD_MAX 一段）。
      它不是固定倍率：进星那一刻按当前星球的整张数值表复刻，收益 ×GOLD_RATE，
@@ -574,11 +574,11 @@
     { name: '终焉星球', emoji: '♾️', need0: 270000, ratio: 6.95 },
     { name: '星云星球', emoji: '🌫️', need0: 620000, ratio: 7.2 },
     { name: '永恒星球', emoji: '💫', need0: 1400000, ratio: 7.55 },
-    { name: '金耀星', emoji: '🌟', need0: 3400000, ratio: 7.8 }
+    { name: '金曜星', emoji: '🌟', need0: 3400000, ratio: 7.8 }
   ];
   // 第二宇宙入口已关闭，这里只留一道分界余量，不让第 11 颗星球被当成第二宇宙
   const UNI2_FIRST = 11;
-  const GOLD_WORLD = 10; // 第 11 颗：VIP 专属金耀星
+  const GOLD_WORLD = 10; // 第 11 颗：VIP 专属金曜星
   const MAIN_LAST = 9;   // 第一宇宙主线最后一颗：永恒星球
   const isUni2 = wi => wi >= UNI2_FIRST;
 
@@ -873,19 +873,19 @@
     return base;
   }
 
-  /* 金耀星（第 11 颗）不是「从零开始的又一颗」：它按你进星那一刻所在星球
+  /* 金曜星（第 11 颗）不是「从零开始的又一颗」：它按你进星那一刻所在星球
      的整张数值表复刻一份，只有收益 ×GOLD_RATE。这样不同资产的人进去，
      赚钱速度都在自己的水平上快约 10 倍，不会出现脱离身价的离谱数字。 */
   const GOLD_RATE = 10;
   let goldSrcWi = MAIN_LAST;
   // 整体星系倍数：进星那一刻「全星系每秒总产出 ÷ 当前星球每秒产出」。
-  // 有了它，金耀星的 ×10 是按你整个星系的速度算，而不是只按当前这颗。
+  // 有了它，金曜星的 ×10 是按你整个星系的速度算，而不是只按当前这颗。
   let goldMulNow = 1;
   const goldSrcOf = () => Math.max(0, Math.min(MAIN_LAST, Math.floor(Number(goldSrcWi) || 0)));
 
   function buildWorld(meta, wi) {
     const isGold = wi === GOLD_WORLD;
-    // 金耀星的门槛/价格/身份倍率全部照抄来源星球，只有收益乘 GOLD_RATE
+    // 金曜星的门槛/价格/身份倍率全部照抄来源星球，只有收益乘 GOLD_RATE
     const srcWi = isGold ? goldSrcOf() : wi;
     const m = WORLD_META[srcWi] || meta;
     const need0 = m.need0;
@@ -976,7 +976,7 @@
 
   let WORLDS = WORLD_META.map(buildWorld);
 
-  // 换来源星球时只重建金耀星这一张表，其它星球的数据一个字节都不动
+  // 换来源星球时只重建金曜星这一张表，其它星球的数据一个字节都不动
   function applyGoldMeta(srcWi) {
     goldSrcWi = Math.max(0, Math.min(MAIN_LAST, Math.floor(Number(srcWi) || 0)));
     goldMulNow = Math.max(1, Math.min(200, Number(state && state.goldMul) || 1));
@@ -1129,9 +1129,9 @@
     // 到达过的最高星球：从星系切回旧星球时，世界序号会变小，
     // 但后面星球的存档不能被裁剪掉。
     maxWorld: 0,
-    // 金耀星按「哪个星球」的数值表复刻（进星那一刻的所在星球）
+    // 金曜星按「哪个星球」的数值表复刻（进星那一刻的所在星球）
     goldFrom: MAIN_LAST,
-    // 金耀星按「整个星系」的总产出折算的倍数（进星那一刻算一次）
+    // 金曜星按「整个星系」的总产出折算的倍数（进星那一刻算一次）
     goldMul: 1,
     levels: {},
     assets: {},
@@ -1156,9 +1156,9 @@
     neb: { c: 0, until: 0 },
     // 第 10 颗「永恒星球」的回响层数：0–12，满层后下一次点击引爆
     echo: 0,
-    // 第 11 颗「金耀星」的点金值：0–80，满层后下一次点击 ×3.2 并清零
+    // 第 11 颗「金曜星」的点金值：0–80，满层后下一次点击 ×3.2 并清零
     goldC: 0,
-    // 金耀星是否已经拿到过「身份全满」奖励
+    // 金曜星是否已经拿到过「身份全满」奖励
     goldReward: 0,
     // 星尘赌局：跨星球保留（和共振、宠物一样属于账号数据）
     risk: { at: 0, wins: 0, losses: 0, best: 0, net: 0 },
@@ -1230,7 +1230,7 @@
     ex: null,
 
     // ===== 第二宇宙（跨星球、跨宇宙保留）=====
-    ver: 4, // 存档结构版本：4 = 数值上调 + 关闭第二宇宙 + 全服重置
+    ver: 5, // 存档结构版本：5 = 金曜星进度修复 + 全服进度重置（账号与 VIP 保留）
     shard: 0, // 宇宙碎片
     tal: { prod: 0, click: 0, offline: 0 }, // 天赋等级
     colony: {}, // 第二宇宙每颗星球的殖民等级 { 世界序号: 等级 }
@@ -1349,14 +1349,14 @@
   /* ===================== 3. 计算 ===================== */
 
   const W = () => WORLDS[state.world];
-  // 主线解锁上限：金耀星是「额外收入」，不能让它的序号把后面没打的星球全解锁。
-  // 在金耀星里时，按「来源星球」的进度算解锁范围。
+  // 主线解锁上限：金曜星是「额外收入」，不能让它的序号把后面没打的星球全解锁。
+  // 在金曜星里时，按「来源星球」的进度算解锁范围。
   const mainTop = () => {
     const w = num(state.world) === GOLD_WORLD ? num(state.goldFrom) : num(state.world);
     return Math.min(MAIN_LAST, Math.max(w, num(state.maxWorld)));
   };
   // 整个星系每秒的总产出：当前星球实时 cps + 其他星球记下的后台速率。
-  // 金耀星的 ×10 就是按这个总和算的，不是只看当前这一颗。
+  // 金曜星的 ×10 就是按这个总和算的，不是只看当前这一颗。
   const systemCps = () => {
     let sum = cps();
     const rates = state.auto && state.auto.rates;
@@ -1734,11 +1734,11 @@
     const d = Math.max(1, Math.floor(num(days) || 30));
     state.vip = Math.max(Date.now(), num(state.vip)) + d * 86400000;
     unlockAllTalent();
-    // VIP 权益 3：绝版星球「金耀星」高收益 + 自动收集
+    // VIP 权益 3：绝版星球「金曜星」高收益 + 自动收集
     if (!state.extraPlanets || typeof state.extraPlanets !== 'object') state.extraPlanets = {};
     if (!state.extraPlanets.gold) {
       state.extraPlanets.gold = {
-        name: '金耀星',
+        name: '金曜星',
         emoji: '🌟',
         rate: Math.max(1000000, Math.round(cps() * 100)),
         at: Date.now(),
@@ -2323,12 +2323,12 @@
        18 秒内全产出 ×2.6；涌动期间不再积攒，结束后从 0 开始。
      永恒星球「永恒回响」：每次点击叠 1 层回响（最多 12 层），
        满层后下一次点击引爆：点击收益 ×（1 + 0.35 × 12）并清零。 */
-  /* 金耀星「点金」：每次点击叠 1 点金值（最多 80），
+  /* 金曜星「点金」：每次点击叠 1 点金值（最多 80），
      满层后下一次点击收益 ×3.2 并清零。 */
   const GOLD_MAX = 80;
   const GOLD_KEEN = 3.2;
   const goldReady = () => state.world === GOLD_WORLD && num(state.goldC) >= GOLD_MAX;
-  // 金耀星的 ×GOLD_RATE 已经在 W().gain 里算进公式，此处只保留接口不再重复乘
+  // 金曜星的 ×GOLD_RATE 已经在 W().gain 里算进公式，此处只保留接口不再重复乘
   const goldBonus = () => 1;
 
   const NEB_MAX = 100;
@@ -2691,7 +2691,7 @@
     for (let i = 0; i <= top && i < WORLDS.length; i++) {
       if (state.pdata && state.pdata[i]) keep[i] = state.pdata[i];
     }
-    // 金耀星是额外收入：回到主线后它自己的存档也要留着
+    // 金曜星是额外收入：回到主线后它自己的存档也要留着
     if (state.pdata && state.pdata[GOLD_WORLD]) keep[GOLD_WORLD] = state.pdata[GOLD_WORLD];
     state.pdata = keep;
   }
@@ -2700,8 +2700,15 @@
   function hydrate(d) {
     // v4：全服进度重置。旧版本存档一律作废，账号本身保留（登录信息不在存档里），
     // 下次自动上传会用新档覆盖云端旧进度。
-    if (!d || num(d.ver) < 4) {
+    if (!d || num(d.ver) < 5) {
+      // v5：全服进度重置（金曜星把主线进度带歪了）。账号和 VIP 是玩家的付费权益，
+      // 不跟着进度一起作废，否则清一次档就等于没收他们的 VIP。
+      const keepVip = d ? num(d.vip) : 0;
       state = newState();
+      if (keepVip > Date.now()) {
+        state.vip = keepVip;
+        if (d && typeof d.vipDay === 'string') state.vipDay = d.vipDay;
+      }
       state.veteran = !!d; // 有旧存档 = 老玩家，看更新公告；新用户不看
       state.notice = { seen: 0 };
       return;
@@ -2822,7 +2829,7 @@
         delete state.pets.powerBest[9];
       }
     }
-    // maxWorld 只记主线星球，金耀星的序号不能算进去
+    // maxWorld 只记主线星球，金曜星的序号不能算进去
     state.maxWorld = Math.min(
       MAIN_LAST,
       Math.max(num(d.maxWorld), Math.min(num(state.world), MAIN_LAST))
@@ -2831,7 +2838,7 @@
       const p = pd[i] || pd[String(i)];
       if (p && typeof p === 'object') state.pdata[i] = p;
     }
-    // 金耀星存档单独补回来（它不在主线上限里）
+    // 金曜星存档单独补回来（它不在主线上限里）
     const gp = pd[GOLD_WORLD] || pd[String(GOLD_WORLD)];
     if (gp && typeof gp === 'object') state.pdata[GOLD_WORLD] = gp;
     // v13：星尘和探索队改为按星球各存一份。老存档里这两样是全局的，
@@ -2880,7 +2887,7 @@
       if (!d) return;
       hydrate(d);
 
-      // 金耀星的数值表按存档里记录的来源星球重建（老存档默认是永恒星球）
+      // 金曜星的数值表按存档里记录的来源星球重建（老存档默认是永恒星球）
       applyGoldMeta(num(state.goldFrom));
 
       // 离线收益
@@ -3258,7 +3265,7 @@
         state.echo = clamp(num(state.echo) + 1, 0, ECHO_MAX);
       }
     }
-    // 金耀星「点金」：满层这一击翻倍引爆，否则继续攒
+    // 金曜星「点金」：满层这一击翻倍引爆，否则继续攒
     let goldBurst = false;
     if (state.world === GOLD_WORLD) {
       if (goldReady()) {
@@ -4167,10 +4174,13 @@
   }
 
   function worldStatus(i) {
+    // 按「主线进度」判断，不能直接用 state.world：人在金曜星时它是 10，
+    // 会把 0–9 全部主线星球误显示成「已点亮」，看起来像全服通关。
+    const top = mainTop();
     if (i === state.world) return state.worldDone ? '身份全满' : '当前星球';
     if (i === GOLD_WORLD) return isVip() ? 'VIP · 可直接进入' : '🔒 VIP 专属';
-    if (i < state.world) return '已点亮';
-    if (i === state.world + 1) return state.worldDone ? '可以跃迁' : '下一站';
+    if (i <= top) return '已点亮';
+    if (i === top + 1 && num(state.world) === top) return state.worldDone ? '可以跃迁' : '下一站';
     return '未解锁';
   }
 
@@ -4266,7 +4276,7 @@
           ? 'VIP 专属 · 免通关：进去就把你当前星球的进度原样搬过来，收入按你整个星系的总速度 ×' +
             GOLD_RATE +
             '，数值跟着你的身价走，不离谱。'
-          : i < state.world
+          : i < mainTop()
             ? '已经点亮过的星球，可以回头看看它现在的天气。'
             : '跃迁到这里后，本星球的星尘、升级、资产、共振层数都会清零，从这颗星球重新发育。');
 
@@ -4328,17 +4338,17 @@
       el.pvGo.disabled = true;
       el.pvGo.textContent = '你就在这里';
     } else if (pvIndex === GOLD_WORLD) {
-      // 金耀星：VIP 直接进，不看有没有通关
+      // 金曜星：VIP 直接进，不看有没有通关
       if (!isVip()) {
         el.pvGo.disabled = true;
-        el.pvGo.textContent = '🔒 金耀星仅限 VIP';
+        el.pvGo.textContent = '🔒 金曜星仅限 VIP';
       } else {
         el.pvGo.disabled = false;
-        el.pvGo.textContent = '🌟 直接进金耀星（免通关 · ×' + GOLD_RATE + ' 收益）';
+        el.pvGo.textContent = '🌟 直接进金曜星（免通关 · ×' + GOLD_RATE + ' 收益）';
       }
     } else if (!isNext) {
       el.pvGo.disabled = true;
-      el.pvGo.textContent = pvIndex < state.world ? '已点亮' : '还不能去';
+      el.pvGo.textContent = pvIndex < mainTop() ? '已点亮' : '还不能去';
     } else if (!state.worldDone) {
       el.pvGo.disabled = true;
       el.pvGo.textContent = '🔒 先把本星球身份拿满';
@@ -4453,14 +4463,14 @@
   function onWorldDone() {
     checkAchs();
     if (state.world === GOLD_WORLD) {
-      // 金耀星是加时赛：身份全满只发奖励，不触发通关动画
+      // 金曜星是加时赛：身份全满只发奖励，不触发通关动画
       const first = num(state.goldReward) < 1;
       state.goldReward = Math.max(num(state.goldReward), 1);
       if (first) state.shard = num(state.shard) + 5;
       save();
       spawnConfetti(80);
       toast(
-        '🌟 「金耀星」身份全满！' + (first ? '宇宙碎片 +5，' : '') + '点金与 ' + GOLD_RATE + ' 倍收益永久生效',
+        '🌟 「金曜星」身份全满！' + (first ? '宇宙碎片 +5，' : '') + '点金与 ' + GOLD_RATE + ' 倍收益永久生效',
         4600
       );
       return;
@@ -4483,7 +4493,7 @@
     const next = WORLDS[state.world + 1];
     if (!next || !state.worldDone || state.dust < W().gate) return false;
     if (state.world + 1 === GOLD_WORLD && !isVip()) {
-      toast('金耀星是 VIP 专属星球，要作者开通了才能进去', 2600);
+      toast('金曜星是 VIP 专属星球，要作者开通了才能进去', 2600);
       return false;
     }
     // 记下旧星球的自动收集速率，跃迁后它仍在后台产星尘
@@ -4491,7 +4501,8 @@
     // 旧星球进度原样存进 pdata，绝不和新星球混用
     stashPlanet();
     state.world += 1;
-    state.maxWorld = Math.max(num(state.maxWorld), state.world);
+    // maxWorld 只记主线：金曜星是加时赛，序号不能算作「解锁到第 11 颗」
+    if (state.world <= MAIN_LAST) state.maxWorld = Math.max(num(state.maxWorld), state.world);
     state.dust = 0;
     loadPlanet(state.world); // 装回目标星球自己的进度（没有就是全新的）
     clickStamps.length = 0;
@@ -4543,30 +4554,30 @@
     return true;
   }
 
-  /* 金耀星入口：VIP 专属，而且不用通关。
+  /* 金曜星入口：VIP 专属，而且不用通关。
      进去那一刻把「当前星球」的整张进度原样搬过去当起点，再把收益 ×GOLD_RATE，
      所以老玩家不用从零再打一遍，赚钱速度就是自己水平的 10 倍。
      换一个来源星球进来时（比如从月亮变到永恒星球）会按新身价重新生成。 */
   function enterGold() {
     if (state.world === GOLD_WORLD) return false;
     if (!isVip()) {
-      toast('金耀星是 VIP 专属星球，要作者开通了才能进', 2800);
+      toast('金曜星是 VIP 专属星球，要作者开通了才能进', 2800);
       return false;
     }
     const src = state.world;
-    // 先把当前星球存好，收工后直接拿它当金耀星的起点
+    // 先把当前星球存好，收工后直接拿它当金曜星的起点
     stashPlanet();
     const snap = state.pdata[src] ? JSON.parse(JSON.stringify(state.pdata[src])) : null;
-    // 金耀星的 ×10 按「整个星系」的总速度折算：其他星球的产出也算进你的身价。
+    // 金曜星的 ×10 按「整个星系」的总速度折算：其他星球的产出也算进你的身价。
     const srcCps = cps();
     const totalCps = systemCps();
     state.goldMul = Math.max(1, Math.min(200, srcCps > 0 ? totalCps / srcCps : 1));
     if (num(state.goldFrom) !== src) {
       state.goldFrom = src;
       applyGoldMeta(src);
-      // 来源变了就按新身价重开金耀星：旧进度是按旧价格表打的，留着会错位
+      // 来源变了就按新身价重开金曜星：旧进度是按旧价格表打的，留着会错位
       if (snap) {
-        snap.worldDone = false; // 金耀星没有「下一颗」，不继承毕业状态
+        snap.worldDone = false; // 金曜星没有「下一颗」，不继承毕业状态
         state.pdata[GOLD_WORLD] = snap;
       } else {
         if (state.pdata) delete state.pdata[GOLD_WORLD];
@@ -4580,7 +4591,7 @@
     }
     if (state.auto && state.auto.rates) state.auto.rates[src] = cps();
     state.world = GOLD_WORLD;
-    // maxWorld 只记主线；金耀星的存档靠 prunePlanets / hydrate 单独保留，
+    // maxWorld 只记主线；金曜星的存档靠 prunePlanets / hydrate 单独保留，
     // 否则它的序号会把前面没通关的星球一起「解锁」。
     loadPlanet(GOLD_WORLD);
     clickStamps.length = 0;
@@ -4605,14 +4616,14 @@
     }
     if (!buffOf()) setTimeout(offerBuff, 900);
     toast(
-      '🌟 抵达「金耀星」· 同样的价格表，全产出 ×' + GOLD_RATE +
+      '🌟 抵达「金曜星」· 同样的价格表，全产出 ×' + GOLD_RATE +
         '\n随时点跃迁按钮回「' + (WORLDS[src] ? WORLDS[src].name : '上一颗星球') + '」',
       4200
     );
     return true;
   }
 
-  // 金耀星是加时赛：随时可以回来源星球，两颗星进度各自存在 pdata 里
+  // 金曜星是加时赛：随时可以回来源星球，两颗星进度各自存在 pdata 里
   function backFromGold() {
     if (state.world !== GOLD_WORLD) return false;
     if (state.auto && state.auto.rates) state.auto.rates[state.world] = cps();
@@ -4635,7 +4646,7 @@
     checkAchs();
     if (window.DDPets) DDPets.onWorldEnter();
     if (!buffOf()) setTimeout(offerBuff, 900);
-    toast('🔙 回到「' + W().name + '」，金耀星进度已保存', 2600);
+    toast('🔙 回到「' + W().name + '」，金曜星进度已保存', 2600);
     return true;
   }
 
@@ -5512,17 +5523,17 @@
     // 跃迁入口
     const nextWorld = WORLDS[state.world + 1];
     const inGold = state.world === GOLD_WORLD;
-    // VIP 任何时候都能去金耀星（不用通关），所以这里也要把入口露出来
+    // VIP 任何时候都能去金曜星（不用通关），所以这里也要把入口露出来
     const canTravel = inGold || (state.worldDone && !!nextWorld) || (!inGold && isVip());
     el.travelBox.classList.toggle('hidden', !canTravel);
     if (inGold) {
       el.travel.disabled = false;
       el.travel.textContent = '🔙 返回' + ((WORLDS[num(state.goldFrom)] || {}).name || '上一颗星球');
       el.travelTip.textContent =
-        '金耀星随时能回去，两边的进度各自保留；它的收益是整个星系的 ×' + GOLD_RATE + '。';
+        '金曜星随时能回去，两边的进度各自保留；它的收益是整个星系的 ×' + GOLD_RATE + '。';
     } else if (isVip()) {
       el.travel.disabled = false;
-      el.travel.textContent = '🌟 前往金耀星';
+      el.travel.textContent = '🌟 前往金曜星';
       el.travelTip.textContent =
         'VIP 专属：不用通关，按你整个星系的总收益 ×' + GOLD_RATE + '，随时能回来。';
     } else if (canTravel) {
@@ -5726,7 +5737,7 @@
       backFromGold();
       return;
     }
-    // VIP 不用通关，一键直达金耀星；非 VIP 还是看下一颗的预览
+    // VIP 不用通关，一键直达金曜星；非 VIP 还是看下一颗的预览
     if (isVip()) {
       enterGold();
       return;
@@ -6014,12 +6025,15 @@
     return p ? num(p.total) : 0;
   }
   function planetStateLabel(i) {
-    if (i === GOLD_WORLD && i !== state.world) return isVip() ? 'VIP · 可直接进入' : '🔒 VIP 专属';
+    // 当前所在星球优先：在金曜星里时它自己不能显示成「未解锁」
+    if (i === state.world) {
+      return state.worldDone ? '已通关 · 自动收集中' : '经营中 · 第 ' + (state.rank + 1) + ' 阶';
+    }
+    if (i === GOLD_WORLD) return isVip() ? 'VIP · 可直接进入' : '🔒 VIP 专属';
     const reached = i <= mainTop();
     if (!reached) return '未解锁 · 通关前一颗';
     const p = state.pdata && state.pdata[i];
-    const done = p ? !!p.worldDone : i < state.world;
-    if (i === state.world) return done ? '已通关 · 自动收集中' : '经营中 · 第 ' + (state.rank + 1) + ' 阶';
+    const done = p ? !!p.worldDone : i < mainTop();
     return done ? '已通关 · 自动收集中' : '已解锁 · 可进入';
   }
   // v5：星系轨道。只放已经拥有的星球，各自按不同半径/速度公转；
@@ -6102,7 +6116,7 @@
     document.body.classList.remove('gx-open');
   }
   function gxEnterPlanet(i) {
-    // 金耀星对 VIP 免通关：从星系总览点它就直接进去
+    // 金曜星对 VIP 免通关：从星系总览点它就直接进去
     if (i === GOLD_WORLD && i !== state.world) {
       if (enterGold()) hideGalaxy();
       return;
@@ -6149,7 +6163,7 @@
     const n = talNode(id);
     if (!n) return;
     let html = '<div class="tal-pay"><p class="gx-tip">选一颗星球支付 ' + n.badge + ' 星章（不能跨星球拼凑）</p>';
-    for (let i = 0; i <= state.world; i++) {
+    for (let i = 0; i <= mainTop(); i++) {
       const ok = badgeStockOf(i) >= n.badge;
       html += '<button type="button" data-paytal="' + id + ':' + i + '"' + (ok ? '' : ' disabled') + '>' +
         WORLDS[i].emoji + ' ' + WORLDS[i].name + ' · 星章 ' + badgeStockOf(i) + '</button>';
@@ -6174,7 +6188,7 @@
     if (!b) return;
     const ownedPets = Object.keys((state.pets && state.pets.owned) || {}).length;
     let badges = '';
-    for (let i = 0; i <= state.world; i++) {
+    for (let i = 0; i <= mainTop(); i++) {
       badges += gxRow(WORLDS[i].emoji + ' ' + WORLDS[i].name + ' 星章 / 累计', fmt(badgeStockOf(i)) + ' / ' + fmt(planetTotalOf(i)));
     }
     b.innerHTML =
@@ -6182,8 +6196,8 @@
       gxRow('每秒自动产出', '+' + fmt(cps())) +
       gxRow('星章合计（仅展示，不可消费）', fmt(badgeStockTotal())) +
       gxRow('天赋点', fmt(tpNow())) +
-      gxRow('通关星球', Math.min(MAIN_LAST + 1, state.worldDone ? state.world + 1 : state.world) + ' / ' + (MAIN_LAST + 1)) +
-      gxRow('占领星球（含额外）', fmt(Math.max(num(state.world), num(state.maxWorld)) + 1 + Object.keys(state.extraPlanets || {}).length)) +
+      gxRow('通关星球', Math.min(MAIN_LAST + 1, mainTop() + (num(state.world) === mainTop() && state.worldDone ? 1 : 0)) + ' / ' + (MAIN_LAST + 1)) +
+      gxRow('占领星球（含额外）', fmt(mainTop() + 1 + Object.keys(state.extraPlanets || {}).length)) +
       gxRow('小游戏次数 / 胜场', fmt(num(state.mini && state.mini.plays)) + ' / ' + fmt(num(state.mini && state.mini.wins))) +
       gxRow('已招募宠物', fmt(ownedPets)) +
       gxRow('VIP', isVip() ? '生效中' : '未开通') +
@@ -6221,7 +6235,7 @@
       gxRow('VIP 状态', isVip() ? '生效中 · 还剩 ' + left + ' 天' : '未开通') +
       gxRow('权益 1', '每天 30 星章（存入当前星球）') +
       gxRow('权益 2', '解锁全部天赋，无需星章和天赋点') +
-      gxRow('权益 3', '绝版星球「金耀星」：不用通关，按当前进度直接 ×' + GOLD_RATE + ' 收益 + 点金玩法') +
+      gxRow('权益 3', '绝版星球「金曜星」：不用通关，按当前进度直接 ×' + GOLD_RATE + ' 收益 + 点金玩法') +
       gxRow('权益 4', '排行榜专属称号') +
       gxRow('开通方式', '作者发放激活码，玩家不能自助开通');
     const acts = gxEl('vipActs');
@@ -6308,7 +6322,7 @@
     '<h4>两套新玩法</h4><ul><li>星云星球「星云涌动」：星云值随时间和点击积攒，满了点状态条释放，18 秒全产出 ×2.6</li><li>永恒星球「永恒回响」：每次点击叠 1 层，满 12 层下一击引爆，点击收益 ×5.2</li></ul>',
     '<h4>全新星系主界面</h4><p>进入游戏先看到自己的星系（玩家名 + 星系），有排行榜、星球预览、天赋树、统计；点星球才进去经营。</p>',
     '<h4>星章改为每颗星球独立库存</h4><p>各存各的，<b>不能跨星球拼凑</b>；解锁天赋必须指定一颗星球支付。</p>',
-    '<h4>新增系统</h4><ul><li>天赋树：2 超级 + 4 基础，消耗星章和天赋点</li><li>每日签到：天赋点 ×2、星尘、星章、加速券，连签第 7 天额外奖励</li><li>VIP：每天 30 星章、解锁全部天赋、绝版星球「金耀星」（不用通关，按当前进度 ×10 收益）、排行榜称号</li><li>星球拍卖：每天两颗，星尘出价，最高价保持 1 小时无人加价成交</li></ul>',
+    '<h4>新增系统</h4><ul><li>天赋树：2 超级 + 4 基础，消耗星章和天赋点</li><li>每日签到：天赋点 ×2、星尘、星章、加速券，连签第 7 天额外奖励</li><li>VIP：每天 30 星章、解锁全部天赋、绝版星球「金曜星」（不用通关，按当前进度 ×10 收益）、排行榜称号</li><li>星球拍卖：每天两颗，星尘出价，最高价保持 1 小时无人加价成交</li></ul>',
     '<h4>玩法调整</h4><ul><li>每颗星球小游戏次数按 15 / 30 / 45… 递增</li><li>所有已通关星球后台持续自动收集星尘</li></ul>',
     '<h4>难度大幅上调</h4><p>星球起点 ×3、每级门槛倍率 +0.9、身份线系数 ×2.5，后期明显更硬。</p>',
     '<h4>第二宇宙关闭</h4><p>十颗星球通关即毕业。</p>',
@@ -6565,7 +6579,7 @@
     importData: function (d) {
       if (!d || typeof d !== 'object') return false;
       hydrate(d);
-      // 拉云档后同样要按存档里的来源星球重建金耀星数值表
+      // 拉云档后同样要按存档里的来源星球重建金曜星数值表
       applyGoldMeta(num(state.goldFrom));
       applyWorld();
       // 切号 / 拉云档时把上一份存档留下的弹窗收掉
