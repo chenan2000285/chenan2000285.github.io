@@ -6711,9 +6711,12 @@
     if (auctionCloudOk()) auctionPull(false);
   }
 
-  /* ---- v5.1 更新公告：老玩家进游戏看两次，新用户不弹 ---- */
+  /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
+     版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
+     发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
+  const NOTICE_VER = '2.0.01';
   const NOTICE_HTML = [
-    '<h4>v5.3 金曜星：卫星的第一块自己的面板</h4><ul><li>金曜星新增「🌟 金曜星祭坛」：不按普通星球升级，只在这里用金曜星上攒的星章升级</li><li>总产量 +15%、宠物探索速度 +15%，价格从 5 星章起每级递增（5、6、7、8…），加成对整个星系生效</li><li>30 星章招募「皮卡丘」：全星系通用，退出星球、跃迁新星球都一直挂在你身边；点它会叫，点星球每 60 次给你打一次气</li><li>签到连签第 7 天额外送一颗「签到卫星」：和拍卖卫星同一套技能池，按卫星处理</li></ul>',
+    '<h4>v' + NOTICE_VER + ' 金曜星：卫星的第一块自己的面板</h4><ul><li>金曜星新增「🌟 金曜星祭坛」：不按普通星球升级，只在这里用金曜星上攒的星章升级</li><li>总产量 +15%、宠物探索速度 +15%，价格从 5 星章起每级递增（5、6、7、8…），加成对整个星系生效</li><li>30 星章招募「皮卡丘」：全星系通用，退出星球、跃迁新星球都一直挂在你身边；点它会叫，点星球每 60 次给你打一次气</li><li>签到连签第 7 天额外送一颗「签到卫星」：和拍卖卫星同一套技能池，按卫星处理</li></ul>',
     '<h4>v5.2 修复：星球数据不再串</h4><ul><li>星尘按星球各算各的：第二颗星球赚到 90 亿，第一颗星球还是它自己的数，切来切去互不影响</li><li>探索队也按星球分开：在哪颗星球派的伙伴就只在那颗星球出门，换星球不会看到别人的队伍</li><li>探索位跟着本星球伙伴数走：只有两只伙伴就只画两个位</li><li>已通关星球的后台收入记在它自己账上，不再倒进当前星球</li></ul>',
     '<h4>会动的星系轨道</h4><p>星系总览里，已拥有的星球会沿各自轨道公转，点轨道上的星球直接进入经营。</p>',
     '<h4>曜金星球 · 终焉星球</h4><p>第一宇宙收尾两颗新星球，各有 9 级专属身份、建筑与奇观资产线。</p>',
@@ -6731,8 +6734,10 @@
   function maybeShowNotice() {
     if (!state.veteran) return;
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
-    // 新版本公告重新计次，老玩家也能看到本次更新
-    if (state.notice.ver !== '5.3') state.notice.seen = 0;
+    // 版本号从 5.3 换成 2.0.01：只是改编号，不该再弹一遍旧公告
+    if (state.notice.ver === '5.3') state.notice.ver = NOTICE_VER;
+    // 真出新版本时才重新计次，老玩家也能看到本次更新
+    if (state.notice.ver !== NOTICE_VER) state.notice.seen = 0;
     if (num(state.notice.seen) >= 2) return;
     const m = gxEl('noticeModal');
     const body = gxEl('noticeBody');
@@ -6745,7 +6750,7 @@
     if (m) m.classList.add('hidden');
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
     state.notice.seen = num(state.notice.seen) + 1;
-    state.notice.ver = '5.3';
+    state.notice.ver = NOTICE_VER;
     save();
   }
 
