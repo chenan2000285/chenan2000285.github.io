@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0a06">
+<title>开张 · 自己的域名</title>
+<style>
+  :root{--gold:#ffcf6e;--gold2:#ff9f43;--text:#fff5e6;--muted:#b8a48a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{
+    background:radial-gradient(900px 500px at 50% -10%,#3a2408 0%,transparent 60%),#0e0a06;
+    color:var(--text);font-family:"Noto Sans SC","PingFang SC",system-ui,sans-serif;
+  }
+  canvas{position:fixed;inset:0;z-index:0}
+  .wrap{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;padding:28px 22px calc(28px + env(safe-area-inset-bottom));text-align:center}
+  .tag{font-size:12px;letter-spacing:.42em;color:var(--gold);opacity:.85;margin-left:.42em}
+  h1{margin:0;font-size:clamp(38px,13vw,64px);font-weight:800;letter-spacing:.12em;
+    background:linear-gradient(160deg,#fff3d6,#ffcf6e 45%,#ff9f43);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 26px rgba(255,180,80,.35))}
+  .sub{margin:0;color:var(--muted);font-size:13.5px;line-height:1.8;max-width:28em}
+  .card{margin-top:14px;width:100%;max-width:420px;background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,207,110,.18);border-radius:20px;padding:18px 16px}
+  label{display:block;font-size:12px;color:var(--muted);letter-spacing:.1em;text-align:left;margin-bottom:9px}
+  .row{display:flex;gap:8px}
+  input{flex:1;min-width:0;background:rgba(0,0,0,.35);border:1px solid rgba(255,207,110,.22);
+    color:var(--text);border-radius:12px;padding:12px 13px;font-size:15px;outline:none;font-family:inherit}
+  input:focus{border-color:rgba(255,207,110,.6)}
+  button{background:linear-gradient(160deg,#ffcf6e,#ff9f43);border:0;color:#2a1600;
+    font-weight:700;font-size:14px;padding:12px 18px;border-radius:12px;font-family:inherit;transition:transform .12s}
+  button:active{transform:scale(.96)}
+  .out{display:none;margin-top:14px;text-align:left}
+  .out.on{display:block;animation:pop .35s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .url{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.4);
+    border:1px dashed rgba(255,207,110,.35);border-radius:12px;padding:12px}
+  .url b{flex:1;min-width:0;font-size:15px;font-weight:600;color:var(--gold);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+  .copy{flex:none;font-size:12px;padding:8px 12px;border-radius:9px;font-weight:600}
+  .hint{margin:12px 0 0;font-size:11.5px;color:#8a7154;line-height:1.7;text-align:left}
+  .foot{position:relative;z-index:1;padding:0 22px 18px;text-align:center;font-size:11px;color:#6e5a42;letter-spacing:.08em}
+  .foot a{color:#8a7154}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<canvas id="fw"></canvas>
+
+<div class="wrap">
+  <div class="tag">NEW DOMAIN</div>
+  <h1>开 张</h1>
+  <p class="sub">终于不寄人篱下了。<br>这块地皮归我们，域名想写什么就写什么。</p>
+
+  <div class="card">
+    <label>把新域名填进来，仪式就算完成</label>
+    <div class="row">
+      <input id="dom" placeholder="例如 chenan.xyz" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="go">点亮</button>
+    </div>
+    <div class="out" id="out">
+      <div class="url">
+        <b id="show">https://</b>
+        <button class="copy" id="cp">复制</button>
+      </div>
+      <p class="hint" id="hint">烟花已放。接下来跟我说一声「域名是 xxx」，我把 CNAME 建好、DNS 指过来，半小时后这个地址就真的能开了。</p>
+    </div>
+  </div>
+</div>
+<div class="foot">点任意位置再放一发 · 祝你早日从 <a href="/">chenan2000285.github.io</a> 搬走</div>
+
+<script>
+// ---- 烟花 ----
+const cv = document.getElementById("fw"), cx = cv.getContext("2d");
+let W, H, parts = [], raf = 0;
+function fit(){
+  W = cv.width = innerWidth * devicePixelRatio;
+  H = cv.height = innerHeight * devicePixelRatio;
+  cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+fit(); addEventListener("resize", fit);
+
+const COLORS = ["#ffcf6e","#ff9f43","#fff3d6","#ff7a59","#ffd93d","#7ef0d4","#9fc4ff"];
+function burst(px, py, n = 42, power = 5){
+  const hue = COLORS[(Math.random()*COLORS.length)|0];
+  const two = Math.random() < .55 ? COLORS[(Math.random()*COLORS.length)|0] : hue;
+  for (let i = 0; i < n; i++){
+    const a = (Math.PI * 2 * i) / n + Math.random() * .25;
+    const sp = power * (.35 + Math.random() * .85);
+    parts.push({
+      x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      life: 1, decay: .012 + Math.random() * .012, size: 1.4 + Math.random() * 1.8,
+      c: Math.random() < .5 ? hue : two
+    });
+  }
+}
+function tick(){
+  cx.clearRect(0, 0, innerWidth, innerHeight);
+  cx.globalCompositeOperation = "lighter";
+  for (let i = parts.length - 1; i >= 0; i--){
+    const p = parts[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= .982; p.vy = p.vy * .982 + .035;   // 阻力 + 重力
+    p.life -= p.decay;
+    if (p.life <= 0){ parts.splice(i, 1); continue; }
+    cx.globalAlpha = Math.max(p.life, 0);
+    cx.fillStyle = p.c;
+    cx.beginPath(); cx.arc(p.x, p.y, p.size * p.life + .3, 0, 7); cx.fill();
+  }
+  cx.globalAlpha = 1;
+  cx.globalCompositeOperation = "source-over";
+  raf = parts.length ? requestAnimationFrame(tick) : 0;
+}
+function launch(px, py){
+  burst(px ?? innerWidth * (.2 + Math.random() * .6),
+        py ?? innerHeight * (.15 + Math.random() * .35),
+        40 + Math.random() * 30, 4 + Math.random() * 3);
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+addEventListener("pointerdown", e => {
+  if (e.target.closest(".card")) return;   // 别抢输入框和按钮
+  launch(e.clientX, e.clientY);
+});
+setTimeout(() => launch(innerWidth * .5, innerHeight * .28), 320);
+setInterval(() => launch(), 2600);
+
+// ---- 星空背景 ----
+const sk = document.getElementById("sky"), sx = sk.getContext("2d");
+let stars = [];
+function fitStars(){
+  sk.width = innerWidth * devicePixelRatio; sk.height = innerHeight * devicePixelRatio;
+  sx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  stars = Array.from({ length: 60 }, () => ({
+    x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    r: Math.random() * 1.1 + .3, a: Math.random() * .5 + .15, p: Math.random() * 6.28
+  }));
+}
+fitStars(); addEventListener("resize", fitStars);
+(function twinkle(t){
+  sx.clearRect(0, 0, innerWidth, innerHeight);
+  for (const s of stars){
+    sx.globalAlpha = s.a * (.55 + .45 * Math.sin(t / 900 + s.p));
+    sx.fillStyle = "#ffe9c4";
+    sx.beginPath(); sx.arc(s.x, s.y, s.r, 0, 7); sx.fill();
+  }
+  sx.globalAlpha = 1;
+  requestAnimationFrame(twinkle);
+})(0);
+
+// ---- 域名存储 + 展示 ----
+const KEY = "aiweb:celebrate:domain";
+const dom = document.getElementById("dom");
+const out = document.getElementById("out");
+const show = document.getElementById("show");
+
+function render(d){
+  if (!d) return;
+  show.textContent = "https://" + d;
+  out.classList.add("on");
+}
+const saved = localStorage.getItem(KEY);
+if (saved){ dom.value = ""; render(saved); }
+
+document.getElementById("go").addEventListener("click", () => {
+  let v = dom.value.trim().toLowerCase()
+    .replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/\/+$/, "");
+  if (!v){ dom.focus(); return; }
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v)){
+    show.textContent = "域名格式不太对，再瞅一眼？";
+    out.classList.add("on");
+    return;
+  }
+  localStorage.setItem(KEY, v);
+  render(v);
+  for (let i = 0; i < 4; i++) setTimeout(() => launch(), i * 220);
+});
+
+dom.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("go").click(); });
+
+document.getElementById("cp").addEventListener("click", async () => {
+  const t = show.textContent;
+  const btn = document.getElementById("cp");
+  try {
+    await navigator.clipboard.writeText(t);
+    btn.textContent = "已复制";
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); btn.textContent = "已复制"; } catch { btn.textContent = "复制失败"; }
+    ta.remove();
+  }
+  setTimeout(() => (btn.textContent = "复制"), 1600);
+});
+</script>
+</body>
+</html>
