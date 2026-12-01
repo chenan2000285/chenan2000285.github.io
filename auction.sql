@@ -25,6 +25,10 @@ create table if not exists public.auction_items (
 );
 create index if not exists auction_items_day_idx on public.auction_items(day);
 
+-- 卫星技能：每颗卫星只有一种功能（8 种随机之一），lv 1-3 三档
+alter table public.auction_items add column if not exists skill text;
+alter table public.auction_items add column if not exists skill_lv int not null default 1;
+
 -- 表对前端关闭：只能走下面的 security definer 函数
 alter table public.auction_items enable row level security;
 revoke all on table public.auction_items from anon, authenticated;
@@ -38,6 +42,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   d  date := (now() at time zone 'Asia/Shanghai')::date;
   vp text[];
+  vk text[];
 begin
   -- 1 小时没人加价 → 成交，记下赢家
   update public.auction_items
@@ -49,6 +54,12 @@ begin
      and last_bid_at is not null
      and last_bid_at + interval '1 hour' <= now();
 
+  -- 老数据补技能：按 id 哈希稳定分配，保证两台手机看到同一颗卫星是同一种功能
+  update public.auction_items
+     set skill = (array['click','cps','crit','explore','power','offline','collect','reso'])[1 + (abs(hashtext(id)) % 8)],
+         skill_lv = 1 + (abs(hashtext(id)) % 3)
+   where skill is null;
+
   if exists (select 1 from public.auction_items where day = d) then
     return;
   end if;
@@ -59,11 +70,17 @@ begin
    where day = d - 1;
   vp := coalesce(vp, '{}'::text[]);
 
-  insert into public.auction_items(id, day, name, emoji)
-  select 'au' || to_char(d, 'YYYYMMDD') || '_' || row_number() over (order by t.n),
-         d, t.n, t.e
+  -- 技能池先打乱：今天两颗保证拿到两种不同的功能
+  vk := (select array_agg(x order by random())
+           from unnest(array['click','cps','crit','explore','power','offline','collect','reso']) x);
+
+  insert into public.auction_items(id, day, name, emoji, skill, skill_lv)
+  select 'au' || to_char(d, 'YYYYMMDD') || '_' || t.ord,
+         d, t.n, t.e,
+         (vk)[t.ord],
+         1 + floor(random() * 3)::int
     from (
-      select n, e
+      select n, e, row_number() over (order by random()) as ord
         from (values
           ('曜石星', '🪨'), ('流金海', '🌊'), ('霜语星', '❄️'), ('赤焰星', '🔥'),
           ('幻光星', '💫'), ('静默星', '🌑'), ('青岚星', '🍃'), ('熔核星', '🌋'),
@@ -111,6 +128,7 @@ begin
       'bidder',   coalesce(r.bidder_name, ''),
       'mine',     (r.bidder is not null and r.bidder = u),
       'settled',  (r.settled_at is not null),
+      'skill',    jsonb_build_object('kind', coalesce(r.skill, 'cps'), 'lv', coalesce(r.skill_lv, 1)),
       'won',      (r.winner is not null and r.winner = u),
       'leftMs',   case
                     when r.settled_at is null

@@ -8,7 +8,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=2.24" />
+    <link rel="stylesheet" href="style.css?v=2.25" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -166,7 +166,7 @@
       <section class="panel" id="panel-rank">
         <h2>身份</h2>
         <p class="panel-tip" id="rankTip">
-          每晋一级：星尘 ×2 · 点击力 ×1.5 · 自动产出 +25%。身份只升不降，门槛会按本星球的曲线递增。
+          每晋一级：星尘 ×2 · 点击力 ×1.75 · 自动产出 +42%。身份只升不降，门槛会按本星球的曲线递增。
         </p>
         <ul id="ranks" class="rank-list"></ul>
 
@@ -706,11 +706,33 @@
           <button class="set-row" id="setMotion" type="button">
             <span>🐢 省电模式</span><em id="setMotionVal">关</em>
           </button>
+          <button class="set-row" id="setTheme" type="button">
+            <span>🎨 主页配色</span><em id="setThemeVal">跟随星球</em>
+          </button>
         </div>
         <p class="set-copy">
           点点星球 · 晨安之作 © 2026<br />美术、音效与代码由作者与 AI 辅助共同制作
         </p>
         <button id="setClose" class="primary" type="button">关闭</button>
+      </div>
+    </div>
+
+    <!-- ===== 主页配色 ===== -->
+    <div id="themeModal" class="modal hidden">
+      <div class="modal-box theme-box">
+        <h2>🎨 主页配色</h2>
+        <p class="gx-tip">只改主页与按钮的配色；星球里的配色固定不变。</p>
+        <div id="themeGrid" class="theme-grid"></div>
+        <div class="theme-slider">
+          <span>自定义色相</span>
+          <b id="themeHueVal">210°</b>
+          <i id="themeSwatch" class="theme-swatch"></i>
+        </div>
+        <input id="themeHue" type="range" min="0" max="359" step="1" value="210" />
+        <div class="theme-foot">
+          <button id="themeAuto" class="ghost" type="button">正在跟随星球</button>
+          <button id="themeClose" class="primary" type="button">完成</button>
+        </div>
       </div>
     </div>
 
@@ -745,9 +767,9 @@
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致，发新版时一起改。 -->
     <script defer src="scene.js?v=2.20"></script>
-    <script defer src="pets.js?v=2.24"></script>
-    <script defer src="game.js?v=2.24"></script>
-    <script defer src="expand.js?v=2.24"></script>
+    <script defer src="pets.js?v=2.25"></script>
+    <script defer src="game.js?v=2.25"></script>
+    <script defer src="expand.js?v=2.25"></script>
     <script defer src="systems.js?v=2.20"></script>
     <script defer src="fx.js?v=2.20"></script>
     <script defer src="cloud.js?v=2.20"></script>

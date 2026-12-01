@@ -4234,3 +4234,118 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.08); }
 }
+
+/* ============================================================
+   v7 主页配色自定义 + 卫星技能
+   - 配色只作用于主页；星球里的配色（星图卡片）是固定色，不跟自定义
+   ============================================================ */
+.theme-box { max-width: 420px; }
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.theme-dot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 4px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d9cfbc;
+  font-size: 11px;
+  cursor: pointer;
+}
+.theme-dot i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: block;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.45) inset;
+}
+.theme-dot.on {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  color: #fff;
+}
+.theme-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #cfc3ae;
+  margin-bottom: 6px;
+}
+.theme-slider b { color: var(--acc); font-variant-numeric: tabular-nums; }
+.theme-swatch {
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+#themeHue {
+  width: 100%;
+  margin: 0 0 16px;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(
+    90deg,
+    #ff4d4d,
+    #ffb84d,
+    #e8ff4d,
+    #4dff7a,
+    #4de8ff,
+    #4d7aff,
+    #b44dff,
+    #ff4dc4,
+    #ff4d4d
+  );
+  outline: none;
+}
+#themeHue::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.theme-foot {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.theme-foot .ghost {
+  flex: 1;
+  font-size: 12px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cfc3ae;
+}
+.theme-foot .primary { flex: 1; }
+
+/* 卫星技能：拍卖行里那一行小字 */
+.au-skill {
+  margin: 2px 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--acc);
+  opacity: 0.92;
+}
+/* 卫星卡片（星图最后一排）——用固定金色，不跟主页自定义配色 */
+.gx-card.sat {
+  border-color: rgba(168, 200, 255, 0.45);
+  background: linear-gradient(160deg, rgba(120, 160, 255, 0.14), rgba(20, 30, 60, 0.16));
+}

@@ -874,8 +874,13 @@
     return o ? Math.max(1, Math.round(o.lv) || 1) : 0;
   }
 
+  // 卫星技能「羁绊光环」：宠物战力按乘数抬一截（同类卫星只取最高）
+  function satPower() {
+    var v = D() && D().satPower ? Number(D().satPower) : 1;
+    return v > 0 && isFinite(v) ? v : 1;
+  }
   function powerOf(p, lv) {
-    return Math.round(p.base * (1 + (lv - 1) * 0.35));
+    return Math.round(p.base * (1 + (lv - 1) * 0.35) * satPower());
   }
 
   // v3 宠物本星球限定：当前星球自己的伙伴才能出门/加成/上场景
@@ -1026,6 +1031,7 @@
       (D().cps * secs * dest.rate + 600 * gain() + petPower() * dest.rate * 0.5) *
         2 *
         (D().buffExp || 1) *
+        (D().satExplore || 1) *
         talPet
     );
     pets().exps[slot] = {

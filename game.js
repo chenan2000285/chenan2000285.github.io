@@ -42,8 +42,10 @@
   const AUTOSAVE_MS = 5000;
   const OFFLINE_CAP_MS = 12 * 3600 * 1000;
   const CRIT_MULTI = 3; // 暴击倍率
-  const RANK_CLICK = 1.5; // 晋升后点击力乘多少
-  const RANK_CPS = 0.25; // 晋升后自动产出加多少
+  // 身份是整条成长线的骨架，之前给得太保守（×1.5 / +25%），
+  // 9 个身份走下来只 ×38，玩家感觉「升了身份没感觉」。整体上调：
+  const RANK_CLICK = 1.75; // 晋升后点击力乘多少（9 级 ≈ ×88）
+  const RANK_CPS = 0.42; // 晋升后自动产出加多少（满身份 +378%）
   const CRIT_CAP = 0.35; // 暴击率上限
   const CLICK_LIMIT = 16; // 每秒最多算这么多次点击（防连点器）
   const CHAIN_WINDOW = 1500; // 连击窗口（毫秒）
@@ -1217,8 +1219,10 @@
     auto: { at: 0, rates: {} },
     // 星球拍卖：服务器每天发两颗，前端占位（接后端后填充）。
     auction: { day: '', list: [] },
-    // 拍卖拿到的额外星球 { id: { name, emoji, rate, at } }
+    // 拍卖拿到的卫星 { id: { name, emoji, skill: { kind, lv }, at } }
     extraPlanets: {},
+    // 主页配色自定义：{ id, h, s }；null = 跟随星球（默认）
+    theme: null,
     // 星系名（玩家名 + 星系），空 = 用默认名。
     galaxyName: '',
     // 老玩家标记（v4 重置时识别）：只有老玩家才看更新公告，新用户不弹。
@@ -1521,7 +1525,8 @@
 
   // 共振每层 +7% 的全产出：层数越高越爽，但会随时间衰减
   // 基础天赋 4：共振产出 ×5
-  const resoMult = () => 1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 5 : 1);
+  const resoMult = () =>
+    1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 5 : 1) * (1 + satBest('reso'));
 
   /* ---- 点击玩法：每星球开局三选一的流派 ---- */
   // 全都只改「乘区」，不改基础公式，所以任何一颗星球都能直接生效。
@@ -1580,6 +1585,7 @@
     buffClick() *
     lawClickMul() *
     talentClickMul() *
+    (1 + satBest('click')) *
     extMul('click');
   const cpsClickPower = () => cps() * CLICK_CPS * buffClick();
   const clickPower = () => baseClickPower() + cpsClickPower();
@@ -1775,6 +1781,85 @@
     return true;
   }
 
+  /* ---- 卫星技能：每颗卫星只有「一种功能」，同类只取最高、不叠加 ----
+     以前卫星是「成交那一刻把产出 ×30 冻死」：花 1000 星尘拍一颗，
+     从此每秒白拿 30 倍产出，随便点点就通关了，难度直接没了。
+     现在改成一条单一加成：8 种功能里随机一种，Lv.1/2/3 三档，倍率封顶。
+     同类再来一颗只取最高的那颗，所以拍满 8 颗也不会叠成天文数字。 */
+  const SAT_SKILLS = {
+    click: { name: '点击强化', icon: '👆', vals: [0.25, 0.4, 0.6], desc: v => '点击力 +' + Math.round(v * 100) + '%' },
+    cps: { name: '星尘涌动', icon: '🌊', vals: [0.08, 0.14, 0.22], desc: v => '总产出 +' + Math.round(v * 100) + '%' },
+    crit: { name: '精准打击', icon: '🎯', vals: [0.02, 0.04, 0.06], desc: v => '暴击率 +' + Math.round(v * 100) + '%' },
+    explore: { name: '远征指南', icon: '🧭', vals: [0.2, 0.35, 0.55], desc: v => '探索收益 +' + Math.round(v * 100) + '%' },
+    power: { name: '羁绊光环', icon: '💞', vals: [0.2, 0.35, 0.5], desc: v => '宠物战力 +' + Math.round(v * 100) + '%' },
+    offline: { name: '长夜守望', icon: '🌙', vals: [0.15, 0.25, 0.4], desc: v => '离线收益 +' + Math.round(v * 100) + '%' },
+    collect: { name: '自动收集', icon: '♻️', vals: [0.08, 0.12, 0.18], desc: v => '每秒额外 + 总产出的 ' + Math.round(v * 100) + '%' },
+    reso: { name: '共振调谐', icon: '🎚️', vals: [0.15, 0.25, 0.4], desc: v => '共振增益 +' + Math.round(v * 100) + '%' }
+  };
+  const SAT_KINDS = Object.keys(SAT_SKILLS);
+  function satSkillOf(e) {
+    if (!e || !e.skill || !SAT_SKILLS[e.skill.kind]) return null;
+    const def = SAT_SKILLS[e.skill.kind];
+    const lv = clamp(Math.floor(num(e.skill.lv) || 1), 1, 3);
+    return { kind: e.skill.kind, def: def, lv: lv, val: def.vals[lv - 1] };
+  }
+  // 技能的一句人话，星图 / 拍卖面板共用
+  function satSkillText(e) {
+    const s = satSkillOf(e);
+    return s ? s.def.icon + ' ' + s.def.name + ' Lv.' + s.lv + ' · ' + s.def.desc(s.val) : '技能待觉醒';
+  }
+  // 同类只取最高：8 颗全抽到「总产出」也最多 +22%，不会叠成 176%
+  function satBest(kind) {
+    const m = state.extraPlanets;
+    if (!m || typeof m !== 'object') return 0;
+    let best = 0;
+    for (const k in m) {
+      const s = satSkillOf(m[k]);
+      if (s && s.kind === kind && s.val > best) best = s.val;
+    }
+    return best;
+  }
+  // 用 id 做稳定哈希：同一颗卫星每次读档都是同一个技能，不会刷新一下就换
+  function satHash(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str);
+    for (let i = 0; i < s.length; i++) h = ((h ^ s.charCodeAt(i)) * 16777619) >>> 0;
+    return h;
+  }
+  function satRollStable(id) {
+    const h = satHash(id);
+    return { kind: SAT_KINDS[h % SAT_KINDS.length], lv: 1 + (h % 3) };
+  }
+  // 拍卖成交时掷技能：成交价明显高于常规价（抢得越猛）档位越好
+  function satRollByPrice(price) {
+    const h = satHash(price + '_' + Math.random());
+    const hi = num(price) >= Math.max(1000, Math.round(cps() * 120));
+    const r = Math.random();
+    let lv;
+    if (hi) lv = r < 0.5 ? 3 : 2;
+    else lv = r < 0.18 ? 3 : r < 0.5 ? 2 : 1;
+    return { kind: SAT_KINDS[h % SAT_KINDS.length], lv: lv };
+  }
+  // 老存档迁移：以前只有 rate（冻结的 ×30 产出），按 id 补一个稳定技能并丢掉 rate
+  function migrateSatSkills() {
+    const m = state.extraPlanets;
+    if (!m || typeof m !== 'object') return;
+    let ch = false;
+    for (const k in m) {
+      const e = m[k];
+      if (!e || typeof e !== 'object') continue;
+      if (!satSkillOf(e)) {
+        e.skill = satRollStable(k);
+        ch = true;
+      }
+      if (e.rate != null) {
+        delete e.rate;
+        ch = true;
+      }
+    }
+    if (ch) save();
+  }
+
   /* ---- v3 星球拍卖：每天随机两颗，星尘出价，最高价保持 1 小时无人加价成交 ---- */
   const AUCTION_NAMES = [
     ['曜石星', '🪨'], ['流金海', '🌊'], ['霜语星', '❄️'], ['赤焰星', '🔥'],
@@ -1835,13 +1920,18 @@
     if (!it || !it.id) return;
     if (!state.extraPlanets || typeof state.extraPlanets !== 'object') state.extraPlanets = {};
     if (state.extraPlanets[it.id]) return;
+    // 技能以服务器给的为准（全服同一颗卫星属性一致）；老数据没有就按 id 稳定补一个
+    const sk =
+      it.skill && SAT_SKILLS[it.skill.kind]
+        ? { kind: it.skill.kind, lv: clamp(Math.floor(num(it.skill.lv) || 1), 1, 3) }
+        : satRollStable(it.id);
     state.extraPlanets[it.id] = {
       name: it.name,
       emoji: it.emoji,
-      rate: Math.max(1000, Math.round(cps() * 30)),
+      skill: sk,
       at: Date.now()
     };
-    toast('🏆 拍卖成交：' + it.name + ' 已归你，开始自动收集', 3000);
+    toast('🏆 拍卖成交：' + it.name + ' · ' + satSkillText(state.extraPlanets[it.id]), 3400);
     save();
   }
   // 成交的星球：先在服务器标记领取，再进本机 extraPlanets（同一 id 不会翻倍）
@@ -1905,6 +1995,7 @@
         id: it.id,
         name: it.name,
         emoji: it.emoji,
+        skill: it.skill && SAT_SKILLS[it.skill.kind] ? it.skill : satRollStable(it.id),
         price: num(it.price),
         next: Math.max(1000, num(it.next)),
         mine: !!it.mine,
@@ -1921,6 +2012,7 @@
       id: it.id,
       name: it.name,
       emoji: it.emoji,
+      skill: satRollStable(it.id),
       price: num(it.price),
       next: it.price > 0 ? Math.ceil(it.price * 1.1) : Math.max(1000, Math.round(cps() * 60)),
       mine: it.bidder === 'me',
@@ -1945,13 +2037,16 @@
       if (it.bidder === 'me' && it.lastBid > 0 && now - it.lastBid >= 3600000) {
         it.settled = true;
         changed = true;
+        const sk = it.skill && SAT_SKILLS[it.skill.kind]
+          ? { kind: it.skill.kind, lv: clamp(Math.floor(num(it.skill.lv) || 1), 1, 3) }
+          : satRollStable(it.id);
         state.extraPlanets[it.id] = {
           name: it.name,
           emoji: it.emoji,
-          rate: Math.max(1000, Math.round(cps() * 30)),
+          skill: sk,
           at: now
         };
-        toast('🏆 拍卖成交：' + it.name + ' 已归你，开始自动收集', 3000);
+        toast('🏆 拍卖成交：' + it.name + ' · ' + satSkillText(state.extraPlanets[it.id]), 3400);
       }
     });
     if (changed) save();
@@ -2312,6 +2407,7 @@
     nebMul() *
     goldBonus() *
     cpsMulUp() *
+    (1 + satBest('cps')) *
     extMul('cps');
 
   // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
@@ -2373,7 +2469,7 @@
 
   const critMulti = () => CRIT_MULTI * (talOn('s1') ? 3 : 1);
   const critChance = () => {
-    let c = sumUp('crit') + buffCritAdd();
+    let c = sumUp('crit') + buffCritAdd() + satBest('crit');
     if (talOn('s1')) c *= 2; // 暴击率 +100%
     return Math.min(talOn('s1') ? 0.7 : CRIT_CAP, c);
   };
@@ -2745,6 +2841,10 @@
       ach: Object.assign({}, d.ach || {}),
       guideSeen: !!d.guideSeen,
       cleared: !!d.cleared,
+      theme:
+        d.theme && typeof d.theme === 'object' && num(d.theme.h) >= 0
+          ? { id: String(d.theme.id || 'custom'), h: ((num(d.theme.h) % 360) + 360) % 360, s: clamp(num(d.theme.s) || 0.55, 0.05, 1) }
+          : null,
       startedAt: num(d.startedAt) || Date.now(),
       lastSave: num(d.lastSave) || Date.now(),
       comboBest: num(d.comboBest),
@@ -2890,6 +2990,10 @@
       // 金曜星的数值表按存档里记录的来源星球重建（老存档默认是永恒星球）
       applyGoldMeta(num(state.goldFrom));
 
+      // 卫星技能迁移：老存档的「冻结 ×30 产出」换成单一技能，按 id 稳定分配
+      migrateSatSkills();
+      applyTheme();
+
       // 离线收益
       const away = Date.now() - state.lastSave;
       if (away > RESO_DECAY_MS) {
@@ -2899,7 +3003,7 @@
       const idleRate = Math.min(1, 0.55 + state.idle.core * 0.025);
       const gain =
         ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate * talentOfflineMul() *
-        (talOn('b3') ? 5 : 1);
+        (talOn('b3') ? 5 : 1) * (1 + satBest('offline'));
       if (away > 60000 && gain >= 1) {
         state.dust += gain;
         state.total += gain;
@@ -3977,7 +4081,7 @@
     if (tip)
       tip.textContent = u2
         ? '身份不用买：坍缩一层自动升一级，第 9 层就是本宇宙的最后一站。'
-        : '每晋一级：星尘 ×2 · 点击力 ×1.5 · 自动产出 +25%。身份只升不降，门槛会按本星球的曲线递增。';
+        : '每晋一级：星尘 ×2 · 点击力 ×1.75 · 自动产出 +42%。身份只升不降，门槛会按本星球的曲线递增。';
     if (!u2) return;
     const active = tabs.find(x => x.classList.contains('active'));
     if (active && U2_HIDDEN_TABS.indexOf(active.dataset.tab) >= 0) switchTab('rank');
@@ -4408,7 +4512,7 @@
     save();
   }
 
-  // 晋升：星尘 ×2 + 点击力 ×1.5 + 自动产出 +25%
+  // 晋升：星尘 ×2 + 点击力 ×RANK_CLICK + 自动产出 +RANK_CPS
   function checkRanks() {
     const ranks = W().ranks;
     let promoted = null;
@@ -4648,6 +4752,105 @@
     if (!buffOf()) setTimeout(offerBuff, 900);
     toast('🔙 回到「' + W().name + '」，金曜星进度已保存', 2600);
     return true;
+  }
+
+  /* ---- 主页配色自定义 ----
+     只改「主页」这一套变量（背景墙、按钮、面板、顶部数字）；
+     星球里的配色是各颗星球写死的，不跟自定义走，
+     所以这里不会跑到星图卡片和星球内部去。 */
+  const THEME_PRESETS = [
+    { id: 'mist', name: '晨雾紫', h: 258, s: 0.52 },
+    { id: 'sea', name: '深海青', h: 200, s: 0.6 },
+    { id: 'amber', name: '琥珀金', h: 38, s: 0.62 },
+    { id: 'coral', name: '珊瑚橙', h: 16, s: 0.66 },
+    { id: 'lime', name: '青柠', h: 96, s: 0.46 },
+    { id: 'rose', name: '玫瑰粉', h: 338, s: 0.55 },
+    { id: 'ice', name: '冰银蓝', h: 212, s: 0.3 },
+    { id: 'aurora', name: '极光绿', h: 168, s: 0.5 }
+  ];
+  function hslRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+  }
+  function hslCss(h, s, l, a) {
+    const c = hslRgb(h, s, l);
+    return a == null ? 'rgb(' + c.join(',') + ')' : 'rgba(' + c.join(',') + ',' + a + ')';
+  }
+  // 由「主色相 + 饱和」推一整套深色主题：主色亮一点当按钮，背景暗下去才有层次
+  function themePalette(h, s) {
+    const acc = hslRgb(h, s, 0.72);
+    return {
+      '--acc': hslCss(h, s, 0.72),
+      '--acc2': hslCss(h, Math.min(1, s * 0.5), 0.93),
+      '--acc-d': hslCss(h, Math.min(1, s * 1.05), 0.45),
+      '--acc-soft': 'rgba(' + acc.join(',') + ',0.2)',
+      '--glow': 'rgba(' + acc.join(',') + ',0.32)',
+      '--glow-rgb': acc.join(', '),
+      '--bg1': hslCss(h, Math.min(1, s * 0.72), 0.2),
+      '--bg2': hslCss(h - 22, Math.min(1, s * 0.6), 0.13),
+      '--bg3': hslCss(h, Math.min(1, s * 0.5), 0.05),
+      '--panel': hslCss(h, Math.min(1, s * 0.42), 0.09)
+    };
+  }
+  const THEME_VARS = ['--acc', '--acc2', '--acc-d', '--acc-soft', '--glow', '--glow-rgb', '--bg1', '--bg2', '--bg3', '--panel'];
+  function applyTheme() {
+    const body = document.body;
+    if (!body) return;
+    THEME_VARS.forEach(k => body.style.removeProperty(k));
+    const t = state && state.theme;
+    if (!t || !(num(t.h) >= 0)) {
+      body.removeAttribute('data-theme');
+      return;
+    }
+    const p = themePalette(num(t.h), clamp(num(t.s) || 0.55, 0.05, 1));
+    for (const k in p) body.style.setProperty(k, p[k]);
+    body.dataset.theme = 'custom';
+  }
+  function setTheme(next) {
+    state.theme = next;
+    applyTheme();
+    save();
+    paintTheme();
+  }
+  function paintTheme() {
+    const grid = $('themeGrid');
+    if (!grid) return;
+    let html = '';
+    THEME_PRESETS.forEach(p => {
+      const on = !!(state.theme && state.theme.id === p.id);
+      html +=
+        '<button type="button" class="theme-dot' + (on ? ' on' : '') + '" data-theme-id="' + p.id + '">' +
+        '<i style="background:' + hslCss(p.h, Math.min(1, p.s), 0.72) + '"></i>' +
+        '<span>' + p.name + '</span></button>';
+    });
+    grid.innerHTML = html;
+    const hue = $('themeHue');
+    if (hue) hue.value = state.theme ? Math.round(state.theme.h) : 210;
+    const hv = $('themeHueVal');
+    if (hv) hv.textContent = (hue ? hue.value : '210') + '°';
+    const sw = $('themeSwatch');
+    if (sw) sw.style.background = state.theme ? hslCss(state.theme.h, state.theme.s, 0.72) : 'transparent';
+    const auto = $('themeAuto');
+    if (auto) auto.textContent = state.theme ? '跟随星球（关闭自定义）' : '正在跟随星球';
+    const setVal = $('setThemeVal');
+    if (setVal) {
+      const preset = state.theme ? THEME_PRESETS.find(x => x.id === state.theme.id) : null;
+      setVal.textContent = state.theme
+        ? preset
+          ? preset.name
+          : '自定义 ' + Math.round(state.theme.h) + '°'
+        : '跟随星球';
+    }
   }
 
   function applyWorld() {
@@ -5685,6 +5888,42 @@
       paintLite();
     });
 
+    /* ---- 主页配色：预设 + 色相滑条（只改主页，星球里配色不动） ---- */
+    const themeModal = $('themeModal');
+    if ($('setTheme')) {
+      $('setTheme').addEventListener('click', () => {
+        paintTheme();
+        box.classList.add('hidden');
+        if (themeModal) themeModal.classList.remove('hidden');
+      });
+    }
+    if (themeModal) {
+      themeModal.addEventListener('click', e => {
+        if (e.target === themeModal) {
+          themeModal.classList.add('hidden');
+          return;
+        }
+        const dot = e.target.closest ? e.target.closest('[data-theme-id]') : null;
+        if (dot) {
+          const p = THEME_PRESETS.find(x => x.id === dot.dataset.themeId);
+          if (p) setTheme({ id: p.id, h: p.h, s: p.s });
+        }
+      });
+    }
+    if ($('themeHue')) {
+      $('themeHue').addEventListener('input', e => {
+        setTheme({ id: 'custom', h: Number(e.target.value) || 0, s: state.theme ? state.theme.s : 0.55 });
+      });
+    }
+    if ($('themeAuto')) {
+      $('themeAuto').addEventListener('click', () => setTheme(null));
+    }
+    if ($('themeClose')) {
+      $('themeClose').addEventListener('click', () => {
+        if (themeModal) themeModal.classList.add('hidden');
+      });
+    }
+
     // 账号管理 / 后台：跳到排行榜页对应位置
     const gotoLeader = sel => {
       box.classList.add('hidden');
@@ -5950,13 +6189,11 @@
         }
       }
     }
-    // 拍卖拿到的额外星球也持续产出
-    if (state.extraPlanets && typeof state.extraPlanets === 'object') {
+    // 拍卖卫星不再白送 30 倍产出：只有抽到「自动收集」的卫星才按总产出的一小截直收
+    const satColl = satBest('collect');
+    if (satColl > 0) {
       const bm = Date.now() < num(state.boost && state.boost.autoUntil) ? 2 : 1;
-      for (const k in state.extraPlanets) {
-        const e = state.extraPlanets[k];
-        if (e && num(e.rate) > 0) state.dust += num(e.rate) * 0.1 * bm;
-      }
+      state.dust += cps() * satColl * 0.1 * bm;
     }
     auctionStep();
     // 第二宇宙：自动产出直接灌进坍缩核心的质量池，同时抽 1% 当星尘养宠物
@@ -6092,12 +6329,13 @@
     });
     const extra = Object.values(state.extraPlanets || {});
     extra.forEach(e => {
+      const sk = satSkillOf(e);
       html +=
-        '<div class="gx-card done' + (e.gold ? ' gold' : '') + '">' +
+        '<div class="gx-card done sat' + (e.gold ? ' gold' : '') + '">' +
         '<span class="gx-emoji">' + (e.emoji || '🪐') + '</span>' +
         '<span class="gx-pname">' + e.name + '</span>' +
-        '<span class="gx-pstate">拍卖占领 · 自动收集中</span>' +
-        '<span class="gx-ptotal">+' + fmt(e.rate) + ' /秒</span>' +
+        '<span class="gx-pstate">卫星 · ' + (sk ? sk.def.name + ' Lv.' + sk.lv : '技能待觉醒') + '</span>' +
+        '<span class="gx-ptotal">' + (sk ? sk.def.desc(sk.val) : '—') + '</span>' +
         '</div>';
     });
     grid.innerHTML = html;
@@ -6294,6 +6532,7 @@
       html +=
         '<div class="au-item">' +
         '<div class="au-name">' + it.emoji + ' ' + it.name + '</div>' +
+        '<div class="au-skill">' + satSkillText({ skill: it.skill }) + '</div>' +
         '<div class="stat-row"><span>当前价</span><b>' + (it.price ? fmt(it.price) : '—') + '</b></div>' +
         '<div class="stat-row"><span>状态</span><b>' + status + '</b></div>' +
         (it.settled
@@ -6305,8 +6544,8 @@
     });
     const extra = Object.values(state.extraPlanets || {});
     if (extra.length) {
-      html += '<p class="gx-tip">已占领的额外星球（持续自动收集）</p>';
-      extra.forEach(e => { html += gxRow(e.emoji + ' ' + e.name, '+' + fmt(e.rate) + '/秒'); });
+      html += '<p class="gx-tip">已占领的卫星（每颗只有一种功能，同类取最高）</p>';
+      extra.forEach(e => { html += gxRow(e.emoji + ' ' + e.name, satSkillText(e)); });
     }
     b.innerHTML = html;
     // 打开/刷新弹窗时顺手拉一次服务器的价格（有节流，不会连点）
@@ -6548,6 +6787,13 @@
     // 探索收益吃「潮汐共鸣」流派；pets.js 的 launch 里用
     get buffExp() {
       return buffExp();
+    },
+    // 卫星技能：pets.js 的探索收益 / 战力吃这两个乘数（同类只取最高）
+    get satExplore() {
+      return 1 + satBest('explore');
+    },
+    get satPower() {
+      return 1 + satBest('power');
     },
     get buffName() {
       const b = buffOf();
