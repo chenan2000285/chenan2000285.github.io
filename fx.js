@@ -20,6 +20,24 @@
     muted = localStorage.getItem('aiweb.sfx.mute') === '1';
   } catch (e) {}
 
+  var wet = null;
+
+  // 程序生成混响脉冲：一段指数衰减的噪声，不加载任何文件
+  function makeIR(c, sec, decay) {
+    var sr = c.sampleRate,
+      len = Math.floor(sr * sec),
+      buf = c.createBuffer(2, len, sr);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = buf.getChannelData(ch);
+      for (var i = 0; i < len; i++) {
+        var t = i / len;
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (ch ? 0.85 : 1);
+      }
+    }
+    return buf;
+  }
+
+  // 总线：干声 → 压缩器 → 输出，同时送一路到混响，整体不再干瘪
   function ac() {
     if (!AC) {
       var C = window.AudioContext || window.webkitAudioContext;
@@ -27,7 +45,23 @@
       AC = new C();
       master = AC.createGain();
       master.gain.value = vol;
-      master.connect(AC.destination);
+      var comp = AC.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 22;
+      comp.ratio.value = 3;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.2;
+      var rev = AC.createConvolver();
+      rev.buffer = makeIR(AC, 1.5, 2.6);
+      var wetGain = AC.createGain();
+      wetGain.gain.value = 0.32;
+      rev.connect(wetGain);
+      wetGain.connect(comp);
+      wet = AC.createGain();
+      wet.gain.value = 1;
+      wet.connect(rev);
+      master.connect(comp);
+      comp.connect(AC.destination);
     }
     if (AC.state === 'suspended') AC.resume();
     return AC;
@@ -73,6 +107,7 @@
     osc.connect(f);
     f.connect(g);
     g.connect(master);
+    if (wet) g.connect(wet);
     osc.start(t);
     osc.stop(t + o.dur + 0.05);
   }
@@ -98,7 +133,75 @@
     src.connect(f);
     f.connect(g);
     g.connect(master);
+    if (wet) g.connect(wet);
     src.start();
+  }
+
+
+  /* ---- 环境音乐层：每颗星球一段缓慢的低频铺底，全部现场合成 ---- */
+  var amb = null;
+  function ambience(w) {
+    if (muted) return;
+    var c = ac();
+    if (!c) return;
+    if (amb && amb.world === w) return;
+    if (amb) {
+      var old = amb;
+      try {
+        old.gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.25);
+        setTimeout(function () {
+          old.oscs.forEach(function (o) {
+            try { o.stop(); } catch (e) {}
+          });
+        }, 1400);
+      } catch (e) {}
+      amb = null;
+    }
+    var t = toneOf(w);
+    var base = Math.max(36, t.base / 3.2);
+    var filt = c.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 430;
+    filt.Q.value = 4;
+    var g = c.createGain();
+    g.gain.value = 0.0001;
+    g.connect(master);
+    var oscs = [0, 7, 12, 19].map(function (semi) {
+      var o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = base * Math.pow(2, semi / 12);
+      o.detune.value = (Math.random() * 2 - 1) * 7;
+      o.connect(filt);
+      o.start();
+      return o;
+    });
+    var lfo = c.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.07;
+    var lfoGain = c.createGain();
+    lfoGain.gain.value = 130;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filt.frequency);
+    lfo.start();
+    oscs.push(lfo);
+    filt.connect(g);
+    g.gain.setTargetAtTime(0.03, c.currentTime, 1.0);
+    amb = { world: w, gain: g, oscs: oscs };
+  }
+  function ambienceOff() {
+    if (!amb) return;
+    var c = ac();
+    var old = amb;
+    amb = null;
+    if (!c) return;
+    try {
+      old.gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.25);
+      setTimeout(function () {
+        old.oscs.forEach(function (o) {
+          try { o.stop(); } catch (e) {}
+        });
+      }, 1200);
+    } catch (e) {}
   }
 
   var SFX = {
@@ -174,7 +277,9 @@
     },
     resoDecay: function () {
       blip({ type: 'triangle', f: 420, f2: 230, dur: 0.3, gain: 0.08 });
-    }
+    },
+    ambience: ambience,
+    ambienceOff: ambienceOff
   };
 
   /* ===================== 2. 特效层 ===================== */
@@ -392,6 +497,34 @@
     { passive: true }
   );
 
+
+  // 连击辉光：点击越猛，屏幕边缘越亮，给多指连点正反馈
+  var glow = document.createElement('div');
+  glow.id = 'fxGlow';
+  glow.style.cssText =
+    'position:fixed;inset:0;pointer-events:none;z-index:8990;opacity:0;' +
+    'transition:opacity .18s ease-out;mix-blend-mode:screen;will-change:opacity';
+  document.body.appendChild(glow);
+  var glowTimer = 0;
+  function rgba(hex, a) {
+    var h = String(hex).replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  function glowPulse(combo, crit) {
+    if (reduced || !fxOn) return;
+    var k = Math.min(1, (combo || 0) / 80);
+    var c = crit ? '#ffd76a' : theme().color;
+    glow.style.background =
+      'radial-gradient(circle at 50% 52%,' + rgba(c, 0.12 + 0.2 * k) + ',transparent 64%)';
+    glow.style.opacity = String(0.25 + 0.6 * k);
+    clearTimeout(glowTimer);
+    glowTimer = setTimeout(function () {
+      glow.style.opacity = '0';
+    }, 120);
+  }
+
   // 游戏自己会生成 .float 浮动数字 —— 盯着它，暴击就炸一波
   function watchFloats() {
     var host = document.getElementById('floatLayer') || document.querySelector('.stage');
@@ -426,6 +559,7 @@
             burst(x, y, 18, 2.2);
           }
           if (combo > 0 && combo % 10 === 0) ring(x, y);
+          glowPulse(combo, crit);
         }
       }
     }).observe(host, { childList: true });
@@ -439,8 +573,16 @@
     if (now - lastToast > 260 && typeof msg === 'string') {
       lastToast = now;
       if (msg.indexOf('🎮') >= 0) SFX.mini(msg.indexOf('星尘') >= 0);
-      else if (msg.indexOf('👑') >= 0 || msg.indexOf('晋级') >= 0 || msg.indexOf('身份') >= 0)
+      else if (msg.indexOf('👑') >= 0 || msg.indexOf('晋级') >= 0 || msg.indexOf('身份') >= 0) {
         SFX.rank();
+        for (var q = 0; q < 3; q++) {
+          setTimeout(function () {
+            ring(innerWidth / 2, innerHeight * 0.42, '#ffd76a');
+            burst(innerWidth / 2, innerHeight * 0.42, 40, 2.4);
+          }, q * 140);
+        }
+        shake(7);
+      }
       else if (msg.indexOf('🏆') >= 0 || msg.indexOf('成就') >= 0) SFX.rank();
       else if (msg.indexOf('🔭') >= 0 || msg.indexOf('星球') >= 0) SFX.world();
       else if (msg.indexOf('⚡') >= 0 || msg.indexOf('💨') >= 0 || msg.indexOf('🌫') >= 0) {
@@ -544,6 +686,7 @@
         }
       }
       lastWorld = w;
+      ambience(w);
       document.body.setAttribute('data-fx-world', w);
     }
   }, 300);
@@ -577,6 +720,9 @@
     if (!muted) {
       ac();
       SFX.buy();
+      ambience(S().world);
+    } else {
+      ambienceOff();
     }
   });
   document.body.appendChild(btn);
@@ -589,6 +735,7 @@
       if (unlocked) return;
       unlocked = true;
       ac();
+      ambience(S().world);
     },
     { once: true, passive: true }
   );
