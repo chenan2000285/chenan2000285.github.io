@@ -4286,7 +4286,11 @@
     const top = mainTop();
     if (i === state.world) return state.worldDone ? '身份全满' : '当前星球';
     if (i <= top) return '已点亮';
-    if (i === top + 1 && num(state.world) === top) return state.worldDone ? '可以跃迁' : '下一站';
+    if (i === top + 1 && num(state.world) === top) {
+      if (!state.worldDone) return '下一站';
+      const need = W().gate;
+      return state.dust >= need ? '可跃迁 · 门槛已够' : '可跃迁 · 还差 ' + fmt(need - state.dust);
+    }
     return '未解锁';
   }
 
@@ -6126,6 +6130,11 @@
     if (i === state.world) {
       return state.worldDone ? '已通关 · 自动收集中' : '经营中 · 第 ' + (state.rank + 1) + ' 阶';
     }
+    // 下一颗：本星球身份全满就算「待跃迁」，把门槛差多少直接写在卡片上
+    if (i === state.world + 1 && state.worldDone) {
+      const need = W().gate;
+      return state.dust >= need ? '可跃迁 · 门槛已够' : '可跃迁 · 还差 ' + fmt(need - state.dust);
+    }
     const reached = i <= mainTop();
     if (!reached) return '未解锁 · 通关前一颗';
     const p = state.pdata && state.pdata[i];
@@ -6175,7 +6184,7 @@
       const cur = i === state.world;
       const p = state.pdata && state.pdata[i];
       const done = i === state.world ? !!state.worldDone : !!(p && p.worldDone);
-      const locked = i > mainTop();
+      const locked = i > mainTop() && !(i === state.world + 1 && state.worldDone);
       html +=
         '<div class="gx-card' + (locked ? ' locked' : '') + (done ? ' done' : '') + (cur ? ' cur' : '') +
         '" data-planet="' + i + '">' +
@@ -6224,7 +6233,13 @@
     document.body.classList.remove('gx-open');
   }
   function gxEnterPlanet(i) {
-    if (i > mainTop()) { toast('先通关前面的星球才能解锁这颗', 2200); return; }
+    if (i > mainTop()) {
+      // 已经通关本星球：下一颗直接弹出跃迁预览（里面写清门槛差多少），
+      // 否则玩家会被「先通关前面的星球」这句错话挡住，以为解锁坏了。
+      if (i === state.world + 1 && state.worldDone) { hideGalaxy(); openPreview(i); return; }
+      toast('先通关前面的星球才能解锁这颗', 2200);
+      return;
+    }
     if (i === state.world) { hideGalaxy(); return; }
     if (state.auto && state.auto.rates) state.auto.rates[state.world] = cps();
     stashPlanet();
