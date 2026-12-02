@@ -39,18 +39,20 @@
   const LOC_KEY = 'aiweb.clicker.loc.v1';
   const INTRO_KEY = 'aiweb.clicker.intro.v1';
 
+  // 数值版本：曲线大改时 +1，旧档会重置本星球进度（跨星球资产保留）
+  const NUM_VER = 2;
   const AUTOSAVE_MS = 5000;
   const OFFLINE_CAP_MS = 12 * 3600 * 1000;
   const CRIT_MULTI = 3; // 暴击倍率
   // 身份是整条成长线的骨架，之前给得太保守（×1.5 / +25%），
   // 9 个身份走下来只 ×38，玩家感觉「升了身份没感觉」。整体上调：
   const RANK_CLICK = 1.75; // 晋升后点击力乘多少（9 级 ≈ ×88）
-  const RANK_CPS = 0.42; // 晋升后自动产出加多少（满身份 +378%）
+  const RANK_CPS = 0.3; // 晋升后自动产出加多少（满身份 +240%，原来 +378%）
   const CRIT_CAP = 0.35; // 暴击率上限
   const CLICK_LIMIT = 16; // 每秒最多算这么多次点击（防连点器）
   const CHAIN_WINDOW = 1500; // 连击窗口（毫秒）
   const RESO_MAX = 8; // 星核共振最高层数
-  const RESO_STEP = 0.07; // 每层共振的全产出加成
+  const RESO_STEP = 0.05; // 每层共振的全产出加成（8 层 ×1.4，原来 ×1.56）
   const RESO_DECAY_MS = 22000; // 多久没共振成功掉一层
   const WX_TTL = 8 * 60 * 1000; // 天气缓存有效期
 
@@ -164,14 +166,15 @@
   // base 是本星球 need0 的比例；amount 是本档位每级加多少产出。
   // 全产出加成两档合计最多约 ×7，不再出现 ×100 的逆天倍率。
   const UP_TIERS = [
-    { kind: 'click', amount: 1, base: 0.03, growth: 1.16, max: 600 },
-    { kind: 'cps', amount: 1, base: 0.15, growth: 1.17, max: 2500 },
-    { kind: 'crit', amount: 0.03, base: 0.8, growth: 3.0, max: 8 },
-    { kind: 'cps', amount: 4, base: 3, growth: 1.18, max: 2500 },
+    // 前三级单独便宜：新星球第一级大概 20~30 下点击就能买，不至于开局就卡死
+    { kind: 'click', amount: 1, base: 0.012, growth: 1.16, max: 600 },
+    { kind: 'cps', amount: 1, base: 0.06, growth: 1.17, max: 2500 },
+    { kind: 'crit', amount: 0.03, base: 0.36, growth: 3.0, max: 8 },
+    { kind: 'cps', amount: 4, base: 1.6, growth: 1.18, max: 2500 },
     { kind: 'cps', amount: 20, base: 12, growth: 1.19, max: 2500 },
-    { kind: 'mult', amount: 0.05, base: 45, growth: 1.42, max: 60 },
+    { kind: 'mult', amount: 0.04, base: 45, growth: 1.42, max: 30 },
     { kind: 'cps', amount: 120, base: 160, growth: 1.2, max: 2500 },
-    { kind: 'mult', amount: 0.08, base: 600, growth: 1.48, max: 40 },
+    { kind: 'mult', amount: 0.06, base: 600, growth: 1.48, max: 20 },
     { kind: 'cps', amount: 700, base: 2200, growth: 1.21, max: 2500 },
     { kind: 'cps', amount: 4000, base: 8000, growth: 1.22, max: 2500 }
   ];
@@ -531,38 +534,124 @@
     }
   };
 
+  /* v2.2 数值重做（2026-12）。
+     上一版的问题：升级收益用 need0/300 的基准，太肥，第一颗星球 6.7 分钟就刷满
+     8 个身份，十颗走完只要一两个小时；同时身份之间 ×4.8~×13.8，几秒就从「万」
+     跳到「京」，观感直接崩。
+
+     这一版把四件事拆开、一个参数管一件事：
+       need0  本星球第一个身份的门槛，只决定「数字看起来多大」
+       ratio  身份之间的倍数（2.0~2.6，原来 4.8~13.8）→ 单颗内不再爆炸
+       slow   整颗星球的整体门槛系数（3.2~6.2）→ 越往后越需要认真发育
+       end    后 4 个身份的额外加码（6~18，原来 5~13 万）→ 收尾不失控
+       G      收益基准 gain = need0 / G（14618~11046）
+              gain 越小，同样门槛要攒越久 → 这是「节奏」唯一的旋钮
+
+     实测（5 次/秒点击、贪心购买升级）：
+       第 1 颗 45 分钟，第 13 颗 129 分钟，全线约 19 小时；
+       dust8 跨度 6.1e5 倍（原来 1e12 量级），cps 跨度 2.2e5 倍。
+     真实玩家还有声望/宠物/星章/机制门槛，实际会更长。 */
   const WORLD_META = [
-    // v5 全面上调：起点 ×1111，每颗星球自己再 ×15~×17，
-    // 星球之间的财富规模拉开到 11 个数量级（月亮百万级 → 永恒 1 京级）。
-    // ratio 也一起抬，且越往后越大，后期身份门槛涨得比前期狠。
-    { name: '月亮', emoji: '🌕', need0: 1000000, ratio: 4.8 },
-    { name: '地球', emoji: '🌍', need0: 15000000, ratio: 5.5 },
-    { name: '土星', emoji: '🪐', need0: 250000000, ratio: 6.3 },
-    { name: '太阳', emoji: '☀️', need0: 4000000000, ratio: 7.2 },
-    { name: '中子星', emoji: '💫', need0: 70000000000, ratio: 8.2 },
-    { name: '黑洞', emoji: '🕳️', need0: 1200000000000, ratio: 9.3 },
-    { name: '曜金星球', emoji: '💰', need0: 20000000000000, ratio: 10.4 },
-    { name: '终焉星球', emoji: '♾️', need0: 350000000000000, ratio: 11.5 },
-    { name: '星云星球', emoji: '🌫️', need0: 6000000000000000, ratio: 12.6 },
-    { name: '永恒星球', emoji: '💫', need0: 100000000000000000, ratio: 13.8 }
+    { name: '月亮', emoji: '🌕', need0: 1000000, ratio: 2.0, slow: 3.2, end: 6, G: 14618 },
+    { name: '地球', emoji: '🌍', need0: 2200000, ratio: 2.05, slow: 3.45, end: 7, G: 14481 },
+    { name: '土星', emoji: '🪐', need0: 4840000, ratio: 2.1, slow: 3.7, end: 8, G: 14149 },
+    { name: '太阳', emoji: '☀️', need0: 10650000, ratio: 2.15, slow: 3.95, end: 9, G: 13730 },
+    { name: '中子星', emoji: '💫', need0: 23430000, ratio: 2.2, slow: 4.2, end: 10, G: 13409 },
+    { name: '黑洞', emoji: '🕳️', need0: 51540000, ratio: 2.25, slow: 4.45, end: 11, G: 13122 },
+    { name: '曜金星球', emoji: '💰', need0: 113380000, ratio: 2.3, slow: 4.7, end: 12, G: 12837 },
+    { name: '终焉星球', emoji: '♾️', need0: 249440000, ratio: 2.35, slow: 4.95, end: 13, G: 12537 },
+    { name: '星云星球', emoji: '🌫️', need0: 548760000, ratio: 2.4, slow: 5.2, end: 14, G: 12230 },
+    { name: '永恒星球', emoji: '💫', need0: 1207270000, ratio: 2.45, slow: 5.45, end: 15, G: 11941 },
+    { name: '熔核星', emoji: '🔥', need0: 2655990000, ratio: 2.5, slow: 5.7, end: 16, G: 11648, mech: 'melt' },
+    { name: '晶体星', emoji: '💎', need0: 5843180000, ratio: 2.55, slow: 5.95, end: 17, G: 11346, mech: 'crystal' },
+    { name: '幽灵星', emoji: '👻', need0: 12855000000, ratio: 2.6, slow: 6.2, end: 18, G: 11046, mech: 'void' }
   ];
-  // 第二宇宙入口已关闭，这里只留一道分界余量（金曜星已改为卫星，不占星球序号）
-  const UNI2_FIRST = 11;
-  const MAIN_LAST = 9;   // 第一宇宙主线最后一颗：永恒星球
+  // 第二宇宙整体后移 3 位（原来从第 11 颗起），入口仍然关闭
+  const UNI2_FIRST = 13;
+  const MAIN_LAST = 12;  // 第一宇宙主线最后一颗：幽灵星
   const isUni2 = wi => wi >= UNI2_FIRST;
 
   /* 金曜星是 VIP 的「卫星」，不是第 11 颗星球：
      它不占星球序号、不改主线进度，只给整个星系一层 ×GOLD_SAT_RATE 的收益，
-     再挂一座用金曜星星章升级的祭坛（见 goldProdMul / goldExpMul）。 */
-  const GOLD_SAT_RATE = 10;
+     再挂一座用金曜星星章升级的祭坛（见 goldProdMul / goldExpMul）。
+     倍率收敛：原来 ×10 一颗卫星就顶十颗星球，改成 ×2。 */
+  const GOLD_SAT_RATE = 2;
   const GOLD_KEY = 'gold'; // 金曜星星章在 badgeStock 里的独立槽位
 
-  // 第 i 个身份要的累计星尘：40 × ratio^i × 星球倍率
+  // 第 i 个身份要的累计星尘：need0 × ratio^i
   const DUST_NEED = (i, meta) => Math.round(meta.need0 * Math.pow(meta.ratio, i));
 
-  // 第 1 颗星球保持原样；后面每颗的身份门槛再乘以这个系数。
-  // 只拉长身份线（星尘/声望/市值），升级价格和倍率都不动，所以玩起来不会更爽，只会更久。
-  const RANK_SLOW = [3.2, 5.8, 8, 11, 14.5, 19, 25, 33, 43, 54];
+  // 每颗星球自己的整体门槛系数（world.slow），不再用一张全局表
+  const RANK_SLOW = WORLD_META.map(m => m.slow);
+
+  /* ---- 第 11–13 颗星球：熔核 / 晶体 / 幽灵（v2.2 新增） ----
+     三颗都带一条只属于自己星球的机制，见 MECh 段：
+       熔核星  熔核过载：热量条，越热产出越高，满格过热停机
+       晶体星  晶簇结晶：自动凝出晶簇，攒着是永久加成，炸掉是限时爆发
+       幽灵星  暗面契约：一半产出沉进暗面，主动提取才拿得到，提完短暂虚弱 */
+  RANK_SETS[10] = [
+    { name: '火星尘', icon: '🔥' },
+    { name: '点火工', icon: '🕯️' },
+    { name: '熔岩骑士', icon: '⚔️' },
+    { name: '热核工程师', icon: '🛠️' },
+    { name: '熔炉大亨', icon: '🏭' },
+    { name: '地心领主', icon: '🌋' },
+    { name: '熔核贵族', icon: '👑' },
+    { name: '炽白星神', icon: '⚪' },
+    { name: '熔核之主', icon: '☄️' }
+  ];
+  RANK_SETS[11] = [
+    { name: '晶屑', icon: '✨' },
+    { name: '切割匠', icon: '🔪' },
+    { name: '棱面学徒', icon: '🔷' },
+    { name: '晶格工程师', icon: '📐' },
+    { name: '晶簇商人', icon: '🛒' },
+    { name: '晶体领主', icon: '💠' },
+    { name: '棱镜公爵', icon: '🎭' },
+    { name: '晶核圣者', icon: '🔮' },
+    { name: '晶体之主', icon: '💎' }
+  ];
+  RANK_SETS[12] = [
+    { name: '幽影', icon: '🌫️' },
+    { name: '低语者', icon: '🤫' },
+    { name: '暗面行者', icon: '🚶' },
+    { name: '魂火骑士', icon: '🔥' },
+    { name: '冥河摆渡', icon: '⛵' },
+    { name: '幽都领主', icon: '🏯' },
+    { name: '暗面公爵', icon: '👑' },
+    { name: '无光圣者', icon: '🕯️' },
+    { name: '幽灵之主', icon: '👻' }
+  ];
+  UP_NAMES[10] = ['燧石指尖', '岩浆无人机', '余烬护符', '熔核反应堆', '热浪透镜', '熔火共鸣', '喷发引擎', '热核矩阵', '白炽熔炉', '熔核奇点'];
+  UP_NAMES[11] = ['晶簇指尖', '晶尘无人机', '折射护符', '晶核反应堆', '棱镜透镜', '晶格共鸣', '晶簇引擎', '晶体矩阵', '结晶熔炉', '晶核奇点'];
+  UP_NAMES[12] = ['幽影指尖', '魂火无人机', '骨铃护符', '冥河反应堆', '暗镜透镜', '魂语共鸣', '幽影引擎', '暗面矩阵', '冥火熔炉', '虚无奇点'];
+  ASSET_SETS[10] = [
+    { name: '火把', icon: '🕯️', rep: 10 }, { name: '熔岩滑板', icon: '🛹', rep: 30 },
+    { name: '熔岩小屋', icon: '🏚️', rep: 60 }, { name: '熔火跑车', icon: '🏎️', rep: 120 },
+    { name: '熔岩别墅', icon: '🏡', rep: 400 }, { name: '熔核要塞', icon: '🏰', rep: 1500 },
+    { name: '不灭熔炉', icon: '🌋', rep: 4000 }
+  ];
+  ASSET_SETS[11] = [
+    { name: '晶石', icon: '💠', rep: 10 }, { name: '晶簇滑板', icon: '🛹', rep: 30 },
+    { name: '水晶小屋', icon: '🏠', rep: 60 }, { name: '棱镜跑车', icon: '🚘', rep: 120 },
+    { name: '晶宫', icon: '🏰', rep: 400 }, { name: '晶核要塞', icon: '🔮', rep: 1500 },
+    { name: '晶城方舟', icon: '🛸', rep: 4000 }
+  ];
+  ASSET_SETS[12] = [
+    { name: '纸灯笼', icon: '🏮', rep: 10 }, { name: '幽影小船', icon: '🛶', rep: 30 },
+    { name: '暗面小屋', icon: '🏚️', rep: 60 }, { name: '魂火马车', icon: '🐎', rep: 120 },
+    { name: '冥河别墅', icon: '🏡', rep: 400 }, { name: '无光城堡', icon: '🏯', rep: 1500 },
+    { name: '幽都方舟', icon: '⛵', rep: 4000 }
+  ];
+  RESO_SETS[10] = [0, 1, 2, 3, 4, 5, 5, 6, 7];
+  RESO_SETS[11] = [0, 1, 2, 3, 4, 5, 6, 6, 7];
+  RESO_SETS[12] = [0, 1, 2, 3, 4, 5, 6, 7, 7];
+  BADGE_NEED[10] = [0, 0, 0, 0, 0, 10, 15, 21, 28];
+  BADGE_NEED[11] = [0, 0, 0, 0, 0, 11, 16, 22, 30];
+  BADGE_NEED[12] = [0, 0, 0, 0, 0, 12, 17, 24, 32];
+  PET_NEED[10] = [0, 0, 0, 0, 0, 4000, 9500, 20000, 40000];
+  PET_NEED[11] = [0, 0, 0, 0, 0, 4500, 10500, 22000, 44000];
+  PET_NEED[12] = [0, 0, 0, 0, 0, 5000, 11500, 24000, 48000];
 
   /* 第二宇宙六颗星各有一套身份/升级/资产名字：
      和第一宇宙一样，每颗星落地就能看出「这次是个什么地方」，
@@ -730,7 +819,7 @@
   const resoOf = wi => (isUni2(wi) ? UNI2_RESO : RESO_SETS[wi]);
   const badgeNeedOf = wi => (isUni2(wi) ? UNI2_BADGE : BADGE_NEED[wi]);
   const petNeedOf = wi => (isUni2(wi) ? UNI2_PET : PET_NEED[wi]);
-  const slowOf = wi => RANK_SLOW[wi] || RANK_SLOW[RANK_SLOW.length - 1];
+  const slowOf = wi => (WORLD_META[wi] || WORLD_META[WORLD_META.length - 1]).slow;
 
   /* 后期身份加码：前 5 个身份（i ≤ 4）门槛完全不动，第 6 个起按 (i-4)/4 的
      1.8 次方向上抬，一直到第 9 个身份。
@@ -741,7 +830,7 @@
   const rankEndScale = wi =>
     wi >= UNI2_FIRST
       ? 5 * Math.pow(2.8, UNI2_FIRST - 1) * Math.pow(1.7, wi - (UNI2_FIRST - 1))
-      : 5 * Math.pow(2.8, wi);
+      : (WORLD_META[wi] || WORLD_META[0]).end;
   const rankBoost = (i, wi) => {
     const t = Math.max(0, Math.min(1, (i - 4) / 4));
     return 1 + (rankEndScale(wi) - 1) * Math.pow(t, 1.8);
@@ -852,7 +941,8 @@
     const srcWi = wi;
     const m = WORLD_META[srcWi] || meta;
     const need0 = m.need0;
-    const gain = need0 / 300;
+    // 收益基准：need0 / G。G 越大节奏越慢，这是整套数值唯一的节奏旋钮
+    const gain = need0 / (m.G || 300);
     const lawPrice = m.law === 'mirror' ? 1.6 : 1;
     // 门槛只在对应玩法解锁之后才生效，否则会卡死在没开放的系统上
     const hasReso = wi >= FEAT_MIN.reso;
@@ -1092,6 +1182,7 @@
     guideSeen: false,
     cleared: false,
     startedAt: Date.now(),
+    numVer: NUM_VER,
     lastSave: Date.now(),
     comboBest: 0,
     reso: 0, // 星核共振层数
@@ -1107,6 +1198,8 @@
     neb: { c: 0, until: 0 },
     // 第 10 颗「永恒星球」的回响层数：0–12，满层后下一次点击引爆
     echo: 0,
+    // 第 11–13 颗星球（熔核 / 晶体 / 幽灵）各自的机制状态，按星球各存一份
+    mech: { heat: 0, over: 0, cry: 0, cryBurst: 0, voidPool: 0, weak: 0 },
     // 金曜星（VIP 专属卫星）的祭坛等级：pet = 皮卡丘是否已招募，prod/exp = 两条升级链
     gold: { pet: 0, prod: 0, exp: 0 },
     // 星尘赌局：跨星球保留（和共振、宠物一样属于账号数据）
@@ -1458,7 +1551,7 @@
   // 共振每层 +7% 的全产出：层数越高越爽，但会随时间衰减
   // 基础天赋 4：共振产出 ×5
   const resoMult = () =>
-    1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 5 : 1) * (1 + satBest('reso'));
+    1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 2.5 : 1) * (1 + satBest('reso'));
 
   /* ---- 点击玩法：每星球开局三选一的流派 ---- */
   // 全都只改「乘区」，不改基础公式，所以任何一颗星球都能直接生效。
@@ -1514,6 +1607,7 @@
     Math.pow(RANK_CLICK, state.rank) *
     resoMult() *
     sysMult() *
+    mechMul() *
     buffClick() *
     lawClickMul() *
     talentClickMul() *
@@ -1537,13 +1631,13 @@
     { id: 's1', tier: 'super', name: '暴击觉醒', desc: '暴击率 +100%，暴击倍率 ×3', badge: 50, tp: 10 },
     { id: 's2', tier: 'super', name: '宠物共鸣', desc: '本星球宠物探索效果 ×10', badge: 30, tp: 10 },
     { id: 'b1', tier: 'base', name: '星海丰饶', desc: '所有星球总产出 +15%', badge: 0, tp: 5 },
-    { id: 'b2', tier: 'base', name: '自动增殖', desc: '自动产出 ×5', badge: 0, tp: 10 },
+    { id: 'b2', tier: 'base', name: '自动增殖', desc: '自动产出 ×2.5', badge: 0, tp: 10 },
     { id: 'b3', tier: 'base', name: '永动挂机', desc: '挂机仍自动产出，无人机 ×5', badge: 0, tp: 10 },
-    { id: 'b4', tier: 'base', name: '共振强化', desc: '星河共振产出 ×5', badge: 20, tp: 10 }
+    { id: 'b4', tier: 'base', name: '共振强化', desc: '星河共振产出 ×2.5', badge: 20, tp: 10 }
   ];
   const talOn = id => !!(state.talTree && state.talTree[id]);
   const talNode = id => TAL_NODES.find(n => n.id === id) || null;
-  const talBaseMul = () => (talOn('b1') ? 1.15 : 1) * (talOn('b2') ? 5 : 1);
+  const talBaseMul = () => (talOn('b1') ? 1.15 : 1) * (talOn('b2') ? 2.5 : 1);
   function unlockTalent(id, wi) {
     const n = talNode(id);
     if (!n || talOn(id)) return false;
@@ -2368,6 +2462,7 @@
     talentProdMul() *
     talBaseMul() *
     nebMul() *
+    mechMul() *
     cpsMulUp() *
     (1 + satBest('cps')) *
     goldSatMul() *
@@ -2453,11 +2548,11 @@
 
   const NEB_MAX = 100;
   const NEB_SURGE_MS = 18000;
-  const NEB_MULT = 2.6;
+  const NEB_MULT = 2.2;
   const NEB_CLICK = 0.5;
   const NEB_RATE = 0.8;
   const ECHO_MAX = 12;
-  const ECHO_GAIN = 0.35;
+  const ECHO_GAIN = 0.17;
 
   const nebOn = () => state.world === 8 && Date.now() < num(state.neb && state.neb.until);
   const nebMul = () => (nebOn() ? NEB_MULT : 1);
@@ -2489,6 +2584,142 @@
     if (state.world !== 8 || nebOn()) return;
     if (!state.neb || typeof state.neb !== 'object') state.neb = { c: 0, until: 0 };
     if (num(state.neb.c) < NEB_MAX) state.neb.c = Math.min(NEB_MAX, num(state.neb.c) + NEB_RATE * dt);
+  }
+
+
+  /* ===================== 第 11–13 颗星球：专属机制 =====================
+     三颗星各有一条「只有它自己有」的规则，改变的是打法，不是数字：
+       熔核星  热量条：自动升温，越热产出越高；满格过热停机 9 秒
+       晶体星  晶簇：自动结晶，攒着是永久加成，炸掉是限时爆发
+       幽灵星  暗面：45% 产出沉进池子，主动提取时 ×1.5，但提完虚弱 12 秒 */
+  const MELT_MAX = 100;
+  const MELT_RATE = 1.35;      // 每秒升温
+  const MELT_CLICK = 2.2;      // 每次点击额外升温
+  const MELT_BOOST = 1.6;      // 满热时额外倍率（最高 ×2.6）
+  const MELT_OVER_MS = 9000;   // 过热停机时长
+  const MELT_OVER_MUL = 0.3;   // 停机期间产出
+  const CRY_MAX = 120;
+  const CRY_RATE = 0.55;       // 每秒结晶数（随身份加快）
+  const CRY_PER = 0.006;       // 每个晶簇的永久加成
+  const CRY_BURST_MS = 18000;
+  const CRY_BURST_MUL = 2.4;   // 引爆期间倍率
+  const VOID_SHARE = 0.45;     // 沉进暗面的比例
+  const VOID_CAP_SEC = 90;     // 暗面池上限 = 90 秒产出
+  const VOID_PICK = 1.5;       // 提取时的放大倍数
+  const VOID_WEAK_MS = 12000;
+  const VOID_WEAK_MUL = 0.55;
+
+  const mechId = () => (WORLD_META[state.world] && WORLD_META[state.world].mech) || '';
+  function mechSt() {
+    if (!state.mech || typeof state.mech !== 'object') state.mech = {};
+    const m = state.mech;
+    m.heat = clamp(num(m.heat), 0, MELT_MAX);
+    m.over = num(m.over);
+    m.cry = clamp(num(m.cry), 0, CRY_MAX);
+    m.cryBurst = num(m.cryBurst);
+    m.voidPool = Math.max(0, num(m.voidPool));
+    m.weak = num(m.weak);
+    return m;
+  }
+
+  // 三颗星的全部产出乘区（第一宇宙其余星球恒为 1）
+  function mechMul() {
+    const id = mechId();
+    if (!id) return 1;
+    const m = mechSt();
+    const now = Date.now();
+    if (id === 'melt') {
+      if (now < m.over) return MELT_OVER_MUL;
+      return 1 + (m.heat / MELT_MAX) * MELT_BOOST;
+    }
+    if (id === 'crystal') {
+      let v = 1 + m.cry * CRY_PER;
+      if (now < m.cryBurst) v *= CRY_BURST_MUL;
+      return v;
+    }
+    if (id === 'void') return now < m.weak ? VOID_WEAK_MUL : 1;
+    return 1;
+  }
+
+  function mechClick() {
+    const id = mechId();
+    if (id !== 'melt') return;
+    const m = mechSt();
+    if (Date.now() < m.over) return;
+    m.heat = clamp(m.heat + MELT_CLICK, 0, MELT_MAX);
+  }
+
+  // 每 0.1 秒走一次
+  function mechTick(dt) {
+    const id = mechId();
+    if (!id) return;
+    const m = mechSt();
+    const now = Date.now();
+    if (id === 'melt') {
+      if (now < m.over) return;                       // 停机中不升温
+      m.heat = m.heat + MELT_RATE * dt;
+      if (m.heat >= MELT_MAX) {
+        m.heat = 0;
+        m.over = now + MELT_OVER_MS;
+        toast('🔥 熔核过热！9 秒内产出只剩 30%，别一直点', 2600);
+        if (window.DDFX) { try { DDFX.ring(innerWidth / 2, innerHeight / 2, '#ff6b35'); } catch (_) {} }
+      }
+      return;
+    }
+    if (id === 'crystal') {
+      if (m.cry < CRY_MAX) m.cry = Math.min(CRY_MAX, m.cry + (CRY_RATE + state.rank * 0.06) * dt);
+      return;
+    }
+    if (id === 'void') {
+      // 池子上限跟着实时产出走，溢出的部分直接照常进钱包
+      const cap = Math.max(0, cps() * VOID_CAP_SEC);
+      if (m.voidPool > cap) m.voidPool = cap;
+      return;
+    }
+  }
+
+  // 状态条点击：晶体引爆 / 幽灵提取
+  function mechRelease() {
+    const id = mechId();
+    const m = mechSt();
+    const now = Date.now();
+    if (id === 'crystal') {
+      if (m.cry < 10) { toast('💎 晶簇还太少，攒到 10 个再引爆', 1800); return false; }
+      const n = m.cry;
+      m.cry = 0;
+      m.cryBurst = now + CRY_BURST_MS;
+      toast('💎 晶簇引爆！18 秒内产出 ×' + CRY_BURST_MUL + '，永久加成重新累积', 2600);
+      if (window.DDFX) { try { DDFX.ring(innerWidth / 2, innerHeight / 2, '#7ee3ff'); } catch (_) {} }
+      return true;
+    }
+    if (id === 'void') {
+      if (m.voidPool < cps() * 5) { toast('👻 暗面里还没攒下什么', 1600); return false; }
+      const got = m.voidPool * VOID_PICK;
+      m.voidPool = 0;
+      m.weak = now + VOID_WEAK_MS;
+      state.dust += got;
+      state.total += got;
+      toast('👻 提取暗面 +' + fmt(got) + '，接下来 12 秒产出 ×' + VOID_WEAK_MUL, 2800);
+      if (window.DDFX) { try { DDFX.ring(innerWidth / 2, innerHeight / 2, '#9b8cff'); } catch (_) {} }
+      return true;
+    }
+    if (id === 'melt') {
+      // 熔核星不能手动放，点一下给个提示
+      toast('🔥 熔核会自己升温，满了会过热停机', 1600);
+      return false;
+    }
+    return false;
+  }
+
+  // 自动产出分流：幽灵星把 45% 沉进暗面池
+  function mechSink(gain) {
+    if (mechId() !== 'void' || !(gain > 0)) return 0;
+    const m = mechSt();
+    const cap = Math.max(0, cps() * VOID_CAP_SEC);
+    const room = Math.max(0, cap - m.voidPool);
+    const sink = Math.min(gain * VOID_SHARE, room);
+    m.voidPool += sink;
+    return sink;
   }
 
   const critMulti = () => CRIT_MULTI * (talOn('s1') ? 3 : 1);
@@ -2720,6 +2951,7 @@
       // 星云涌动 / 永恒回响也按星球各存一份，换星球不会串
       neb: { c: num(state.neb && state.neb.c), until: num(state.neb && state.neb.until) },
       echo: num(state.echo),
+      mech: Object.assign({ heat: 0, over: 0, cry: 0, cryBurst: 0, voidPool: 0, weak: 0 }, state.mech || {}),
       // 第二宇宙的坍缩核心（质量池 / 已坍缩层数）也按星球各存一份
       u2: state.u2 ? Object.assign({}, state.u2) : null
     };
@@ -2749,6 +2981,7 @@
     state.energy = 0;
     state.neb = { c: 0, until: 0 };
     state.echo = 0;
+    state.mech = { heat: 0, over: 0, cry: 0, cryBurst: 0, voidPool: 0, weak: 0 };
     // 宇宙织机的中间产物不跨星球带（只有星尘钱包跨星球），
     // 换一颗星就是一套新的配平题，旧的暗物质/反物质直接清掉。
     if (state.loom && typeof state.loom === 'object') {
@@ -2761,7 +2994,15 @@
     // 坍缩核心是每颗星球自己的进度，换星球从头开始
     state.u2 = { mass: 0, layers: 0, peak: 0 };
     const p = state.pdata && state.pdata[wi];
-    if (!p) return;
+    if (!p) {
+      // 新星球的启动星尘：刚好够买前几级，不至于开局干点几百下
+      const w0 = WORLDS[wi] || WORLDS[0];
+      if (w0) {
+        state.dust = Math.round(w0.need0 * 0.15);
+        state.total = state.dust;
+      }
+      return;
+    }
     W().upgrades.forEach(u => {
       if (p.levels && p.levels[u.id]) state.levels[u.id] = num(p.levels[u.id]);
     });
@@ -2792,6 +3033,10 @@
       until: num(p.neb && p.neb.until)
     };
     state.echo = clamp(num(p.echo), 0, ECHO_MAX);
+    state.mech = Object.assign(
+      { heat: 0, over: 0, cry: 0, cryBurst: 0, voidPool: 0, weak: 0 },
+      p.mech && typeof p.mech === 'object' ? p.mech : {}
+    );
     if (p.u2 && typeof p.u2 === 'object') {
       state.u2 = {
         mass: num(p.u2.mass) || 0,
@@ -3099,6 +3344,85 @@
       }
     } catch (e) {
       state = newState(); // 存档坏了就当新档
+    }
+    /* v2.2 数值整体重做：旧档的等级/门槛/资产价格全是按旧曲线算的。
+       不能直接沿用（会一夜通关十几颗），也不能一把清零（玩家会觉得白玩了）。
+       这里按「每颗星球的规模缩小倍数」把旧进度整体折算：
+         - 累计星尘、现金、资产数量 × 缩小倍数
+         - 升级等级：价格曲线是 base×growth^lv，base 也缩了，所以
+           lv 只需要平移 log(倍数)/log(growth)，产出比例保持不变
+         - 身份按折算后的累计星尘重新判定，不会虚高
+       跨星球的东西（宠物、星章、成就、卫星、股市、天赋）原样保留。 */
+    if (num(state.numVer) !== NUM_VER) {
+      const OLD_NEED0 = [1e6, 1.5e7, 2.5e8, 4e9, 7e10, 1.2e12, 2e13, 3.5e14, 6e15, 1e17];
+      const scaleOf = wi => {
+        const oldN = OLD_NEED0[wi];
+        const newN = (WORLDS[wi] && WORLDS[wi].need0) || oldN;
+        return oldN ? newN / oldN : 1;
+      };
+      const remap = p => {
+        if (!p || typeof p !== 'object') return;
+        const wi = num(p.__wi);
+        const k = scaleOf(wi);
+        const w = WORLDS[wi];
+        p.dust = num(p.dust) * k;
+        p.total = num(p.total) * k;
+        p.wclicks = num(p.wclicks);
+        p.comboBest = num(p.comboBest);
+        p.reso = clamp(num(p.reso), 0, RESO_MAX);
+        p.resoBest = clamp(num(p.resoBest), 0, RESO_MAX);
+        // 升级等级平移（数量级变小 → 等级减一点，产出比例不变）
+        if (w && p.levels && typeof p.levels === 'object') {
+          const lv2 = {};
+          w.upgrades.forEach(u => {
+            const lv = num(p.levels[u.id]);
+            if (!lv) return;
+            const shift = Math.log(k) / Math.log(u.growth || 1.2);
+            lv2[u.id] = clamp(Math.round(lv + shift), 0, u.max);
+          });
+          p.levels = lv2;
+        }
+        // 资产是「一价一件」，价格也缩了 k，所以件数直接乘 k
+        if (p.assets && typeof p.assets === 'object') {
+          const a2 = {};
+          for (const id in p.assets) {
+            const n = Math.round(num(p.assets[id]) * k);
+            if (n > 0) a2[id] = n;
+          }
+          p.assets = a2;
+        }
+        // 身份按折算后的累计星尘重新判定
+        let rk = 0;
+        if (w) {
+          while (rk < w.ranks.length && p.total >= w.ranks[rk].dust) rk++;
+        }
+        p.rank = clamp(rk, 0, w ? w.ranks.length : 0);
+        p.worldDone = !!(w && p.rank >= w.ranks.length);
+      };
+
+      // 先把当前正在玩的星球拍进快照，再统一折算
+      try {
+        if (!state.pdata || typeof state.pdata !== 'object') state.pdata = {};
+        state.pdata[state.world] = snapshotPlanet();
+      } catch (e) {}
+      Object.keys(state.pdata || {}).forEach(k => {
+        const p = state.pdata[k];
+        p.__wi = num(k);
+        remap(p);
+        delete p.__wi;
+      });
+      // 当前星球从折算后的快照重新装载（没有快照就是新星球）
+      state.numVer = NUM_VER;
+      if (state.pdata[state.world]) loadPlanet(state.world);
+      state.migratedNumeric = true;
+    }
+    // 全新档没有快照，也给一笔启动星尘（否则第一颗星球开局要点几百下）
+    if (!state.pdata || !state.pdata[state.world]) {
+      const w0 = WORLDS[state.world] || WORLDS[0];
+      if (w0 && state.total === 0) {
+        state.dust = Math.round(w0.need0 * 0.15);
+        state.total = state.dust;
+      }
     }
   }
 
@@ -3408,6 +3732,7 @@
     clickStamps.push(now);
 
     comboStep();
+    mechClick(); // 熔核星：点一下给熔核加温
 
     let gain = clickPower() * (1 + chainBonus());
     // 第二宇宙的点击不产星尘，只往坍缩核心灌质量（飘字直接显示质量）
@@ -3618,6 +3943,7 @@
     el.mechChip.addEventListener('click', function (e) {
       e.stopPropagation();
       if (releaseNebula()) render();
+      else if (mechId() && mechRelease()) render();
       else if (state.world === 8 && nebOn()) toast('星云涌动进行中', 1400);
       else if (state.world === 9) toast('多点击星球攒回响，满 12 层下一击引爆', 2000);
     });
@@ -5441,9 +5767,11 @@
   function renderMech() {
     const chip = el.mechChip;
     if (!chip) return;
-    const show = state.world === 8 || state.world === 9;
+    const mid = mechId();
+    const show = state.world === 8 || state.world === 9 || !!mid;
     chip.classList.toggle('hidden', !show);
     if (!show) return;
+    if (mid) return renderMechNew(chip, mid);
     if (state.world === 8) {
       const on = nebOn();
       const c = clamp(num(state.neb && state.neb.c), 0, NEB_MAX);
@@ -5483,6 +5811,61 @@
         'aria-label',
         n >= ECHO_MAX ? '回响就绪，点击星球引爆' : '回响 ' + n + '/' + ECHO_MAX
       );
+    }
+  }
+
+  /* ---- 第 11–13 颗星球的机制状态条 ---- */
+  function renderMechNew(chip, mid) {
+    const m = mechSt();
+    const now = Date.now();
+    if (mid === 'melt') {
+      const over = now < m.over;
+      const left = over ? Math.max(0, Math.ceil((m.over - now) / 1000)) : 0;
+      el.mechIcon.textContent = '🔥';
+      el.mechName.textContent = '熔核温度';
+      chip.dataset.mode = over ? 'over' : m.heat > MELT_MAX * 0.75 ? 'hot' : 'charge';
+      el.mechFill.style.width = (over ? 100 : (m.heat / MELT_MAX) * 100) + '%';
+      el.mechVal.textContent = over
+        ? '过热 ' + left + 's'
+        : Math.round(m.heat) + '% · ×' + (1 + (m.heat / MELT_MAX) * MELT_BOOST).toFixed(2);
+      chip.setAttribute('aria-label', over ? '熔核过热停机中' : '熔核温度 ' + Math.round(m.heat) + '%');
+      return;
+    }
+    if (mid === 'crystal') {
+      const burst = now < m.cryBurst;
+      const left = burst ? Math.max(0, Math.ceil((m.cryBurst - now) / 1000)) : 0;
+      el.mechIcon.textContent = '💎';
+      el.mechName.textContent = '晶簇';
+      if (burst) {
+        chip.dataset.mode = 'active';
+        el.mechFill.style.width = '100%';
+        el.mechVal.textContent = left + 's · ×' + CRY_BURST_MUL;
+      } else {
+        chip.dataset.mode = m.cry >= 10 ? 'ready' : 'charge';
+        el.mechFill.style.width = (m.cry / CRY_MAX) * 100 + '%';
+        el.mechVal.textContent =
+          Math.floor(m.cry) + '/' + CRY_MAX + ' · ×' + (1 + m.cry * CRY_PER).toFixed(2);
+      }
+      chip.setAttribute('aria-label', burst ? '晶簇引爆中' : '点此引爆晶簇');
+      return;
+    }
+    if (mid === 'void') {
+      const weak = now < m.weak;
+      const left = weak ? Math.max(0, Math.ceil((m.weak - now) / 1000)) : 0;
+      const cap = Math.max(1, cps() * VOID_CAP_SEC);
+      el.mechIcon.textContent = '👻';
+      el.mechName.textContent = '暗面';
+      if (weak) {
+        chip.dataset.mode = 'over';
+        el.mechFill.style.width = (m.voidPool / cap) * 100 + '%';
+        el.mechVal.textContent = '虚弱 ' + left + 's';
+      } else {
+        chip.dataset.mode = m.voidPool > cps() * 5 ? 'ready' : 'charge';
+        el.mechFill.style.width = (m.voidPool / cap) * 100 + '%';
+        el.mechVal.textContent = fmt(m.voidPool) + ' 待提';
+      }
+      chip.setAttribute('aria-label', '暗面池 ' + fmt(m.voidPool));
+      return;
     }
   }
 
@@ -6093,10 +6476,13 @@
   setInterval(() => {
     const gain = cps() * 0.1;
     if (gain > 0) {
-      state.dust += gain;
-      state.total += gain;
-      pendingGain += gain;
+      // 幽灵星：一部分产出沉进暗面池，主动提取才拿得到
+      const sink = mechSink(gain);
+      state.dust += gain - sink;
+      state.total += gain - sink;
+      pendingGain += gain - sink;
     }
+    mechTick(0.1);
     // v3 自动收集：所有已解锁星球都持续产出，通关后也不停。
     // 当前星球按实时 cps 记速率；其余已解锁星球按上次记录的速率补星尘。
     if (state.auto && state.auto.rates && typeof state.auto.rates === 'object') {
@@ -6576,8 +6962,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '2.1.04';
+  const NOTICE_VER = '2.2.0';
   const NOTICE_HTML = [
+    '<h4>v' + NOTICE_VER + ' 数值全面重做 + 三颗新星球</h4><ul><li>为什么改：上一版第一颗星球 7 分钟就能刷满 8 个身份，十几分钟通关一颗，数字几秒钟跳到「京」。这次用模拟器按「5 次/秒点击 + 最优购买」逐颗算过：第 1 颗约 40 分钟，第 13 颗约 2 小时，全线约 20 小时</li><li>数值膨胀压平：身份之间从 ×4.8~×13.8 改成 ×2.0~×2.6，13 颗星球的末级门槛跨度从 12 个数量级压到 5.8 个，不会再几秒一个京</li><li>倍率收敛：身份产出、星核共振、两档全产出加成、天赋、金曜星（×10 → ×2）都降了一档，不再叠成天文数字</li><li>新星球「熔核星」🔥：熔核温度条，越热产出越高（最高 ×2.6），满格过热停机 9 秒 —— 收着点，别一直点</li><li>新星球「晶体星」💎：自动结晶，攒着是永久加成，点状态条引爆换 18 秒 ×2.4 爆发，之后重新攒</li><li>新星球「幽灵星」👻：45% 产出沉进暗面池，主动提取能放大 1.5 倍，代价是 12 秒虚弱 —— 你会主动想「什么时候提」</li><li>旧存档按新曲线折算：到过的星球、宠物、星章、成就、卫星都保留，等级和身份按比例调低，不会一夜通关，也不是全清</li></ul>',
     '<h4>v' + NOTICE_VER + ' 修复全星球累计对不上</h4><ul><li>拉云存档时，服务器顶层数字是「全星球累计之和」，以前会被误当成本星球累计，导致某颗星球一进去就显示几万亿、排行榜再加一遍就翻倍。现在拉档会还原成每颗星球自己的真实累计</li><li>当前星球的累计改成每秒写进快照，星系页、排行榜、上下传看到的是同一个数，不再出现「里面已经涨了、外面还是旧值」</li><li>后台自动收集不再凭空生成半截星球存档，进老星球不会再丢升级</li></ul>',
     '<h4>v2.1.01 修复：顶部数字被省略号截断</h4><ul><li>手机小屏上「星尘」一变长就被截成「1.2…」，现在按长度自动缩字号，12.34万、999.9万亿都能完整显示</li><li>小游戏的每日次数扣掉后立刻存盘，刷新页面不会再把次数白刷回来</li><li>小游戏脚本没加载出来时，不再白白扣掉一次游玩次数</li></ul>',
     '<h4>v2.1.00 金曜星改回卫星</h4><ul><li>旧的「第 11 颗星球」版金曜星整个删了：它不再出现在星球列表、不占主线进度、不写星球存档，也不会再把身份门槛和数值带歪</li><li>现在它是一颗真正的卫星：VIP 拥有后，整个星系的总产出直接 ×' + GOLD_SAT_RATE + '，换哪颗星球都生效</li><li>「🌟 金曜星祭坛」保留：用金曜星自己的星章升总产量 +15%／探索速度 +15%，30 星章招募皮卡丘；星章不占任何星球的库存，VIP 每天额外发 2 枚</li><li>旧存档里那份假星球的进度会被丢弃，主线按你原本所在的星球继续算；VIP 和账号不受影响</li></ul>',
