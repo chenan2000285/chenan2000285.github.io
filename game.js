@@ -532,17 +532,19 @@
   };
 
   const WORLD_META = [
-    // v4 大幅上调：起点 ×3，每级门槛倍率 +0.9（后期难度成倍增加）
-    { name: '月亮', emoji: '🌕', need0: 900, ratio: 4.12 },
-    { name: '地球', emoji: '🌍', need0: 2100, ratio: 4.64 },
-    { name: '土星', emoji: '🪐', need0: 4800, ratio: 5.14 },
-    { name: '太阳', emoji: '☀️', need0: 10800, ratio: 5.6 },
-    { name: '中子星', emoji: '💫', need0: 24000, ratio: 6.0 },
-    { name: '黑洞', emoji: '🕳️', need0: 54000, ratio: 6.35 },
-    { name: '曜金星球', emoji: '💰', need0: 120000, ratio: 6.6 },
-    { name: '终焉星球', emoji: '♾️', need0: 270000, ratio: 6.95 },
-    { name: '星云星球', emoji: '🌫️', need0: 620000, ratio: 7.2 },
-    { name: '永恒星球', emoji: '💫', need0: 1400000, ratio: 7.55 }
+    // v5 全面上调：起点 ×1111，每颗星球自己再 ×15~×17，
+    // 星球之间的财富规模拉开到 11 个数量级（月亮百万级 → 永恒 1 京级）。
+    // ratio 也一起抬，且越往后越大，后期身份门槛涨得比前期狠。
+    { name: '月亮', emoji: '🌕', need0: 1000000, ratio: 4.5 },
+    { name: '地球', emoji: '🌍', need0: 15000000, ratio: 5.1 },
+    { name: '土星', emoji: '🪐', need0: 250000000, ratio: 5.8 },
+    { name: '太阳', emoji: '☀️', need0: 4000000000, ratio: 6.5 },
+    { name: '中子星', emoji: '💫', need0: 70000000000, ratio: 7.3 },
+    { name: '黑洞', emoji: '🕳️', need0: 1200000000000, ratio: 8.2 },
+    { name: '曜金星球', emoji: '💰', need0: 20000000000000, ratio: 9.2 },
+    { name: '终焉星球', emoji: '♾️', need0: 350000000000000, ratio: 10.2 },
+    { name: '星云星球', emoji: '🌫️', need0: 6000000000000000, ratio: 11.0 },
+    { name: '永恒星球', emoji: '💫', need0: 100000000000000000, ratio: 11.8 }
   ];
   // 第二宇宙入口已关闭，这里只留一道分界余量（金曜星已改为卫星，不占星球序号）
   const UNI2_FIRST = 11;
@@ -560,7 +562,7 @@
 
   // 第 1 颗星球保持原样；后面每颗的身份门槛再乘以这个系数。
   // 只拉长身份线（星尘/声望/市值），升级价格和倍率都不动，所以玩起来不会更爽，只会更久。
-  const RANK_SLOW = [2.5, 4.5, 5.625, 7, 8.75, 11, 13.75, 21.5, 27, 34, 42];
+  const RANK_SLOW = [3, 5.5, 7.5, 10, 13.5, 18, 24, 32, 42, 50, 60];
 
   /* 第二宇宙六颗星各有一套身份/升级/资产名字：
      和第一宇宙一样，每颗星落地就能看出「这次是个什么地方」，
@@ -3013,6 +3015,36 @@
       } catch (e) {}
     }
     state.accFix = 1;
+
+    // v5 数值大改（2026-12）：每颗星球的 need0 / ratio 整体上调了上千倍到几十亿倍，
+    // 旧档里的星尘远低于新门槛，不补的话玩家会「身份还在、下一样什么都买不起」。
+    // 一次性把每颗已经有身份的星球，星尘补到它当前身份对应的新门槛（只升不降），
+    // 累计也一起抬到不低于星尘，排行榜不会掉分（服务器那边只升不降）。
+    if (!d.scaleFixV5) {
+      try {
+        const bumpPlanet = (wi, rec) => {
+          const w = WORLDS[wi];
+          if (!w || !rec) return;
+          const rank = Math.max(0, Math.min(num(rec.rank) | 0, w.ranks.length));
+          if (rank <= 0) return;
+          const need = w.ranks[Math.min(rank, w.ranks.length) - 1].dust;
+          if (num(rec.dust) < need) rec.dust = need;
+          if (num(rec.total) < need) rec.total = need;
+        };
+        const pdAll = state.pdata && typeof state.pdata === 'object' ? state.pdata : null;
+        if (pdAll) for (const k in pdAll) bumpPlanet(num(k) | 0, pdAll[k]);
+        const cur = { rank: state.rank, dust: state.dust, total: state.total };
+        bumpPlanet(state.world, cur);
+        state.dust = num(cur.dust);
+        state.total = num(cur.total);
+        if (pdAll) bumpPlanet(state.world, pdAll[state.world] || (pdAll[state.world] = {}));
+        if (pdAll && pdAll[state.world]) {
+          if (num(pdAll[state.world].dust) < state.dust) pdAll[state.world].dust = state.dust;
+          if (num(pdAll[state.world].total) < state.total) pdAll[state.world].total = state.total;
+        }
+      } catch (e) {}
+    }
+    state.scaleFixV5 = 1;
   }
 
   function load() {
@@ -6515,9 +6547,10 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '2.1.01';
+  const NOTICE_VER = '2.1.02';
   const NOTICE_HTML = [
-    '<h4>v' + NOTICE_VER + ' 修复：顶部数字被省略号截断</h4><ul><li>手机小屏上「星尘」一变长就被截成「1.2…」，现在按长度自动缩字号，12.34万、999.9万亿都能完整显示</li><li>小游戏的每日次数扣掉后立刻存盘，刷新页面不会再把次数白刷回来</li><li>小游戏脚本没加载出来时，不再白白扣掉一次游玩次数</li></ul>',
+    '<h4>v' + NOTICE_VER + ' 全星球数值大幅上调</h4><ul><li>十颗星球的门槛整体抬升：月亮从 900 涨到 100 万，永恒星球从 140 万涨到 10 京，星球之间的财富规模拉开到 11 个数量级</li><li>每颗星球的成长倍率也一起加硬，越往后越难：地球不再是随便点几下就能毕业的星球</li><li>旧存档自动补偿：已经有身份的星球会把星尘补到新门槛，不会掉级；排行榜分数只升不降</li></ul>',
+    '<h4>v2.1.01 修复：顶部数字被省略号截断</h4><ul><li>手机小屏上「星尘」一变长就被截成「1.2…」，现在按长度自动缩字号，12.34万、999.9万亿都能完整显示</li><li>小游戏的每日次数扣掉后立刻存盘，刷新页面不会再把次数白刷回来</li><li>小游戏脚本没加载出来时，不再白白扣掉一次游玩次数</li></ul>',
     '<h4>v2.1.00 金曜星改回卫星</h4><ul><li>旧的「第 11 颗星球」版金曜星整个删了：它不再出现在星球列表、不占主线进度、不写星球存档，也不会再把身份门槛和数值带歪</li><li>现在它是一颗真正的卫星：VIP 拥有后，整个星系的总产出直接 ×' + GOLD_SAT_RATE + '，换哪颗星球都生效</li><li>「🌟 金曜星祭坛」保留：用金曜星自己的星章升总产量 +15%／探索速度 +15%，30 星章招募皮卡丘；星章不占任何星球的库存，VIP 每天额外发 2 枚</li><li>旧存档里那份假星球的进度会被丢弃，主线按你原本所在的星球继续算；VIP 和账号不受影响</li></ul>',
     '<h4>v5.2 修复：星球数据不再串</h4><ul><li>星尘按星球各算各的：第二颗星球赚到 90 亿，第一颗星球还是它自己的数，切来切去互不影响</li><li>探索队也按星球分开：在哪颗星球派的伙伴就只在那颗星球出门，换星球不会看到别人的队伍</li><li>探索位跟着本星球伙伴数走：只有两只伙伴就只画两个位</li><li>已通关星球的后台收入记在它自己账上，不再倒进当前星球</li></ul>',
     '<h4>会动的星系轨道</h4><p>星系总览里，已拥有的星球会沿各自轨道公转，点轨道上的星球直接进入经营。</p>',
