@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0d14" />
+    <meta name="robots" content="index,follow" />
+    <title>游戏声明 · 点点星球 · 晨安之作</title>
+    <meta name="description" content="《点点星球》的版权声明、制作信息、素材说明与免责声明。" />
+    <style>
+      :root {
+        --gold: #d8b25a;
+        --gold-soft: rgba(216, 178, 90, 0.16);
+        --ink: #e9eef7;
+        --ink-dim: #97a3b8;
+        --card: rgba(20, 26, 38, 0.72);
+        --line: rgba(168, 188, 214, 0.18);
+        --accent: #a8bcd6;
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        font-family: -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(90ch 60ch at 12% -8%, rgba(98, 120, 154, 0.36), transparent 60%),
+          radial-gradient(80ch 60ch at 92% 8%, rgba(216, 178, 90, 0.12), transparent 62%),
+          #0a0d14;
+        line-height: 1.75;
+        -webkit-font-smoothing: antialiased;
+      }
+      /* 星尘 */
+      .stars, .stars::after {
+        position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      }
+      .stars {
+        background-image:
+          radial-gradient(1px 1px at 12% 22%, rgba(255,255,255,.55), transparent),
+          radial-gradient(1px 1px at 38% 68%, rgba(255,255,255,.35), transparent),
+          radial-gradient(1.5px 1.5px at 71% 14%, rgba(216,178,90,.5), transparent),
+          radial-gradient(1px 1px at 84% 54%, rgba(255,255,255,.4), transparent),
+          radial-gradient(1px 1px at 22% 84%, rgba(255,255,255,.3), transparent),
+          radial-gradient(1.5px 1.5px at 56% 38%, rgba(255,255,255,.22), transparent);
+        animation: twinkle 7s ease-in-out infinite alternate;
+      }
+      .stars::after {
+        content: ""; left: 100%; width: 100%;
+        background-image:
+          radial-gradient(1px 1px at 30% 30%, rgba(255,255,255,.4), transparent),
+          radial-gradient(1px 1px at 66% 76%, rgba(255,255,255,.3), transparent);
+        animation: twinkle 11s ease-in-out infinite alternate-reverse;
+      }
+      @keyframes twinkle { from { opacity: .5; } to { opacity: 1; } }
+
+      main {
+        position: relative; z-index: 1;
+        width: min(46rem, 100% - 2rem);
+        margin: 0 auto;
+        padding: clamp(2.2rem, 7vw, 4.5rem) 0 4rem;
+      }
+      .brand {
+        display: inline-flex; align-items: center; gap: .5rem;
+        font-size: .78rem; letter-spacing: .22em;
+        color: var(--gold); text-transform: uppercase;
+        padding: .35rem .8rem; border-radius: 999px;
+        border: 1px solid var(--gold-soft); background: rgba(216,178,90,.06);
+      }
+      h1 {
+        margin: 1rem 0 .35rem;
+        font-size: clamp(1.9rem, 8vw, 3rem);
+        letter-spacing: .04em; line-height: 1.2;
+        background: linear-gradient(120deg, #fff5dc, var(--gold) 55%, #b7893c);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      .sub { color: var(--ink-dim); font-size: .95rem; margin: 0 0 2.2rem; }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 1.1rem;
+        padding: 1.25rem 1.3rem 1.35rem;
+        margin-bottom: 1rem;
+        backdrop-filter: blur(8px);
+      }
+      .card h2 {
+        margin: 0 0 .7rem;
+        font-size: 1rem; letter-spacing: .06em;
+        display: flex; align-items: center; gap: .5rem;
+      }
+      .card h2 .dot {
+        width: .5rem; height: .5rem; border-radius: 50%;
+        background: var(--gold); box-shadow: 0 0 10px var(--gold);
+        flex: none;
+      }
+      .card p { margin: .45rem 0; color: #cbd4e2; font-size: .95rem; }
+      .card p.dim { color: var(--ink-dim); font-size: .88rem; }
+
+      dl { margin: 0; display: grid; grid-template-columns: 6.4em 1fr; gap: .5rem .9rem; }
+      dt { color: var(--ink-dim); font-size: .88rem; }
+      dd { margin: 0; font-size: .95rem; }
+      dd strong { color: #fff3d6; font-weight: 600; }
+
+      ul { margin: .3rem 0 0; padding-left: 1.1rem; color: #cbd4e2; font-size: .95rem; }
+      li { margin: .3rem 0; }
+
+      .back {
+        display: inline-flex; align-items: center; gap: .45rem;
+        margin-top: 1.4rem; padding: .7rem 1.2rem;
+        border-radius: 999px; text-decoration: none;
+        color: #12100c; font-weight: 600; font-size: .92rem;
+        background: linear-gradient(160deg, #fff1cd, var(--gold) 55%, #b7893c);
+        box-shadow: 0 8px 24px rgba(216,178,90,.24);
+      }
+      .back:active { transform: translateY(1px); }
+
+      footer {
+        margin-top: 2.2rem; padding-top: 1.2rem;
+        border-top: 1px solid var(--line);
+        color: var(--ink-dim); font-size: .8rem;
+        display: flex; flex-wrap: wrap; gap: .4rem 1.1rem;
+        justify-content: space-between;
+      }
+      a { color: var(--accent); }
+      @media (prefers-reduced-motion: reduce) {
+        .stars, .stars::after { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stars" aria-hidden="true"></div>
+    <main>
+      <span class="brand">晨安之作 · 独立制作</span>
+      <h1>点点星球</h1>
+      <p class="sub">游戏声明 · 版权 · 制作信息</p>
+
+      <section class="card">
+        <h2><span class="dot"></span>版权归属</h2>
+        <p>《点点星球》由 <strong>晨安</strong> 独立设计、编写与维护。</p>
+        <p>游戏程序、界面设计与美术、文字内容、音效合成的著作权归作者所有，受《中华人民共和国著作权法》及相关国际公约保护。</p>
+        <p class="dim">© 2026 晨安 · 保留所有权利。</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>制作信息</h2>
+        <dl>
+          <dt>开发周期</dt>
+          <dd><strong>半个月</strong>（含数值、界面、音效与多轮测试）</dd>
+          <dt>制作成本</dt>
+          <dd>约 <strong>30 元</strong>，为个人自费投入</dd>
+          <dt>开发方式</dt>
+          <dd>纯手写 HTML / CSS / JavaScript，无游戏引擎、无框架</dd>
+          <dt>声音方案</dt>
+          <dd>全部由 Web Audio 实时合成，不依赖任何外部音频素材</dd>
+        </dl>
+        <p class="dim">单机单击即可游玩，无需注册、无需下载。</p>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>素材与第三方</h2>
+        <ul>
+          <li>音效、环境音与混响均由程序生成，不含第三方录音或音乐作品。</li>
+          <li>星球、粒子与光效为 Canvas 实时绘制，不使用外部图片素材。</li>
+          <li>未使用任何付费字体；界面文字使用系统字体。</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>数据与隐私</h2>
+        <ul>
+          <li>存档只保存在你自己的浏览器本地，不上传服务器。</li>
+          <li>不收集账号、手机号、位置等个人信息。</li>
+          <li>清除浏览器数据会导致存档丢失，请自行留意。</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2><span class="dot"></span>免责声明</h2>
+        <p>本游戏为个人娱乐作品，按「现状」提供，不承诺无缺陷或永久可用。因使用本游戏产生的任何直接或间接损失，作者不承担责任。</p>
+        <p>请勿将游戏内数值、排名与奖励用于任何形式的赌博、交易或商业承诺。</p>
+        <p class="dim">若发现漏洞、数值异常或版权问题，欢迎通过站点反馈联系作者。</p>
+      </section>
+
+      <a class="back" href="../../">← 回到游戏</a>
+
+      <footer>
+        <span>点点星球 · 晨安之作</span>
+        <span>最后更新：2026-12</span>
+      </footer>
+    </main>
+  </body>
+</html>
