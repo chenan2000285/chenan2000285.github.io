@@ -552,19 +552,19 @@
        dust8 跨度 6.1e5 倍（原来 1e12 量级），cps 跨度 2.2e5 倍。
      真实玩家还有声望/宠物/星章/机制门槛，实际会更长。 */
   const WORLD_META = [
-    { name: '月亮', emoji: '🌕', need0: 1000000, ratio: 2.0, slow: 3.2, end: 6, G: 14618 },
-    { name: '地球', emoji: '🌍', need0: 2200000, ratio: 2.05, slow: 3.45, end: 7, G: 14481 },
-    { name: '土星', emoji: '🪐', need0: 4840000, ratio: 2.1, slow: 3.7, end: 8, G: 14149 },
-    { name: '太阳', emoji: '☀️', need0: 10650000, ratio: 2.15, slow: 3.95, end: 9, G: 13730 },
-    { name: '中子星', emoji: '💫', need0: 23430000, ratio: 2.2, slow: 4.2, end: 10, G: 13409 },
-    { name: '黑洞', emoji: '🕳️', need0: 51540000, ratio: 2.25, slow: 4.45, end: 11, G: 13122 },
-    { name: '曜金星球', emoji: '💰', need0: 113380000, ratio: 2.3, slow: 4.7, end: 12, G: 12837 },
-    { name: '终焉星球', emoji: '♾️', need0: 249440000, ratio: 2.35, slow: 4.95, end: 13, G: 12537 },
-    { name: '星云星球', emoji: '🌫️', need0: 548760000, ratio: 2.4, slow: 5.2, end: 14, G: 12230 },
-    { name: '永恒星球', emoji: '💫', need0: 1207270000, ratio: 2.45, slow: 5.45, end: 15, G: 11941 },
-    { name: '熔核星', emoji: '🔥', need0: 2655990000, ratio: 2.5, slow: 5.7, end: 16, G: 11648, mech: 'melt' },
-    { name: '晶体星', emoji: '💎', need0: 5843180000, ratio: 2.55, slow: 5.95, end: 17, G: 11346, mech: 'crystal' },
-    { name: '幽灵星', emoji: '👻', need0: 12855000000, ratio: 2.6, slow: 6.2, end: 18, G: 11046, mech: 'void' }
+    { name: '月亮', emoji: '🌕', need0: 1000000, ratio: 2.0, slow: 3.2, end: 6, G: 390528 },
+    { name: '地球', emoji: '🌍', need0: 2200000, ratio: 2.05, slow: 3.45, end: 7, G: 382924 },
+    { name: '土星', emoji: '🪐', need0: 4840000, ratio: 2.1, slow: 3.7, end: 8, G: 370909 },
+    { name: '太阳', emoji: '☀️', need0: 10650000, ratio: 2.15, slow: 3.95, end: 9, G: 358258 },
+    { name: '中子星', emoji: '💫', need0: 23430000, ratio: 2.2, slow: 4.2, end: 10, G: 346452 },
+    { name: '黑洞', emoji: '🕳️', need0: 51540000, ratio: 2.25, slow: 4.45, end: 11, G: 337164 },
+    { name: '曜金星球', emoji: '💰', need0: 113380000, ratio: 2.3, slow: 4.7, end: 12, G: 327489 },
+    { name: '终焉星球', emoji: '♾️', need0: 249440000, ratio: 2.35, slow: 4.95, end: 13, G: 318248 },
+    { name: '星云星球', emoji: '🌫️', need0: 548760000, ratio: 2.4, slow: 5.2, end: 14, G: 308351 },
+    { name: '永恒星球', emoji: '💫', need0: 1207270000, ratio: 2.45, slow: 5.45, end: 15, G: 299648 },
+    { name: '熔核星', emoji: '🔥', need0: 2655990000, ratio: 2.5, slow: 5.7, end: 16, G: 303057, mech: 'melt' },
+    { name: '晶体星', emoji: '💎', need0: 5843180000, ratio: 2.55, slow: 5.95, end: 17, G: 434760, mech: 'crystal' },
+    { name: '幽灵星', emoji: '👻', need0: 12855000000, ratio: 2.6, slow: 6.2, end: 18, G: 209533, mech: 'void' }
   ];
   // 第二宇宙整体后移 3 位（原来从第 11 颗起），入口仍然关闭
   const UNI2_FIRST = 13;
@@ -575,7 +575,7 @@
      它不占星球序号、不改主线进度，只给整个星系一层 ×GOLD_SAT_RATE 的收益，
      再挂一座用金曜星星章升级的祭坛（见 goldProdMul / goldExpMul）。
      倍率收敛：原来 ×10 一颗卫星就顶十颗星球，改成 ×2。 */
-  const GOLD_SAT_RATE = 2;
+  const GOLD_SAT_RATE = 1.3;
   const GOLD_KEY = 'gold'; // 金曜星星章在 badgeStock 里的独立槽位
 
   // 第 i 个身份要的累计星尘：need0 × ratio^i
@@ -1551,7 +1551,7 @@
   // 共振每层 +7% 的全产出：层数越高越爽，但会随时间衰减
   // 基础天赋 4：共振产出 ×5
   const resoMult = () =>
-    1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 2.5 : 1) * (1 + satBest('reso'));
+    1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 1.5 : 1) * (1 + satBest('reso'));
 
   /* ---- 点击玩法：每星球开局三选一的流派 ---- */
   // 全都只改「乘区」，不改基础公式，所以任何一颗星球都能直接生效。
@@ -1637,7 +1637,7 @@
   ];
   const talOn = id => !!(state.talTree && state.talTree[id]);
   const talNode = id => TAL_NODES.find(n => n.id === id) || null;
-  const talBaseMul = () => (talOn('b1') ? 1.15 : 1) * (talOn('b2') ? 2.5 : 1);
+  const talBaseMul = () => (talOn('b1') ? 1.15 : 1) * (talOn('b2') ? 1.4 : 1);
   function unlockTalent(id, wi) {
     const n = talNode(id);
     if (!n || talOn(id)) return false;
@@ -3319,7 +3319,7 @@
         state.reso = 0;
         state.resoLastAt = Date.now();
       }
-      const idleRate = Math.min(1, 0.55 + state.idle.core * 0.025);
+      const idleRate = Math.min(1, 0.75 + state.idle.core * 0.01);
       const gain =
         ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate * talentOfflineMul() *
         (talOn('b3') ? 5 : 1) * (1 + satBest('offline'));

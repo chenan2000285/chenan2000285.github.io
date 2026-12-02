@@ -1002,9 +1002,9 @@
   /* ===================== 4. 探索 ===================== */
 
   var DESTS = [
-    { id: 'd1', name: '星草坡', icon: '🌿', min: 5, need: 0, rate: 30 },
-    { id: 'd2', name: '流星旷野', icon: '☄️', min: 20, need: 80, rate: 44 },
-    { id: 'd3', name: '幻境裂隙', icon: '🌌', min: 60, need: 400, rate: 60 }
+    { id: 'd1', name: '星草坡', icon: '🌿', min: 5, need: 0, rate: 1 },
+    { id: 'd2', name: '流星旷野', icon: '☄️', min: 20, need: 80, rate: 1.5 },
+    { id: 'd3', name: '幻境裂隙', icon: '🌌', min: 60, need: 400, rate: 2 }
   ];
 
   function fmtLeft(ms) {

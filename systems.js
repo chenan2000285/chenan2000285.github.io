@@ -78,7 +78,7 @@
   }
 
   function stockMult() {
-    return 1 + Math.log10(1 + capital() / 1000) * 0.42;
+    return 1 + Math.log10(1 + capital() / 1000) * 0.15;
   }
 
   function stockTick(dtMs) {
@@ -1049,7 +1049,7 @@
   /* ===================== 总倍率 & 主循环 ===================== */
 
   function mult() {
-    return stockMult() * petMult() * (1 + badgeCount() * 0.03) * (1 + S().idle.core * 0.02);
+    return stockMult() * petMult() * (1 + badgeCount() * 0.01) * (1 + S().idle.core * 0.01);
   }
 
   var autoAcc = 0;
@@ -1064,10 +1064,10 @@
 
     var auto = st.idle.auto;
     if (auto > 0) {
-      autoAcc += dt * auto * 0.4;
+      autoAcc += dt * auto * 0.8;
       while (autoAcc >= 1000) {
         autoAcc -= 1000;
-        var g = D().clickPower * 0.35;
+        var g = D().clickPower * 0.5;
         st.dust += g;
         st.total += g;
       }
