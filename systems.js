@@ -342,24 +342,31 @@
      现在是三个无尽模式：星尘狂奔、引力穿针、脉冲连击。
      计分：得分 = 操作次数 × 本星球倍率 × 升级总倍率（两个倍率同时生效） */
 
+  /* v4：换成四个正经小游戏，实现放在 minigames.js（主站和合集页共用） */
   var GAMES = [
     {
-      id: 'run',
-      name: '星尘狂奔',
-      icon: '🏃',
-      desc: '点屏幕跳跃，躲开迎面而来的陨石。跑得越远越快，撞一下就结束。'
+      id: 'tetris',
+      name: '俄罗斯方块',
+      icon: '🧱',
+      desc: '经典七种方块，左右移动、旋转下落，消行加速，堆到顶就结束。'
     },
     {
-      id: 'needle',
-      name: '引力穿针',
-      icon: '🧭',
-      desc: '点左半屏 / 右半屏左右闪避，吃光点加分，撞到红色引力阱就结束。'
+      id: 'jump',
+      name: '跳一跳',
+      icon: '🐸',
+      desc: '按住蓄力、松手起跳，落在方块正中间有连击加分。'
     },
     {
-      id: 'pulse',
-      name: '脉冲连击',
-      icon: '⚡',
-      desc: '点破亮起的光点，连击越高分越高；点到红色核心立刻结束。'
+      id: 'dino',
+      name: '小恐龙',
+      icon: '🦖',
+      desc: '点屏幕跳过仙人掌，飞鸟来了别跳，跑得越远越快。'
+    },
+    {
+      id: 'match3',
+      name: '消消乐',
+      icon: '🍬',
+      desc: '交换相邻两颗糖果，三个以上连成一线就消除，30 步为限。'
     }
   ];
 
@@ -409,7 +416,8 @@
   // 一局结束：结算星尘、记录最高分、刷新界面
   function finishRun(ops, label) {
     var score = scoreOf(ops);
-    var rew = Math.round(score * 0.5 * badgeMult());
+    // v4：小游戏收益 ×20（0.5 → 10），不然一局还不如手点几下
+    var rew = Math.round(score * 10 * badgeMult());
     var m = S().mini;
     if (!m.best || typeof m.best !== 'object') m.best = {};
     var prev = Number(m.best[label]) || 0;
@@ -449,14 +457,47 @@
       miniCleanup();
       miniCleanup = null;
     }
-    track(g.id, body);
+    var inst = track(g);
+    miniCleanup = inst
+      ? function () {
+          inst.destroy();
+        }
+      : null;
     render();
   }
 
-  function track(id, body) {
-    if (id === 'run') startRun(body);
-    else if (id === 'needle') startNeedle(body);
-    else startPulse(body);
+  function track(g) {
+    if (!window.MINIGAMES) {
+      D().toast('小游戏模块没加载出来，刷新试试', 2400);
+      return null;
+    }
+    return MINIGAMES.start(g.id, $('miniBody'), {
+      onEnd: function (ops) {
+        return finishRun(ops, g.name);
+      },
+      onRestart: function () {
+        if (playsLeft() <= 0) {
+          D().toast('今天的 ' + miniPerDay() + ' 次玩完了，明天再来', 2400);
+          closeGame();
+          return;
+        }
+        setPlaysToday(playsToday() + 1);
+        render();
+        if (miniCleanup) {
+          miniCleanup();
+          miniCleanup = null;
+        }
+        var again = track(g);
+        miniCleanup = again
+          ? function () {
+              again.destroy();
+            }
+          : null;
+      },
+      onQuit: function () {
+        closeGame();
+      }
+    });
   }
 
   function closeGame() {

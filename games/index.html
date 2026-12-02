@@ -29,6 +29,88 @@
       <span class="d">经典 Klondike，点选移动</span>
     </a>
   </div>
+
+  <h1 style="font-size:19px;margin:26px 0 6px">街机小游戏</h1>
+  <p class="sub">和主站「小游戏」面板同一套代码</p>
+  <div class="grid">
+    <button class="card play" type="button" data-game="tetris">
+      <span class="ico">🧱</span><span class="t">俄罗斯方块</span>
+      <span class="d">七种方块，消行加速，堆到顶结束</span>
+    </button>
+    <button class="card play" type="button" data-game="jump">
+      <span class="ico">🐸</span><span class="t">跳一跳</span>
+      <span class="d">按住蓄力松手起跳，正中靶心有连击</span>
+    </button>
+    <button class="card play" type="button" data-game="dino">
+      <span class="ico">🦖</span><span class="t">小恐龙</span>
+      <span class="d">点屏跳过仙人掌，小心飞鸟</span>
+    </button>
+    <button class="card play" type="button" data-game="match3">
+      <span class="ico">🍬</span><span class="t">消消乐</span>
+      <span class="d">交换相邻糖果，三个以上消除</span>
+    </button>
+  </div>
 </div>
+
+<div id="playModal" class="play-modal hidden">
+  <div class="play-box">
+    <div class="play-head">
+      <b id="playTitle">小游戏</b>
+      <button type="button" id="playClose">关闭</button>
+    </div>
+    <div id="playBody"></div>
+  </div>
+</div>
+
+<script src="../minigames.js?v=4.0.0"></script>
+<script>
+(function () {
+  var modal = document.getElementById('playModal');
+  var body = document.getElementById('playBody');
+  var title = document.getElementById('playTitle');
+  var cur = null;
+  var curId = '';
+
+  function bestKey(id) { return 'aiweb.mini.best.' + id; }
+  function getBest(id) {
+    try { return Number(localStorage.getItem(bestKey(id))) || 0; } catch (e) { return 0; }
+  }
+  function setBest(id, v) {
+    try { if (v > getBest(id)) localStorage.setItem(bestKey(id), String(v)); } catch (e) {}
+  }
+
+  function close() {
+    modal.classList.add('hidden');
+    if (cur) { cur.destroy(); cur = null; }
+  }
+
+  function open(id) {
+    if (!window.MINIGAMES) return;
+    var meta = null;
+    var list = MINIGAMES.list;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) meta = list[i];
+    if (!meta) return;
+    curId = id;
+    title.textContent = meta.icon + ' ' + meta.name;
+    modal.classList.remove('hidden');
+    if (cur) { cur.destroy(); cur = null; }
+    cur = MINIGAMES.start(id, body, {
+      onEnd: function (ops) {
+        var best = getBest(id);
+        setBest(id, ops);
+        return { score: ops, ops: ops, best: Math.max(best, ops), rew: 0 };
+      },
+      onRestart: function () { open(id); },
+      onQuit: close
+    });
+  }
+
+  document.querySelectorAll('.card.play').forEach(function (b) {
+    b.addEventListener('click', function () { open(b.dataset.game); });
+  });
+  document.getElementById('playClose').addEventListener('click', close);
+  modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+})();
+</script>
 </body>
 </html>

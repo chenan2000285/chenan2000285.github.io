@@ -1013,8 +1013,10 @@
       setTimeout(boot, 200);
       return;
     }
-    mountPanel();
+    // 先建讨伐弹窗，再挂面板：bindPanel 里要给 #raidModal 绑点击，
+    // 反过来就永远绑不上，怪物点了不掉血（v2.1.00 的老 bug）
     buildRaidModal();
+    mountPanel();
     buildMechChip();
     ensureDay();
     lastWorld = S().world;

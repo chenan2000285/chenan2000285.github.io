@@ -23,3 +23,63 @@ h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: .5px; }
 .card .ico { font-size: 26px; line-height: 1; margin-bottom: 6px; }
 .card .t { font-size: 16px; font-weight: 600; }
 .card .d { font-size: 12px; color: #8b93a7; line-height: 1.4; }
+
+/* ===== 内嵌小游戏（与主站同一套 minigames.js） ===== */
+.card.play { cursor: pointer; font: inherit; text-align: left; }
+.play-modal {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  padding: 14px;
+  background: rgba(5, 7, 12, .86);
+  backdrop-filter: blur(6px);
+}
+.play-modal.hidden { display: none; }
+.play-box {
+  width: min(480px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 18px;
+  background: #141824;
+  border: 1px solid #2a3244;
+}
+.play-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 0 2px 10px;
+}
+.play-head b { font-size: 15px; }
+.play-head button {
+  border: 0; background: #232b3d; color: #cfd6e6;
+  border-radius: 9px; padding: 7px 12px; font-size: 13px;
+}
+.mini-stage {
+  position: relative; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, #0b1020, #141024);
+  border: 1px solid rgba(255, 255, 255, .1);
+}
+.mini-stage-in {
+  position: absolute; inset: 26px 0 0 0; overflow: hidden; touch-action: none;
+}
+.mini-hud {
+  position: absolute; left: 0; right: 0; top: 0; height: 26px; z-index: 3;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; font-size: 11px; color: #b9b0c8;
+}
+.mini-hud-score { font-weight: 700; color: #ffe0a0; }
+.mini-hud-extra { opacity: .75; }
+.mini-over {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(6, 6, 12, .82);
+}
+.mini-over.hidden { display: none; }
+.mini-over-box { text-align: center; padding: 14px; }
+.mini-over-title { font-size: 20px; font-weight: 700; color: #ffe0a0; }
+.mini-over-sub { font-size: 11.5px; color: #a99fbb; margin: 6px 0 2px; }
+.mini-over-dust { font-size: 13px; color: #7fe0a0; margin-bottom: 12px; }
+.mini-over-acts { display: flex; gap: 8px; justify-content: center; }
+.mini-over-acts button {
+  padding: 8px 14px; border-radius: 10px; font-size: 13px;
+  border: 0; background: #2a3346; color: #e7e9ee;
+}
+.mini-over-acts button.primary { background: #3f6ad8; }
