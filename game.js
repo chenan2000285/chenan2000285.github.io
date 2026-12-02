@@ -1367,20 +1367,21 @@
   const rankDust = () => Math.max(state.total, state.dust + stockHeld());
 
   /* ---- 排行榜分数 ----
-     口径：只看「当前这颗星球上现有的星尘」（state.dust，就是主界面那个大数字）。
-     不累加别的星球、不算累计收入，也不补股市浮盈 —— 界面显示多少，榜上就是多少。
-     换星球后钱包从 0 重新开始，榜分也跟着下来；服务器那边允许榜分下降。 */
-  // 榜分 = 所有星球累计星尘加起来（每颗星球各自赚到的总数）。
+     口径：每颗星球各自赚到的累计星尘，全部加起来。
+     当前星球用内存实时值，其余星球用它自己的快照；
+     不补股市浮盈、不用别的星球的钱包，跃迁也不会把榜分带歪。 */
+  // 当前星球一律用内存里的实时累计：快照要等 save() 才刷新，
+  // 「页面上 18 亿、合计里只有 8 亿」正是拿旧快照累加造成的。
   function boardScore() {
     let sum = 0;
     const pd = state.pdata && typeof state.pdata === 'object' ? state.pdata : {};
     for (const k in pd) {
       const p = pd[k];
-      if (p && typeof p === 'object') sum += num(p.total);
+      if (!p || typeof p !== 'object') continue;
+      if (num(k) === num(state.world)) continue; // 当前星球下面用实时值
+      sum += num(p.total);
     }
-    // 当前星球还没拍进快照时（极少见）用它自己的累计补上
-    const cur = pd[state.world];
-    if (!cur || typeof cur !== 'object') sum += num(state.total);
+    sum += num(state.total);
     return sum;
   }
   // 所有星球累计之和（不依赖上传副本，界面统计用）
@@ -2995,6 +2996,23 @@
     state.notice = Object.assign({ seen: 0 }, d.notice || {});
     // v6 扩展包（expand.js）：整包原样读回来，缺字段由 expand.js 自己补
     state.ex = d.ex && typeof d.ex === 'object' ? d.ex : null;
+
+    // 一次性对账（只跑一次）：卫星「自动收集」以前只加钱包、不记累计，
+    // 挂机久了会出现「星尘 18 亿、累计 8 亿」。旧档里把每颗星球的累计
+    // 抬到不低于它自己的钱包，之后靠修好的记账自然同步。
+    if (!d.accFix) {
+      try {
+        const pdAll = state.pdata && typeof state.pdata === 'object' ? state.pdata : {};
+        for (const k in pdAll) {
+          const p = pdAll[k];
+          if (!p || typeof p !== 'object') continue;
+          if (num(p.dust) > num(p.total)) p.total = num(p.dust);
+        }
+        if (num(state.dust) > num(state.total)) state.total = num(state.dust);
+        if (pdAll[state.world]) pdAll[state.world].total = num(state.total);
+      } catch (e) {}
+    }
+    state.accFix = 1;
   }
 
   function load() {
@@ -6058,7 +6076,11 @@
     const satColl = satBest('collect');
     if (satColl > 0) {
       const bm = Date.now() < num(state.boost && state.boost.autoUntil) ? 2 : 1;
-      state.dust += cps() * satColl * 0.1 * bm;
+      const sg = cps() * satColl * 0.1 * bm;
+      state.dust += sg;
+      // 卫星直收也是实打实赚到的钱，必须同时记进累计：
+      // 以前只加钱包不加累计，挂机越久「星尘」和「累计」差得越多。
+      state.total += sg;
     }
     auctionStep();
     // 第二宇宙：自动产出直接灌进坍缩核心的质量池，同时抽 1% 当星尘养宠物
