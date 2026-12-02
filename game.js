@@ -2830,8 +2830,16 @@
     }
     // 云存档顶层的 total 是「所有星球累计之和」，只给排行榜用；
     // 本机需要的是当前星球的累计，换回上传时另存的真实值。
+    // cloudBoardTotal 同时标记「这份是云端副本」：下面遇到没有快照的星球时
+    // 绝不能把这个数当成那颗星球的累计（否则就是借着全星球之和再翻一倍）。
+    // hasCloudTotal 用「字段在不在」判断，不看值：导出时本星球累计可能就是 0，
+    // 值等于 0 也仍然是云端副本，不能让新星球去继承那个全星球之和。
+    let cloudBoardTotal = 0;
+    let hasCloudTotal = false;
     if (d && d.boardTotal != null) {
-      d.total = num(d.boardTotal);
+      cloudBoardTotal = num(d.boardTotal);
+      hasCloudTotal = true;
+      d.total = cloudBoardTotal;
       delete d.boardTotal;
     }
     if (d && d.boardScore != null) delete d.boardScore;
@@ -2972,8 +2980,11 @@
     // 当前星球以它自己的快照为准；没有就把刚铺好的老字段拍成第一份
     if (state.pdata[state.world]) loadPlanet(state.world);
     else {
-      // 没有这颗星球的快照 = 全新星球，流派和能量也必须清空，
-      // 否则会把上一颗星球的选择顺手带过来
+      // 没有这颗星球的快照 = 全新星球（例如服务器刚解锁下一颗、整份重新导入）。
+      // 云端副本还原出来的 d.total 是「导出时那颗星球」的累计，不能当成本星球的；
+      // 本地/老档没有 boardTotal，total 本来就是当前星球的真实累计，要留着。
+      state.total = hasCloudTotal ? 0 : num(d.total);
+      state.rank = 0;
       state.buff = '';
       state.energy = 0;
       state.pdata[state.world] = snapshotPlanet();
@@ -6071,6 +6082,7 @@
   // 以前只有点击、购买、交易时才检查，自动产出涨过门槛后要等下一次操作才升级，
   // 看起来就像「明明够了却不识别」。这里每 0.4 秒补一次，任何路径都不会漏。
   let checkAt = 0;
+  let snapAt = 0;
   function settleChecks() {
     checkRanks();
     checkAchs();
@@ -6098,9 +6110,14 @@
           // 别的星球后台产出的星尘记在它自己账上，不能倒进当前星球的现金，
           // 否则在第一颗星球待着，第二颗星球的收入会把第一颗的数字一起抬上去。
           const g2 = r * 0.1 * boostMul;
-          if (!state.pdata[wi] || typeof state.pdata[wi] !== 'object') state.pdata[wi] = {};
-          state.pdata[wi].dust = num(state.pdata[wi].dust) + g2;
-          state.pdata[wi].total = num(state.pdata[wi].total) + g2;
+          // 只给「真正有过这份快照」的星球记账。不能凭空 new 一个空对象：
+          // 那会造出半截存档（只有 dust/total，没有等级资产），下次进那颗星球读档时
+          // 会把升级全部清空，看起来就像进度丢了、累计也只剩一点。
+          const bp = state.pdata && state.pdata[wi];
+          if (bp && typeof bp === 'object') {
+            bp.dust = num(bp.dust) + g2;
+            bp.total = num(bp.total) + g2;
+          }
         }
       }
     }
@@ -6142,6 +6159,18 @@
     render();
 
     const tNow = performance.now();
+    // 当前星球的累计/钱包每秒写回自己的快照：
+    // 星系页、排行页、导出上传都读 pdata，只在 save() 时刷会出现
+    // 「本星球累计已经几万亿，外面还是几分钟前的数」这种对不上的情况。
+    if (tNow - snapAt > 1000) {
+      snapAt = tNow;
+      if (!state.pdata || typeof state.pdata !== 'object') state.pdata = {};
+      const cp = state.pdata[state.world];
+      if (cp && typeof cp === 'object') {
+        cp.total = num(state.total);
+        cp.dust = num(state.dust);
+      }
+    }
     if (tNow - checkAt > 400) {
       checkAt = tNow;
       settleChecks();
@@ -6547,9 +6576,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '2.1.03';
+  const NOTICE_VER = '2.1.04';
   const NOTICE_HTML = [
-    '<h4>v' + NOTICE_VER + ' 全星球数值大幅上调</h4><ul><li>十颗星球的门槛整体抬升：月亮从 900 涨到 100 万，永恒星球从 140 万涨到 10 京，星球之间的财富规模拉开到 11 个数量级</li><li>成长倍率也一起加硬，而且越往后越狠：月亮难度约 ×4、地球 ×5、土星 ×7，到永恒星球是 ×198 —— 地球不再是随便点几下就能毕业的星球</li><li>旧存档自动补偿：已经有身份的星球会把星尘补到新门槛，不会掉级；排行榜分数只升不降</li></ul>',
+    '<h4>v' + NOTICE_VER + ' 修复全星球累计对不上</h4><ul><li>拉云存档时，服务器顶层数字是「全星球累计之和」，以前会被误当成本星球累计，导致某颗星球一进去就显示几万亿、排行榜再加一遍就翻倍。现在拉档会还原成每颗星球自己的真实累计</li><li>当前星球的累计改成每秒写进快照，星系页、排行榜、上下传看到的是同一个数，不再出现「里面已经涨了、外面还是旧值」</li><li>后台自动收集不再凭空生成半截星球存档，进老星球不会再丢升级</li></ul>',
     '<h4>v2.1.01 修复：顶部数字被省略号截断</h4><ul><li>手机小屏上「星尘」一变长就被截成「1.2…」，现在按长度自动缩字号，12.34万、999.9万亿都能完整显示</li><li>小游戏的每日次数扣掉后立刻存盘，刷新页面不会再把次数白刷回来</li><li>小游戏脚本没加载出来时，不再白白扣掉一次游玩次数</li></ul>',
     '<h4>v2.1.00 金曜星改回卫星</h4><ul><li>旧的「第 11 颗星球」版金曜星整个删了：它不再出现在星球列表、不占主线进度、不写星球存档，也不会再把身份门槛和数值带歪</li><li>现在它是一颗真正的卫星：VIP 拥有后，整个星系的总产出直接 ×' + GOLD_SAT_RATE + '，换哪颗星球都生效</li><li>「🌟 金曜星祭坛」保留：用金曜星自己的星章升总产量 +15%／探索速度 +15%，30 星章招募皮卡丘；星章不占任何星球的库存，VIP 每天额外发 2 枚</li><li>旧存档里那份假星球的进度会被丢弃，主线按你原本所在的星球继续算；VIP 和账号不受影响</li></ul>',
     '<h4>v5.2 修复：星球数据不再串</h4><ul><li>星尘按星球各算各的：第二颗星球赚到 90 亿，第一颗星球还是它自己的数，切来切去互不影响</li><li>探索队也按星球分开：在哪颗星球派的伙伴就只在那颗星球出门，换星球不会看到别人的队伍</li><li>探索位跟着本星球伙伴数走：只有两只伙伴就只画两个位</li><li>已通关星球的后台收入记在它自己账上，不再倒进当前星球</li></ul>',
