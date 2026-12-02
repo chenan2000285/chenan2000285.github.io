@@ -443,11 +443,16 @@
   var miniCleanup = null;
 
   function openGame(g) {
+    if (!window.MINIGAMES) {
+      D().toast('小游戏模块没加载出来，刷新试试', 2400);
+      return;
+    }
     if (playsLeft() <= 0) {
       D().toast('今天的 ' + miniPerDay() + ' 次玩完了，明天再来', 2400);
       return;
     }
     setPlaysToday(playsToday() + 1);
+    if (D().save) D().save(); // v4.0.1：扣次数立刻落盘，避免刷新页面白嫖次数
     var body = $('miniBody');
     body.innerHTML = '';
     $('miniTitle').textContent = g.icon + ' ' + g.name;
@@ -482,6 +487,7 @@
           return;
         }
         setPlaysToday(playsToday() + 1);
+        if (D().save) D().save();
         render();
         if (miniCleanup) {
           miniCleanup();

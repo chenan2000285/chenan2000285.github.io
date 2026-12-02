@@ -5421,6 +5421,22 @@
     }
   }
 
+  /* v4.0.1：顶部数值变长（12.34万 / 999.9万亿）时自动缩一号字号，
+     否则小屏上会被省略号截成「1.2…」，玩家看不出自己有多少星尘 */
+  function fitTopNum(node) {
+    if (!node) return;
+    node.style.fontSize = '';
+    const cw = node.clientWidth;
+    if (!cw) return;
+    if (node.scrollWidth <= cw) return;
+    let fs = parseFloat(getComputedStyle(node).fontSize) || 20;
+    let guard = 0;
+    while (fs > 11 && node.scrollWidth > cw && guard++ < 20) {
+      fs -= 1;
+      node.style.fontSize = fs + 'px';
+    }
+  }
+
   function render() {
     applyLocksOnce();
     syncDrones();
@@ -5434,11 +5450,16 @@
     const rep = totalRep();
 
     el.dust.textContent = fmt(state.dust);
+    fitTopNum(el.dust);
     const cpsNow = cps();
     setText(el.cps, cpsNow > 0 ? '+' + fmt(cpsNow) : '0');
+    fitTopNum(el.cps);
     setText(el.rep, fmt(rep));
     renderMech();
-    if (el.badgeStock) setText(el.badgeStock, fmt(badgeStockOf(state.world)));
+    if (el.badgeStock) {
+      setText(el.badgeStock, fmt(badgeStockOf(state.world)));
+      fitTopNum(el.badgeStock);
+    }
 
     // 星球条
     el.worldEmoji.textContent = world.emoji;
@@ -6457,9 +6478,10 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '2.1.00';
+  const NOTICE_VER = '2.1.01';
   const NOTICE_HTML = [
-    '<h4>v' + NOTICE_VER + ' 金曜星改回卫星</h4><ul><li>旧的「第 11 颗星球」版金曜星整个删了：它不再出现在星球列表、不占主线进度、不写星球存档，也不会再把身份门槛和数值带歪</li><li>现在它是一颗真正的卫星：VIP 拥有后，整个星系的总产出直接 ×' + GOLD_SAT_RATE + '，换哪颗星球都生效</li><li>「🌟 金曜星祭坛」保留：用金曜星自己的星章升总产量 +15%／探索速度 +15%，30 星章招募皮卡丘；星章不占任何星球的库存，VIP 每天额外发 2 枚</li><li>旧存档里那份假星球的进度会被丢弃，主线按你原本所在的星球继续算；VIP 和账号不受影响</li></ul>',
+    '<h4>v' + NOTICE_VER + ' 修复：顶部数字被省略号截断</h4><ul><li>手机小屏上「星尘」一变长就被截成「1.2…」，现在按长度自动缩字号，12.34万、999.9万亿都能完整显示</li><li>小游戏的每日次数扣掉后立刻存盘，刷新页面不会再把次数白刷回来</li><li>小游戏脚本没加载出来时，不再白白扣掉一次游玩次数</li></ul>',
+    '<h4>v2.1.00 金曜星改回卫星</h4><ul><li>旧的「第 11 颗星球」版金曜星整个删了：它不再出现在星球列表、不占主线进度、不写星球存档，也不会再把身份门槛和数值带歪</li><li>现在它是一颗真正的卫星：VIP 拥有后，整个星系的总产出直接 ×' + GOLD_SAT_RATE + '，换哪颗星球都生效</li><li>「🌟 金曜星祭坛」保留：用金曜星自己的星章升总产量 +15%／探索速度 +15%，30 星章招募皮卡丘；星章不占任何星球的库存，VIP 每天额外发 2 枚</li><li>旧存档里那份假星球的进度会被丢弃，主线按你原本所在的星球继续算；VIP 和账号不受影响</li></ul>',
     '<h4>v5.2 修复：星球数据不再串</h4><ul><li>星尘按星球各算各的：第二颗星球赚到 90 亿，第一颗星球还是它自己的数，切来切去互不影响</li><li>探索队也按星球分开：在哪颗星球派的伙伴就只在那颗星球出门，换星球不会看到别人的队伍</li><li>探索位跟着本星球伙伴数走：只有两只伙伴就只画两个位</li><li>已通关星球的后台收入记在它自己账上，不再倒进当前星球</li></ul>',
     '<h4>会动的星系轨道</h4><p>星系总览里，已拥有的星球会沿各自轨道公转，点轨道上的星球直接进入经营。</p>',
     '<h4>曜金星球 · 终焉星球</h4><p>第一宇宙收尾两颗新星球，各有 9 级专属身份、建筑与奇观资产线。</p>',

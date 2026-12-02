@@ -4400,3 +4400,12 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
     bottom: 34%;
   }
 }
+
+/* v4.0.1：小屏顶部数值被省略号截断（星尘 1.20万 → 1.2…） */
+@media (max-width: 460px) {
+  .top { gap: 7px; }
+  .top .stat { padding: 8px 10px; }
+  .top .stat-s { flex: 0 0 74px; }
+  .top .stat strong { font-size: 20px; }
+  .top .icon-btn { flex: 0 0 40px; }
+}
