@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>我的世界 网页版 · 1.8.8 / 1.12.2</title>
+<style>
+  :root{
+    --bg:#0b0f0c; --card:#121a13; --line:#22301f; --green:#7ec850; --green2:#4f9e2f;
+    --text:#e6f0e2; --dim:#93a58d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;min-height:100vh;background:
+      radial-gradient(1200px 600px at 50% -10%, #16321a 0%, transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    padding:28px 18px 40px;
+  }
+  .wrap{max-width:720px;margin:0 auto}
+  h1{
+    font-size:26px;line-height:1.3;margin:0 0 6px;letter-spacing:1px;
+    text-shadow:0 0 18px rgba(126,200,80,.35);
+  }
+  h1 span{color:var(--green)}
+  .sub{color:var(--dim);font-size:14px;margin:0 0 26px;line-height:1.6}
+  .card{
+    display:block;text-decoration:none;color:inherit;
+    background:linear-gradient(180deg,#141d15,#0f1510);
+    border:1px solid var(--line);border-radius:16px;
+    padding:20px 18px;margin-bottom:14px;
+    transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease;
+    position:relative;overflow:hidden;
+  }
+  .card:active{transform:scale(.985)}
+  .card:hover{border-color:var(--green2);box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  .row{display:flex;align-items:center;gap:14px}
+  .ver{
+    flex:0 0 auto;width:64px;height:64px;border-radius:14px;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:15px;letter-spacing:.5px;color:#08130a;
+    background:linear-gradient(160deg,#a6e06b,#5aa832);
+    box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);
+  }
+  .ver.v112{background:linear-gradient(160deg,#b79bff,#7a5cd8);color:#0c0818}
+  .meta{flex:1 1 auto;min-width:0}
+  .name{font-size:17px;font-weight:700;margin:0 0 4px}
+  .desc{font-size:13px;color:var(--dim);line-height:1.5;margin:0}
+  .tag{
+    display:inline-block;margin-top:8px;font-size:12px;color:var(--green);
+    border:1px solid rgba(126,200,80,.35);border-radius:999px;padding:2px 9px;
+  }
+  .tag.p{color:#c3b0ff;border-color:rgba(183,155,255,.35)}
+  .go{flex:0 0 auto;color:var(--dim);font-size:20px}
+  .tips{
+    margin-top:24px;border:1px dashed var(--line);border-radius:14px;
+    padding:16px 16px 12px;font-size:13px;color:var(--dim);line-height:1.75;
+  }
+  .tips b{color:var(--text)}
+  .tips ul{margin:6px 0 0;padding-left:18px}
+  .foot{text-align:center;color:#5d6b58;font-size:12px;margin-top:26px;line-height:1.8}
+  .foot a{color:#7d8f77;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>我的世界 <span>网页版</span></h1>
+  <p class="sub">浏览器直接开玩，不用装客户端 · 已默认简体中文</p>
+
+  <a class="card" href="1.8.8.html">
+    <div class="row">
+      <div class="ver">1.8.8</div>
+      <div class="meta">
+        <p class="name">经典 PVP 版本</p>
+        <p class="desc">最稳、最省配置，低端手机也能跑，联机人多</p>
+        <span class="tag">推荐首选</span>
+      </div>
+      <div class="go">›</div>
+    </div>
+  </a>
+
+  <a class="card" href="1.12.2.html">
+    <div class="row">
+      <div class="ver v112">1.12.2</div>
+      <div class="meta">
+        <p class="name">内容更全的版本</p>
+        <p class="desc">方块与玩法更丰富，对手机性能要求稍高</p>
+        <span class="tag p">新内容</span>
+      </div>
+      <div class="go">›</div>
+    </div>
+  </a>
+
+  <div class="tips">
+    <b>打开前须知</b>
+    <ul>
+      <li>首次进入要下载约 <b>70MB</b> 游戏数据，慢网络请耐心等，之后有缓存会快很多。</li>
+      <li>加载后会停在主菜单，选「单人游戏」开新世界，或在「多人游戏」里填服务器地址。</li>
+      <li>界面语言已经设成简体中文，进游戏后可在 选项 → 语言 里改。</li>
+      <li>如果一直黑屏，刷新一次页面；手机内存紧张时建议只开一个游戏标签页。</li>
+    </ul>
+  </div>
+
+  <p class="foot">
+    基于 Eaglercraft 开源项目 · 与 Mojang / Microsoft 无关<br>
+    <a href="../">返回主页</a>
+  </p>
+</div>
+</body>
+</html>
