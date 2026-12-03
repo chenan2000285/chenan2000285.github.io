@@ -18,7 +18,9 @@
   /* ===================== 1. 曲库 ===================== */
   var TRACKS = [
     { id: 'forya', name: 'For Ya', artist: '蒋小呢', tag: '温柔流行' },
-    { id: '520am', name: '5:20AM', artist: '凌晨五点的海', tag: '清晨电子' },
+    { id: '520am_orig', name: '5:20AM（原版）', artist: '刀酱', tag: '原唱', file: '520am_orig.m4a' },
+    { id: '520am', name: '5:20AM（司凤版）', artist: '司凤', tag: 'AI 翻唱' },
+    { id: 'yuaiai_sifeng', name: '雨爱（司凤版）', artist: '司凤', tag: 'AI 翻唱', file: 'yuaiai_sifeng.m4a' },
     { id: 'dancin', name: 'Dancin', artist: 'Krono Remix', tag: '律动电子' },
     { id: 'astronomia', name: 'Astronomia', artist: '抬棺进行曲', tag: '燃向' },
     { id: 'numb', name: 'Numb', artist: 'Linkin Park', tag: '摇滚' },
@@ -30,8 +32,9 @@
   ];
 
   var SRC_DIR = 'music/';
-  function srcOf(id) {
-    return SRC_DIR + id + '.mp3';
+  function srcOf(tr) {
+    if (!tr) return '';
+    return SRC_DIR + (tr.file || tr.id + '.mp3');
   }
 
   function trackById(id) {
@@ -120,7 +123,7 @@
     curId = id;
     saveTrack(id);
     if (changed) {
-      a.src = srcOf(id);
+      a.src = srcOf(tr);
       try {
         a.load();
       } catch (e) {}
