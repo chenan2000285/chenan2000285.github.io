@@ -7167,6 +7167,12 @@
     if (name === 'signin') { renderSignModal(); openGxModal('signModal'); return; }
     if (name === 'vip') { renderVipModal(); openGxModal('vipModal'); return; }
     if (name === 'auction') { renderAuctionModal(); openGxModal('auctionModal'); return; }
+    if (name === 'settings') {
+      // 设置统一放在星球外面（星系总览）：复用登录门上的设置按钮，打开同一套面板
+      const b = document.getElementById('setBtn');
+      if (b) b.click();
+      return;
+    }
     if (name === 'qq') { openQQ(); return; }
   }
 
@@ -7244,6 +7250,15 @@
       if (btn) { gxAction(btn.dataset.gx); return; }
       if (e.target.closest('#gxClose')) hideGalaxy();
     });
+    // 设置统一放在星球外面（星系总览右上角）：复用登录门上的设置按钮，打开同一套面板
+    const gxSettings = gxEl('gxSettings');
+    if (gxSettings && !gxSettings.dataset.bound) {
+      gxSettings.dataset.bound = '1';
+      gxSettings.addEventListener('click', () => {
+        const b = document.getElementById('setBtn');
+        if (b) b.click();
+      });
+    }
     document.querySelectorAll('[data-close]').forEach(b => {
       b.addEventListener('click', () => closeGxModal(b.dataset.close));
     });

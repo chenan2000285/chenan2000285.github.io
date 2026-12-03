@@ -872,6 +872,13 @@ body[data-world='7'] {
   -webkit-backdrop-filter: blur(3px);
 }
 
+/* 设置 / 音乐 / 配色：登录页在外面也要能盖住登录门使用 */
+#settings,
+#themeModal,
+#musicModal {
+  z-index: 220;
+}
+
 .modal-box {
   width: 100%;
   max-width: 390px;
@@ -2848,8 +2855,29 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 28%, #1d1834 0%, #0a0910 72%);
+  background: radial-gradient(circle at 50% 28%, var(--bg1) 0%, var(--bg3) 72%);
+  transition: background 0.5s ease;
   padding: 24px;
+}
+.login-gear {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  border: 1px solid var(--glow);
+  background: var(--acc-soft);
+  color: var(--acc2);
+  font-size: 19px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.login-gear:active {
+  transform: scale(0.94);
 }
 .login-gate.hidden {
   display: none;
@@ -3842,6 +3870,7 @@ body.u2 #reso {
   color:#e8edf7;-webkit-overflow-scrolling:touch;}
 .galaxy-view.hidden{display:none;}
 .gx-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;}
+.gx-top-acts{display:flex;align-items:center;gap:8px;}
 .gx-title{display:flex;align-items:center;gap:10px;}
 .gx-orbit{font-size:32px;filter:drop-shadow(0 0 10px rgba(120,150,255,.6));}
 .gx-name-wrap{display:flex;flex-direction:column;}
