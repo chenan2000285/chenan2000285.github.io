@@ -7099,7 +7099,7 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.32.05';
+  const NOTICE_VER = '1.32.06';
   const NOTICE_HTML = [
     '<h4>🐧 玩家群开放了 · 群号 ' + QQ_GROUP.num + '</h4><ul><li>版本预告、卡关求助、报 Bug 都放群里，群里偶尔也会发星章</li><li>游戏里点星系总览最下面的 <b>🐧 玩家群</b>，或者页面最底下那行小字，就能一键复制群号 / 跳去 QQ 加群</li></ul>',
 
@@ -7177,6 +7177,7 @@
   }
   function openQQ() {
     renderQQ();
+    hideQQPromo(true); // 已经点进来看了，推广条不用再出现
     openGxModal('qqModal');
   }
   function copyQQ() {
