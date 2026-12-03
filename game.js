@@ -1474,27 +1474,27 @@
   const stockHeld = () => Math.max(stockInvest(), capBest());
   const rankDust = () => Math.max(state.total, state.dust + stockHeld());
 
-  /* ---- 排行榜分数 ----
-     口径：每颗星球各自赚到的累计星尘，全部加起来。
-     当前星球用内存实时值，其余星球用它自己的快照；
-     不补股市浮盈、不用别的星球的钱包，跃迁也不会把榜分带歪。 */
-  // 当前星球一律用内存里的实时累计：快照要等 save() 才刷新，
-  // 「页面上 18 亿、合计里只有 8 亿」正是拿旧快照累加造成的。
-  function boardScore() {
-    let sum = 0;
+  /* ---- 排行榜分数 / 全星球合计 ----
+     口径（2026-12 改）：只看「现在手里有多少」，不再算历史累计。
+        = 每颗星球各自钱包里的星尘相加（当前星球用内存实时值，其余用自己的快照）
+        + 当前星球压在股市里的钱（本金/市值取大，买了股票不会白掉分）
+     以前这里用「每颗星球的累计获得」，而界面别处显示的是现金/身份口径，
+     于是出现「地球里 600 多亿、外面合计只有 200 多亿」这种两套账对不上的情况。
+     现在全游戏只有这一个合计口径，里面外面永远是同一个数。 */
+  function allPlanetsTotal() {
+    let sum = Math.max(0, num(state.dust));
     const pd = state.pdata && typeof state.pdata === 'object' ? state.pdata : {};
     for (const k in pd) {
       const p = pd[k];
       if (!p || typeof p !== 'object') continue;
-      if (num(k) === num(state.world)) continue; // 当前星球下面用实时值
-      sum += num(p.total);
+      if (num(k) === num(state.world)) continue; // 当前星球用上面的实时钱包
+      sum += Math.max(0, num(p.dust));
     }
-    sum += num(state.total);
+    sum += Math.max(0, stockHeld());
     return sum;
   }
-  // 所有星球累计之和（不依赖上传副本，界面统计用）
-  function allPlanetsTotal() {
-    return boardScore();
+  function boardScore() {
+    return allPlanetsTotal();
   }
 
   const petBest = () => {
@@ -4441,9 +4441,9 @@
       (sub ? '<i>' + sub + '</i>' : '') + '</div>';
     if (box) {
       box.innerHTML =
-        cell('榜分 · 全星球累计', fmt(total), '排行榜上传的就是这个数') +
-        cell('当前星球累计', fmt(num(state.total)), WORLDS[state.world].emoji + ' ' + WORLDS[state.world].name) +
-        cell('本星球星尘', fmt(state.dust), '+' + fmt(cps()) + '/秒 · 各星球独立') +
+        cell('榜分 · 全星球星尘', fmt(total), '各星球现在拥有的星尘相加') +
+        cell('当前星球星尘', fmt(state.dust), WORLDS[state.world].emoji + ' ' + WORLDS[state.world].name) +
+        cell('每秒产出', '+' + fmt(cps()), '股市持仓 ' + fmt(stockHeld())) +
         cell('总点击', fmt(num(state.clicks)), '最高连锁 ' + fmt(num(state.comboBest))) +
         cell('游戏时长', fmtDur(Date.now() - (num(state.startedAt) || Date.now())), '从第一颗星球算起') +
         cell('星章合计', fmt(badgeStockTotal()), '天赋点 ' + fmt(tpNow())) +
@@ -4466,7 +4466,7 @@
       }
       list.innerHTML = html;
     }
-    if (gxEl('lbSub')) gxEl('lbSub').textContent = '榜分 = 全星球累计 ' + fmt(total);
+    if (gxEl('lbSub')) gxEl('lbSub').textContent = '榜分 = 全星球星尘 ' + fmt(total);
   }
 
   function showLeader() {
@@ -6023,7 +6023,7 @@
         (state.world + 1) +
         ' 颗 · 星尘门槛 ' +
         fmt(world.need0) +
-        ' 起 · 累计 ' +
+        ' 起 · 持有 ' +
         fmt(rankDust());
     el.worldPct.textContent = state.rank + '/' + ranks.length;
 
@@ -6060,7 +6060,7 @@
           parts.push('现金' + fmt(state.dust));
         if (held > 0) parts.push('股市' + fmt(held));
         if (Math.abs(state.total - rd) > Math.max(1e-6, rd * 0.005))
-          parts.push('累计' + fmt(state.total));
+          parts.push('历史最高' + fmt(state.total));
         add(
           rd >= next.dust,
           '星尘',
@@ -6703,10 +6703,11 @@
   var gxBound = false;
   const gxRow = (k, v) => '<div class="stat-row"><span>' + k + '</span><b>' + v + '</b></div>';
 
+  // 某颗星球「现在手里有多少」：当前星球取实时钱包 + 股市持仓，其余取自己的快照
   function planetTotalOf(i) {
-    if (i === state.world) return num(state.total);
+    if (i === state.world) return Math.max(0, num(state.dust) + Math.max(0, stockHeld()));
     const p = state.pdata && state.pdata[i];
-    return p ? num(p.total) : 0;
+    return p ? Math.max(0, num(p.dust)) : 0;
   }
   function planetStateLabel(i) {
     if (i === state.world) {
@@ -6786,7 +6787,7 @@
         '<span class="gx-pname">' + w.name + '</span>' +
         '<span class="gx-pstate">' + planetStateLabel(i) + '</span>' +
         '<span class="gx-pbadge">星章 ' + fmt(badgeStockOf(i)) + '</span>' +
-        '<span class="gx-ptotal">累计 ' + fmt(planetTotalOf(i)) + '</span>' +
+        '<span class="gx-ptotal">星尘 ' + fmt(planetTotalOf(i)) + '</span>' +
         '</div>';
     });
     const extra = Object.values(state.extraPlanets || {});
@@ -6918,7 +6919,7 @@
     const ownedPets = Object.keys((state.pets && state.pets.owned) || {}).length;
     let badges = '';
     for (let i = 0; i <= mainTop(); i++) {
-      badges += gxRow(WORLDS[i].emoji + ' ' + WORLDS[i].name + ' 星章 / 累计', fmt(badgeStockOf(i)) + ' / ' + fmt(planetTotalOf(i)));
+      badges += gxRow(WORLDS[i].emoji + ' ' + WORLDS[i].name + ' 星章 / 星尘', fmt(badgeStockOf(i)) + ' / ' + fmt(planetTotalOf(i)));
     }
     b.innerHTML =
       gxRow('总星尘', fmt(state.dust)) +
@@ -7116,8 +7117,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.32.12';
+  const NOTICE_VER = '1.32.13';
   const NOTICE_HTML = [
+    '<h4>v' + NOTICE_VER + ' 榜分改成「现在手里有多少」</h4><ul><li>以前排行榜算的是「每颗星球累计赚到过多少」，而游戏里别处显示的是现金 / 股市口径，两套账容易对不上（星球里显示一个数、外面合计又是另一个数）</li><li>现在全游戏只剩一个合计：<b>各星球钱包里的星尘相加，再加上当前星球压在股市里的钱</b>，星系页、统计页、排行榜看到的永远是同一个数</li><li>界面上原来的「累计」字样一并改成「星尘」；身份面板里的那一项改叫「历史最高」，只用来解释身份为什么达标，不再参与排行</li><li>榜分不再只升不降：花掉星尘、股市亏了会真的掉分，排行榜从此反映的是当下的持有量</li></ul>',
     '<h4>v' + NOTICE_VER + ' 后面几颗星球不再一冲就过</h4><ul><li>有玩家反馈「第一颗星球挺耐玩，从第二颗开始反而越玩越快」，查下来是宠物、股市、天赋、星章这些加成会跨星球累积，收入涨得比身份门槛快</li><li>这一版把第 2 颗（地球）到第 13 颗（幽灵星）的身份门槛依次抬高：地球 ×2.0、土星 ×2.2、太阳 ×2.4、中子星 ×2.6、黑洞 ×2.8、曜金 ×3.0、终焉 ×3.2、星云 ×3.4、永恒 ×3.6、熔核 ×3.8、晶体 ×4.0、幽灵 ×4.2</li><li>只动身份 / 声望 / 资产这一条线，升级价格、点击收益、宠物探索都不变；第一颗星球（月亮）完全不动，新玩家开局手感不受影响</li><li>已经拿到的身份不会退回去，只是下一级会比以前难一点；声望和资产价格同步抬高，不会出现「星尘够了声望买不满」</li></ul>',
     '<h4>v' + NOTICE_VER + ' 背景音乐全部换成真人原曲</h4><ul><li>之前那套背景音乐是代码实时合成的「氛围改编」，听起来就是一片电子嗡嗡声，跟原曲一点关系都没有；这一版<b>全部换成真实原曲音频</b>，10 首在游戏里直接播放</li><li>曲目还是那 10 首：For Ya、5:20AM、Dancin、Astronomia、Numb、Believer、起风了、溯 Reverse、阿拉斯加海湾、热爱105°C的你</li><li>第一次点播才下载那一首（每首 2.5-5MB），之后走浏览器缓存；点同一首再点一下是暂停，音量、切歌都在原来的设置里</li><li>流量紧的话建议连 Wi-Fi 听；手机上放歌和音效可以分开调，互不影响</li></ul>',
     '<h4>🐧 玩家群开放了 · 群号 ' + QQ_GROUP.num + '</h4><ul><li>版本预告、卡关求助、报 Bug 都放群里，群里偶尔也会发星章</li><li>游戏里点星系总览最下面的 <b>🐧 玩家群</b>，或者页面最底下那行小字，就能一键复制群号 / 跳去 QQ 加群</li></ul>',
