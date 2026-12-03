@@ -1028,12 +1028,12 @@
     // 金曜星祭坛「宠物探索速度 +15%」：路上时间按倍数缩短，收益不变
     var gExp = global.DDGold && DDGold.expMul ? DDGold.expMul() : 1;
     var secs = (dest.min * 60) / (gExp > 0 ? gExp : 1);
-    // 探索收益：基础公式整体 ×2（玩家要求提高探索产出，否则节奏太慢）
+    // 探索收益：基础公式整体 ×20（原来 ×2，玩家要求再翻十倍）
     // 选了「潮汐共鸣」流派再 ×1.6；没选流派时 buffExp 是 1，老存档不受影响
     var talPet = D().talOn && D().talOn('s2') ? 10 : 1;
     var reward = Math.round(
       (D().cps * secs * dest.rate + 600 * gain() + petPower() * dest.rate * 0.5) *
-        2 *
+        20 *
         (D().buffExp || 1) *
         (D().satExplore || 1) *
         talPet
