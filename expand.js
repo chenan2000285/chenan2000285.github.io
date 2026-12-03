@@ -407,12 +407,12 @@
   /* ===================== 6b. 星章商人 =====================
      平时不露面：每点满 1000 下自动到访一次，卖 3 瓶限时药水，用当前星球星章结算。 */
   const SHOP_POOL = [
-    { id: 'cps2', icon: '🌊', name: '星潮药水', desc: '自动产出 ×2，持续 5 分钟', key: 'cps', mul: 2, dur: 300000, price: 4 },
-    { id: 'cps3', icon: '🌪️', name: '星暴药剂', desc: '自动产出 ×3，持续 3 分钟', key: 'cps', mul: 3, dur: 180000, price: 6 },
-    { id: 'click4', icon: '👆', name: '跃迁精油', desc: '点击收益 ×4，持续 3 分钟', key: 'click', mul: 4, dur: 180000, price: 4 },
-    { id: 'click6', icon: '🔥', name: '燃烧之血', desc: '点击收益 ×6，持续 2 分钟', key: 'click', mul: 6, dur: 120000, price: 6 },
-    { id: 'crit45', icon: '⚡', name: '暴击膏', desc: '暴击率 +45%，持续 4 分钟', key: 'crit', add: 0.45, dur: 240000, price: 5 },
-    { id: 'all2', icon: '💫', name: '全能灵药', desc: '点击与产出都 ×2，持续 4 分钟', key: 'all', mul: 2, dur: 240000, price: 8 }
+    { id: 'cps2', icon: '🌊', name: '星潮药水', desc: '自动产出 ×2，持续 5 分钟', key: 'cps', mul: 2, dur: 300000, price: 1 },
+    { id: 'cps3', icon: '🌪️', name: '星暴药剂', desc: '自动产出 ×3，持续 3 分钟', key: 'cps', mul: 3, dur: 180000, price: 2 },
+    { id: 'click4', icon: '👆', name: '跃迁精油', desc: '点击收益 ×4，持续 3 分钟', key: 'click', mul: 4, dur: 180000, price: 1 },
+    { id: 'click6', icon: '🔥', name: '燃烧之血', desc: '点击收益 ×6，持续 2 分钟', key: 'click', mul: 6, dur: 120000, price: 2 },
+    { id: 'crit45', icon: '⚡', name: '暴击膏', desc: '暴击率 +45%，持续 4 分钟', key: 'crit', add: 0.45, dur: 240000, price: 2 },
+    { id: 'all2', icon: '💫', name: '全能灵药', desc: '点击与产出都 ×2，持续 4 分钟', key: 'all', mul: 2, dur: 240000, price: 2 }
   ];
   const shopById = id => SHOP_POOL.filter(x => x.id === id)[0] || null;
   const shopItems = () => {

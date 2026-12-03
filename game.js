@@ -552,19 +552,19 @@
        dust8 跨度 6.1e5 倍（原来 1e12 量级），cps 跨度 2.2e5 倍。
      真实玩家还有声望/宠物/星章/机制门槛，实际会更长。 */
   const WORLD_META = [
-    { name: '月亮', emoji: '🌕', need0: 1000000, ratio: 2.0, slow: 3.2, end: 6, G: 390528 },
-    { name: '地球', emoji: '🌍', need0: 2200000, ratio: 2.05, slow: 3.45, end: 7, G: 382924 },
-    { name: '土星', emoji: '🪐', need0: 4840000, ratio: 2.1, slow: 3.7, end: 8, G: 370909 },
-    { name: '太阳', emoji: '☀️', need0: 10650000, ratio: 2.15, slow: 3.95, end: 9, G: 358258 },
-    { name: '中子星', emoji: '💫', need0: 23430000, ratio: 2.2, slow: 4.2, end: 10, G: 346452 },
-    { name: '黑洞', emoji: '🕳️', need0: 51540000, ratio: 2.25, slow: 4.45, end: 11, G: 337164 },
-    { name: '曜金星球', emoji: '💰', need0: 113380000, ratio: 2.3, slow: 4.7, end: 12, G: 327489 },
-    { name: '终焉星球', emoji: '♾️', need0: 249440000, ratio: 2.35, slow: 4.95, end: 13, G: 318248 },
-    { name: '星云星球', emoji: '🌫️', need0: 548760000, ratio: 2.4, slow: 5.2, end: 14, G: 308351 },
-    { name: '永恒星球', emoji: '💫', need0: 1207270000, ratio: 2.45, slow: 5.45, end: 15, G: 299648 },
-    { name: '熔核星', emoji: '🔥', need0: 2655990000, ratio: 2.5, slow: 5.7, end: 16, G: 303057, mech: 'melt' },
-    { name: '晶体星', emoji: '💎', need0: 5843180000, ratio: 2.55, slow: 5.95, end: 17, G: 434760, mech: 'crystal' },
-    { name: '幽灵星', emoji: '👻', need0: 12855000000, ratio: 2.6, slow: 6.2, end: 18, G: 209533, mech: 'void' }
+    { name: '月亮', c1: '#eef0dc', c2: '#7d7563', emoji: '🌕', need0: 1000000, ratio: 2.0, slow: 3.2, end: 6, G: 390528 },
+    { name: '地球', c1: '#8fd6ff', c2: '#12538f', emoji: '🌍', need0: 2200000, ratio: 2.05, slow: 3.45, end: 7, G: 382924 },
+    { name: '土星', c1: '#ffe9b8', c2: '#a76b26', emoji: '🪐', need0: 4840000, ratio: 2.1, slow: 3.7, end: 8, G: 370909 },
+    { name: '太阳', c1: '#fff7c4', c2: '#ff7a17', emoji: '☀️', need0: 10650000, ratio: 2.15, slow: 3.95, end: 9, G: 358258 },
+    { name: '中子星', c1: '#e2fbff', c2: '#2f7fbf', emoji: '💫', need0: 23430000, ratio: 2.2, slow: 4.2, end: 10, G: 346452 },
+    { name: '黑洞', c1: '#8b7cf0', c2: '#090611', emoji: '🕳️', need0: 51540000, ratio: 2.25, slow: 4.45, end: 11, G: 337164 },
+    { name: '曜金星球', c1: '#ffe79a', c2: '#a97612', emoji: '💰', need0: 113380000, ratio: 2.3, slow: 4.7, end: 12, G: 327489 },
+    { name: '终焉星球', c1: '#a8f0e2', c2: '#123f45', emoji: '♾️', need0: 249440000, ratio: 2.35, slow: 4.95, end: 13, G: 318248 },
+    { name: '星云星球', c1: '#f3c6ff', c2: '#6a2f9c', emoji: '🌫️', need0: 548760000, ratio: 2.4, slow: 5.2, end: 14, G: 308351 },
+    { name: '永恒星球', c1: '#b3ecff', c2: '#1f6a99', emoji: '💫', need0: 1207270000, ratio: 2.45, slow: 5.45, end: 15, G: 299648 },
+    { name: '熔核星', c1: '#ffd6a6', c2: '#b52d06', emoji: '🔥', need0: 2655990000, ratio: 2.5, slow: 5.7, end: 16, G: 303057, mech: 'melt' },
+    { name: '晶体星', c1: '#e6ccff', c2: '#5b2fbf', emoji: '💎', need0: 5843180000, ratio: 2.55, slow: 5.95, end: 17, G: 434760, mech: 'crystal' },
+    { name: '幽灵星', c1: '#d8ffe9', c2: '#2d6656', emoji: '👻', need0: 12855000000, ratio: 2.6, slow: 6.2, end: 18, G: 209533, mech: 'void' }
   ];
   // 第二宇宙整体后移 3 位（原来从第 11 颗起），入口仍然关闭
   const UNI2_FIRST = 13;
@@ -1790,7 +1790,8 @@
     state.vipSignStreak = state.vipSignLast === ydayStr() ? num(state.vipSignStreak) + 1 : 1;
     state.vipSignLast = today;
     state.vipSignDay = today;
-    badgeStockAdd(state.world, 5);
+    // 会员签到：直接给 20 星章，落到他当前在玩的星球（通常是最后解锁那颗）
+    badgeStockAdd(state.world, 20);
     const bonus = Math.round(dayAllOutput() * 0.02);
     if (bonus > 0) { state.dust += bonus; state.total += bonus; }
     if (!state.tickets || typeof state.tickets !== 'object') state.tickets = { exp: 0, drone: 0, auto: 0 };
@@ -1807,7 +1808,7 @@
     save();
     render();
     toast(
-      '👑 会员签到：星章 +5 · 星尘 +' + fmt(bonus) +
+      '👑 会员签到：星章 +20 · 星尘 +' + fmt(bonus) +
       (potion ? ' · 药水「' + potion + '」' : '') + extra,
       3200
     );
@@ -2585,11 +2586,17 @@
     const st = goldSt();
     if (k === 'pet' && goldPetOn()) return false;
     const cost = goldCost(k);
-    // 只认金曜星卫星自己的星章，不动任何星球的库存
-    if (!badgeStockSpend(GOLD_KEY, cost)) {
-      toast('金曜星星章不够，还差 ' + (cost - badgeStockOf(GOLD_KEY)) + ' 枚', 2400);
+    // 先花金曜星自己的星章，不够的部分用当前星球的星章补足。
+    // 以前只认金曜星自己的槽位，玩家主星球星章再多也点不动，看着像 bug。
+    const own = badgeStockOf(GOLD_KEY);
+    const cur = badgeStockOf(state.world);
+    if (own + cur < cost) {
+      toast('星章不够：还差 ' + (cost - own - cur) + ' 枚（金曜星 ' + fmt(own) + ' + 当前星球 ' + fmt(cur) + '）', 2600);
       return false;
     }
+    const fromOwn = Math.min(own, cost);
+    if (fromOwn > 0) badgeStockSpend(GOLD_KEY, fromOwn);
+    if (cost - fromOwn > 0) badgeStockSpend(state.world, cost - fromOwn);
     if (k === 'pet') st.pet = 1;
     else st[k] = goldLv(k) + 1;
     if (k === 'pet') {
@@ -3316,6 +3323,11 @@
     state.auto.rates = Object.assign({}, (d.auto && d.auto.rates) || {});
     state.auction = Object.assign({ day: '', list: [] }, d.auction || {});
     state.extraPlanets = Object.assign({}, d.extraPlanets || {});
+    // 老 VIP 存档可能没有金曜星卫星记录（早期版本只记 vip 天数、不建卫星），
+    // 结果祭坛入口和星章都没有，升级按钮永远是灰的。这里补一份。
+    if (num(state.vip) > Date.now() && !state.extraPlanets.gold) {
+      state.extraPlanets.gold = { name: '金曜星', emoji: '🌟', rate: 0, at: Date.now(), gold: true };
+    }
     state.galaxyName = typeof d.galaxyName === 'string' ? d.galaxyName : '';
     state.veteran = !!d.veteran;
     state.notice = Object.assign({ seen: 0 }, d.notice || {});
@@ -6645,6 +6657,11 @@
 
   setInterval(save, AUTOSAVE_MS);
   window.addEventListener('pagehide', save);
+  // 转屏/改窗口大小后重排星系轨道，免得星球跑出地图
+  window.addEventListener('resize', () => {
+    const v = document.getElementById('galaxyView');
+    if (v && !v.classList.contains('hidden')) renderOrbits();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) save();
   });
@@ -6683,19 +6700,31 @@
     const box = gxEl('gxRings');
     if (!box) return;
     const top = mainTop();
+    const map = gxEl('gxMap');
+    const mw = (map && map.clientWidth) || 360;
+    const mh = (map && map.clientHeight) || 420;
+    // 轨道半径跟着地图尺寸走：手机上也能完整看到最外圈，不会被裁掉
+    const maxR = Math.max(64, Math.min(mw, mh) / 2 - 34);
+    const n = top + 1;
     let html = '';
     for (let i = 0; i <= top; i++) {
       const w = WORLDS[i];
       if (!w) continue;
-      const size = 100 + i * 22;
-      const dur = 26 + i * 6;
+      const r = n <= 1 ? maxR * 0.6 : 60 + (maxR - 60) * (i / (n - 1));
+      const size = Math.round(r * 2);
+      const dur = 24 + i * 6;
       // 黄金角错开初始相位，打开星系时不会全部挤在 12 点方向
       const delay = -(dur * ((i * 0.381966) % 1));
       const cur = i === state.world;
+      const meta = WORLD_META[i] || {};
+      const ball = 22 + Math.round(12 * Math.min(1, r / maxR));
       html +=
         '<div class="gx-ring" style="--size:' + size + 'px;--dur:' + dur + 's;--delay:' + delay.toFixed(1) + 's">' +
         '<button class="gx-orb' + (cur ? ' cur' : '') + '" type="button" data-planet="' + i + '" aria-label="进入' + w.name + '">' +
-        '<b>' + w.emoji + '</b><i>' + w.name + '</i>' + (cur ? '<em>当前</em>' : '') +
+        '<span class="gx-orb-ball" style="--c1:' + (meta.c1 || '#dbe6ff') + ';--c2:' + (meta.c2 || '#2b4166') +
+        ';width:' + ball + 'px;height:' + ball + 'px">' +
+        '<span class="gx-orb-emoji">' + w.emoji + '</span></span>' +
+        '<i>' + w.name + '</i>' + (cur ? '<em>当前</em>' : '') +
         '</button></div>';
     }
     box.innerHTML = html;
@@ -6955,9 +6984,10 @@
     box.classList.toggle('hidden', !on);
     if (!on) return;
     const have = badgeStockOf(GOLD_KEY);
+    const cur = badgeStockOf(state.world);
     setText(
       el.goldTip,
-      '星章 ' + fmt(have) + ' 枚 · 总产量 ×' + goldProdMul().toFixed(2) +
+      '星章 ' + fmt(have) + '（当前星球 ' + fmt(cur) + '）· 总产量 ×' + goldProdMul().toFixed(2) +
       ' · 探索速度 ×' + goldExpMul().toFixed(2) +
       (goldPetOn() ? ' · 皮卡丘已就位' : '')
     );
@@ -6967,26 +6997,29 @@
     const b = gxEl('goldBody');
     if (!b) return;
     const have = badgeStockOf(GOLD_KEY);
+    const cur = badgeStockOf(state.world);
+    const total = have + cur;
     const pet = goldPetOn();
     const prodLv = goldLv('prod');
     const expLv = goldLv('exp');
     const prodCost = goldCost('prod');
     const expCost = goldCost('exp');
     let html =
-      gxRow('金曜星星章', fmt(have) + ' 枚（卫星专属，不占星球库存）') +
+      gxRow('金曜星星章', fmt(have) + ' 枚（卫星专属）') +
+      gxRow('当前星球星章', fmt(cur) + ' 枚（金曜星不够时自动补）') +
       gxRow('总产量加成', '×' + goldProdMul().toFixed(2) + '（Lv.' + prodLv + '）') +
       gxRow('探索速度加成', '×' + goldExpMul().toFixed(2) + '（Lv.' + expLv + '）');
     html +=
       '<div class="au-item">' +
       '<div class="au-name">📈 总产量 +15%</div>' +
       '<div class="au-skill">每级 +15%，对整个星系生效 · 下一级 ' + prodCost + ' 星章</div>' +
-      '<button type="button" data-gold="prod"' + (have < prodCost ? ' disabled' : '') + '>' +
+      '<button type="button" data-gold="prod"' + (total < prodCost ? ' disabled' : '') + '>' +
       '升到 Lv.' + (prodLv + 1) + '（' + prodCost + ' 星章）</button>' +
       '</div>' +
       '<div class="au-item">' +
       '<div class="au-name">🐾 宠物探索速度 +15%</div>' +
       '<div class="au-skill">每级 +15%，宠物出门更快回来 · 下一级 ' + expCost + ' 星章</div>' +
-      '<button type="button" data-gold="exp"' + (have < expCost ? ' disabled' : '') + '>' +
+      '<button type="button" data-gold="exp"' + (total < expCost ? ' disabled' : '') + '>' +
       '升到 Lv.' + (expLv + 1) + '（' + expCost + ' 星章）</button>' +
       '</div>' +
       '<div class="au-item">' +
@@ -6998,7 +7031,7 @@
       '</div>' +
       (pet
         ? '<button type="button" disabled>已招募</button>'
-        : '<button type="button" data-gold="pet"' + (have < GOLD_PET_COST ? ' disabled' : '') + '>' +
+        : '<button type="button" data-gold="pet"' + (total < GOLD_PET_COST ? ' disabled' : '') + '>' +
           '招募（' + GOLD_PET_COST + ' 星章）</button>') +
       '</div>';
     b.innerHTML = html;
@@ -7054,9 +7087,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.30.01';
+  const NOTICE_VER = '1.30.02';
   const NOTICE_HTML = [
-    '<h4>v' + NOTICE_VER + ' 版本号换成新格式 · 任务池 · 天赋树重做 · 星章商人 · 会员签到</h4><p class="gx-tip">从这一版起版本号统一写成 1.30.01 这样，以后每次更新只加 0.01，改动多的一次最多加 0.50。本期功能和上次一样，只是编号换了，不用重看一遍。</p><ul><li>每日任务改成任务池：每天从 13 个任务里抽 5 个，同一天刷新不变；另外每周有一条周任务，完成必掉一颗卫星</li><li>任务奖励直接给星章和圣遗物碎片；周任务还给卫星（和拍卖、签到卫星同一套技能池）</li><li>天赋树从 6 个扩到 12 个，分基础 / 超级 / 深空三层，全部改成用星章解锁，不再吃天赋点；解锁时自动从星章最多的星球扣</li><li>原来的天赋点没用了：在天赋界面可以一键 1:1 换成星章，老存档不亏</li><li>新天赋效果：自动产出 +20%、点击 +50%、暴击倍率 ×1.5、共振再 +60%、离线 ×2、无人机 ×2</li><li>新增星章商人：平时不出现，每点满 1000 下自动到访一次，卖 3 瓶限时药水（产出 ×2~×3、点击 ×4~×6、暴击 +45%、全能 ×2），用当前星球的星章买</li><li>新增会员签到：VIP 每天可手动领一次，星章 +5、星尘、药水一瓶、无人机券；连签 7 天额外星章 +10，与每天自动发的 30 星章分开</li></ul>',
+    '<h4>v' + NOTICE_VER + ' 金曜星能升了 · 药水降价 · 会员签到 20 星章 · 星系更好看</h4><ul><li>金曜星祭坛修好了：以前只认金曜星自己的星章，主星球星章再多也点不动；现在先花金曜星的，不够自动从当前星球补，星章够就能升级</li><li>老 VIP 存档里没有金曜星卫星记录的，进游戏会自动补上，祭坛入口不会再消失</li><li>星章药水大降价：1~2 枚星章一瓶（原来 4~8 枚）</li><li>会员签到：每天 20 星章（原来 5 枚），直接进当前正在玩的星球；连签 7 天照旧额外 +10</li><li>星系总览改版：轨道上的每颗星球都画成有颜色的球体，带高光和光晕，当前星球会呼吸发光；轨道半径按屏幕自适应，手机上也能看全</li></ul>',
 
     '<h4>v' + NOTICE_VER + ' 数值再平衡 + 音效升级</h4><ul><li>为什么再改：上次按「5 次/秒」算的曲线，实测玩家是几根手指一起点、50 次/秒往上，再加上星章/股市/天赋/宠物探索叠满，一颗星 1 分钟就过了。这次把点击、宠物探索、挂机、声望、星章、卫星、股市、天赋全放进模拟器一起算了</li><li>新基准（50 次/秒 + 正常加成）：第 1 颗星球约 45 分钟，第 13 颗约 129 分钟，全线约 19 小时；肝满的老玩家约 2.6 小时全线</li><li>乘区收敛，不再叠成天文数字：星章 3%/个→1%，股市系数 0.42→0.15，共振天赋 ×2.5→×1.5，天赋树 ×2.5→×1.4，黄金卫星 ×2→×1.3</li><li>宠物探索是最大漏洞：以前 60 分钟的探索一次给 5 天挂机产出，三只一起跑给 15 天，等于通关都靠探索。现在缩短到约 4 小时（收益倍率 30/44/60 → 1/1.5/2）</li><li>挂机补偿：离线效率 55%→75%，无人机产出翻倍，不点也能慢慢推</li><li>音效升级：加了压缩器和程序生成混响，声音不再干瘪；每颗星球有自己一段低频环境铺底；连击越猛屏幕边缘光晕越亮；晋升时有全屏冲击波</li></ul>',
     '<h4>v' + NOTICE_VER + ' 修复全星球累计对不上</h4><ul><li>拉云存档时，服务器顶层数字是「全星球累计之和」，以前会被误当成本星球累计，导致某颗星球一进去就显示几万亿、排行榜再加一遍就翻倍。现在拉档会还原成每颗星球自己的真实累计</li><li>当前星球的累计改成每秒写进快照，星系页、排行榜、上下传看到的是同一个数，不再出现「里面已经涨了、外面还是旧值」</li><li>后台自动收集不再凭空生成半截星球存档，进老星球不会再丢升级</li></ul>',
