@@ -2,6 +2,12 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <!-- 强制 HTTPS 兜底：服务端已 301，这里只防浏览器拿缓存里的旧 http 页面 -->
+    <script>
+      if (location.protocol === 'http:') {
+        location.replace('https://' + location.host + location.pathname + location.search + location.hash);
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#12100c" />
     <title>点点星球 · 晨安之作</title>
