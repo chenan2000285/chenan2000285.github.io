@@ -21,6 +21,7 @@
   } catch (e) {}
 
   var wet = null;
+  var ambLevel = 1; // 音乐播放时由 music.js 压低环境铺底
 
   // 程序生成混响脉冲：一段指数衰减的噪声，不加载任何文件
   function makeIR(c, sec, decay) {
@@ -185,7 +186,7 @@
     lfo.start();
     oscs.push(lfo);
     filt.connect(g);
-    g.gain.setTargetAtTime(0.03, c.currentTime, 1.0);
+    g.gain.setTargetAtTime(0.03 * ambLevel, c.currentTime, 1.0);
     amb = { world: w, gain: g, oscs: oscs };
   }
   function ambienceOff() {
@@ -749,6 +750,14 @@
     },
     toggle: function () {
       btn.click();
+    },
+    setAmbienceLevel: function (k) {
+      ambLevel = Math.max(0, Math.min(1, Number(k) || 0));
+      if (amb && AC) {
+        try {
+          amb.gain.gain.setTargetAtTime(0.03 * ambLevel, AC.currentTime, 0.5);
+        } catch (e) {}
+      }
     },
     setFx: function (v) {
       fxOn = !!v;

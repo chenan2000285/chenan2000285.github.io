@@ -35,7 +35,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=1.32.06" />
+    <link rel="stylesheet" href="style.css?v=1.32.07" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -305,7 +305,7 @@
 
       <footer class="bottom">
         <span id="saveTip" class="tip">进度自动保存</span>
-        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.32.06</span>
+        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.32.07</span>
         <a class="tip" href="statement/" style="text-decoration: none; color: inherit">© 晨安 · 声明</a>
         <button id="qqLink" class="tip qq-link" type="button">🐧 玩家群</button>
         <button id="reset" class="reset" type="button">重置</button>
@@ -486,7 +486,7 @@
     <!-- ===== v4 更新公告 ===== -->
     <div id="noticeModal" class="gx-modal hidden">
       <div class="gx-box notice-box">
-        <div class="gx-box-head"><b>📢 v1.32.06 更新公告</b></div>
+        <div class="gx-box-head"><b>📢 v1.32.07 更新公告</b></div>
         <div id="noticeBody" class="notice-body"></div>
         <button id="noticeOk" class="ghost wide" type="button">知道了</button>
       </div>
@@ -788,11 +788,36 @@
           <button class="set-row" id="setTheme" type="button">
             <span>🎨 主页配色</span><em id="setThemeVal">跟随星球</em>
           </button>
+          <button class="set-row" id="setMusic" type="button">
+            <span>🎵 背景音乐</span><em id="setMusicVal">关</em>
+          </button>
         </div>
         <p class="set-copy">
           点点星球 · 晨安之作 © 2026<br />美术、音效与代码由作者与 AI 辅助共同制作
         </p>
         <button id="setClose" class="primary" type="button">关闭</button>
+      </div>
+    </div>
+
+    <!-- ===== 背景音乐 ===== -->
+    <div id="musicModal" class="modal hidden">
+      <div class="modal-box music-box">
+        <h2>🎵 背景音乐</h2>
+        <p class="ms-tip">默认关着，想听就自己点开；关掉不影响游戏和音效。</p>
+        <div id="musicNow" class="ms-now">还没有选曲</div>
+        <div class="ms-bar">
+          <button id="musicPlay" class="ms-play" type="button">▶ 播放</button>
+          <label class="ms-vol">
+            <span>音量</span>
+            <input id="musicVol" type="range" min="0" max="100" step="1" value="30" />
+          </label>
+        </div>
+        <div id="musicList" class="ms-list"></div>
+        <p class="ms-note">
+          上面 10 首都是 <b>AI 合成的氛围改编版</b>，不是原曲录音，只借个调子和气氛。<br />
+          还有想听的歌？<b>加玩家群 1130477466 告诉作者</b>，点的人多的下一版就加进来。
+        </p>
+        <button id="musicClose" class="primary" type="button">完成</button>
       </div>
     </div>
 
@@ -846,14 +871,15 @@
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致；发版跑
        node /root/workspace/bump-version.mjs 2.0.0X 一次改完所有 ?v= 和版本标签。 -->
-    <script defer src="scene.js?v=1.32.06"></script>
-    <script defer src="pets.js?v=1.32.06"></script>
-    <script defer src="game.js?v=1.32.06"></script>
-    <script defer src="expand.js?v=1.32.06"></script>
-    <script defer src="minigames.js?v=1.32.06"></script>
-    <script defer src="systems.js?v=1.32.06"></script>
-    <script defer src="fx.js?v=1.32.06"></script>
-    <script defer src="cloud.js?v=1.32.06"></script>
+    <script defer src="scene.js?v=1.32.07"></script>
+    <script defer src="pets.js?v=1.32.07"></script>
+    <script defer src="game.js?v=1.32.07"></script>
+    <script defer src="expand.js?v=1.32.07"></script>
+    <script defer src="minigames.js?v=1.32.07"></script>
+    <script defer src="systems.js?v=1.32.07"></script>
+    <script defer src="fx.js?v=1.32.07"></script>
+    <script defer src="music.js?v=1.32.07"></script>
+    <script defer src="cloud.js?v=1.32.07"></script>
     <!-- ===== 玩家群推广条：三天弹一次，点过「查看」就永久不再出现 ===== -->
     <div id="qqPromo" class="qq-promo hidden">
       <div class="qq-promo-ico" aria-hidden="true">🐧</div>
