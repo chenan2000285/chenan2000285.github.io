@@ -34,13 +34,23 @@ alter table public.auction_items enable row level security;
 revoke all on table public.auction_items from anon, authenticated;
 
 -- ------------------------------------------------------------
--- 内部：结算过期的 + 按北京时间生成今天的两件拍品
+-- 拍卖「场次日」：每天中午 12:00（北京时间）换新一场
+--   12:00 之后算当天，12:00 之前仍算前一天（晚上出的价、1 小时保护期不会在零点被吞）
+-- ------------------------------------------------------------
+create or replace function public._auction_day()
+returns date
+language sql stable as $$
+  select ((now() at time zone 'Asia/Shanghai') - interval '12 hours')::date
+$$;
+
+-- ------------------------------------------------------------
+-- 内部：结算过期的 + 按拍卖场次日生成这一场的两件拍品
 -- ------------------------------------------------------------
 create or replace function public._auction_open()
 returns void
 language plpgsql security definer set search_path = public as $$
 declare
-  d  date := (now() at time zone 'Asia/Shanghai')::date;
+  d  date := public._auction_day();
   vp text[];
   vk text[];
 begin
@@ -104,7 +114,7 @@ declare
   r record;
   items jsonb := '[]'::jsonb;
   won   jsonb := '[]'::jsonb;
-  d     date := (now() at time zone 'Asia/Shanghai')::date;
+  d     date := public._auction_day();
 begin
   u := public._uid(p_token);
   if u is null then
