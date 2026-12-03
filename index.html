@@ -35,7 +35,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=1.32.03" />
+    <link rel="stylesheet" href="style.css?v=1.32.04" />
   </head>
   <body data-world="0" data-phase="night">
     <div id="ambient" aria-hidden="true"></div>
@@ -305,8 +305,9 @@
 
       <footer class="bottom">
         <span id="saveTip" class="tip">进度自动保存</span>
-        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.32.03</span>
+        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.32.04</span>
         <a class="tip" href="statement/" style="text-decoration: none; color: inherit">© 晨安 · 声明</a>
+        <button id="qqLink" class="tip qq-link" type="button">🐧 玩家群</button>
         <button id="reset" class="reset" type="button">重置</button>
       </footer>
     </main>
@@ -424,6 +425,7 @@
         <button data-gx="auction" type="button">🔨 拍卖</button>
         <button data-gx="signin" type="button">📅 签到</button>
         <button data-gx="vip" type="button">⭐ VIP</button>
+        <button data-gx="qq" class="gx-qq" type="button">🐧 玩家群</button>
       </div>
     </section>
 
@@ -484,9 +486,44 @@
     <!-- ===== v4 更新公告 ===== -->
     <div id="noticeModal" class="gx-modal hidden">
       <div class="gx-box notice-box">
-        <div class="gx-box-head"><b>📢 v1.32.03 更新公告</b></div>
+        <div class="gx-box-head"><b>📢 v1.32.04 更新公告</b></div>
         <div id="noticeBody" class="notice-body"></div>
         <button id="noticeOk" class="ghost wide" type="button">知道了</button>
+      </div>
+    </div>
+
+    <!-- ===== 玩家群：群号、加群、群公告 ===== -->
+    <div id="qqModal" class="gx-modal hidden">
+      <div class="gx-box qq-box">
+        <div class="gx-box-head">
+          <b>🐧 点点星球玩家群</b>
+          <button class="gx-close" data-close="qqModal" type="button">✕</button>
+        </div>
+
+        <div class="qq-hero">
+          <div class="qq-hero-ico" aria-hidden="true">🐧</div>
+          <div class="qq-hero-txt">
+            <b>进群一起玩，少走弯路</b>
+            <span>版本预告先发群里 · 卡关直接在群里问 · 群里偶尔发星章</span>
+          </div>
+        </div>
+
+        <div class="qq-num-row">
+          <div class="qq-num">
+            <span>群号</span>
+            <b id="qqNum">1130477466</b>
+          </div>
+          <button id="qqCopy" class="ghost tiny" type="button">复制</button>
+        </div>
+
+        <a id="qqJoin" class="qq-join" href="#">打开 QQ 加群</a>
+        <div id="qqQr" class="qq-qr"></div>
+
+        <div class="qq-notice">
+          <h4>群公告</h4>
+          <p>欢迎来到点点星球 🌍 点一点星球、攒星尘、解锁更多星球，不肝不氪，摸鱼随时上线。</p>
+          <p>群规：友好交流不刷屏；报 Bug 带上机型 + 浏览器 + 截图；别发广告和外链。</p>
+        </div>
       </div>
     </div>
 
@@ -808,13 +845,23 @@
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致；发版跑
        node /root/workspace/bump-version.mjs 2.0.0X 一次改完所有 ?v= 和版本标签。 -->
-    <script defer src="scene.js?v=1.32.03"></script>
-    <script defer src="pets.js?v=1.32.03"></script>
-    <script defer src="game.js?v=1.32.03"></script>
-    <script defer src="expand.js?v=1.32.03"></script>
-    <script defer src="minigames.js?v=1.32.03"></script>
-    <script defer src="systems.js?v=1.32.03"></script>
-    <script defer src="fx.js?v=1.32.03"></script>
-    <script defer src="cloud.js?v=1.32.03"></script>
+    <script defer src="scene.js?v=1.32.04"></script>
+    <script defer src="pets.js?v=1.32.04"></script>
+    <script defer src="game.js?v=1.32.04"></script>
+    <script defer src="expand.js?v=1.32.04"></script>
+    <script defer src="minigames.js?v=1.32.04"></script>
+    <script defer src="systems.js?v=1.32.04"></script>
+    <script defer src="fx.js?v=1.32.04"></script>
+    <script defer src="cloud.js?v=1.32.04"></script>
+    <!-- ===== 玩家群推广条：三天弹一次，点过「查看」就永久不再出现 ===== -->
+    <div id="qqPromo" class="qq-promo hidden">
+      <div class="qq-promo-ico" aria-hidden="true">🐧</div>
+      <div class="qq-promo-txt">
+        <b>点点星球玩家群</b>
+        <span id="qqPromoSub">版本预告 / 卡关求助</span>
+      </div>
+      <button id="qqPromoOpen" class="qq-promo-btn" type="button">查看</button>
+      <button id="qqPromoClose" class="qq-promo-x" type="button" aria-label="关闭">✕</button>
+    </div>
   </body>
 </html>

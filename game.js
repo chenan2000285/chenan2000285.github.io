@@ -38,6 +38,10 @@
   const CITY_KEY = 'aiweb.clicker.city.v1';
   const LOC_KEY = 'aiweb.clicker.loc.v1';
   const INTRO_KEY = 'aiweb.clicker.intro.v1';
+  // 玩家群：换群只改这一行，群号、复制、跳转、推广条都跟着走
+  // join 留空会自动用 QQ 的加群深链；如果有 qm.qq.com 的短链就填这里
+  const QQ_GROUP = { num: '1130477466', join: '' };
+  const QQ_PROMO_KEY = 'aiweb.clicker.qqpromo.v1';
 
   // 数值版本：曲线大改时 +1，旧档会重置本星球进度（跨星球资产保留）
   const NUM_VER = 2;
@@ -7095,7 +7099,7 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.32.03';
+  const NOTICE_VER = '1.32.04';
   const NOTICE_HTML = [
     '<h4>v' + NOTICE_VER + ' 宠物探索收益再翻十倍</h4><ul><li>宠物探索的基础收益从 ×2 提到 ×20（在原来基础上再 ×10）：同样一趟 5 分钟探索，带回来的星尘是原来的 10 倍</li><li>流派「潮汐共鸣」、卫星探索加成、金曜星探索速度照旧叠加；已经出门的那趟还是出发时算好的数值，新出发的才吃新倍率</li></ul>',
 
@@ -7152,6 +7156,67 @@
     if (name === 'signin') { renderSignModal(); openGxModal('signModal'); return; }
     if (name === 'vip') { renderVipModal(); openGxModal('vipModal'); return; }
     if (name === 'auction') { renderAuctionModal(); openGxModal('auctionModal'); return; }
+    if (name === 'qq') { openQQ(); return; }
+  }
+
+  /* ---------- 玩家群 ---------- */
+  function qqNum() {
+    return String(QQ_GROUP.num || '').replace(/\D/g, '');
+  }
+  function renderQQ() {
+    const no = qqNum();
+    const numEl = gxEl('qqNum');
+    if (numEl) numEl.textContent = no || '暂未公布';
+    const join = gxEl('qqJoin');
+    if (!join) return;
+    if (!no) { join.classList.add('hidden'); return; }
+    join.classList.remove('hidden');
+    join.href = QQ_GROUP.join || ('mqqapi://card/show_pslcard?src_type=internal&version=1&uin=' + no + '&card_type=group&source=qrcode');
+  }
+  function openQQ() {
+    renderQQ();
+    openGxModal('qqModal');
+  }
+  function copyQQ() {
+    const no = qqNum();
+    if (!no) { toast('群号还没公布', 1800); return; }
+    const done = () => toast('群号已复制：' + no, 2000);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(no).then(done, () => copyQQFallback(no, done));
+    } else {
+      copyQQFallback(no, done);
+    }
+  }
+  function copyQQFallback(text, done) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      done();
+    } catch (e) {
+      toast('复制失败，手动记一下：' + text, 3200);
+    }
+  }
+  function maybeShowQQPromo() {
+    const bar = gxEl('qqPromo');
+    if (!bar) return;
+    let seen = 0;
+    try { seen = Number(localStorage.getItem(QQ_PROMO_KEY)) || 0; } catch (e) {}
+    if (seen < 0) return; // 点过「查看」，永久不再弹
+    if (Date.now() - seen < 3 * 24 * 3600 * 1000) return; // 三天一次
+    const sub = gxEl('qqPromoSub');
+    const no = qqNum();
+    if (sub) sub.textContent = no ? ('群号 ' + no + ' · 版本预告 / 卡关求助') : '版本预告 / 卡关求助';
+    bar.classList.remove('hidden');
+  }
+  function hideQQPromo(forever) {
+    const bar = gxEl('qqPromo');
+    if (bar) bar.classList.add('hidden');
+    try { localStorage.setItem(QQ_PROMO_KEY, forever ? '-1' : String(Date.now())); } catch (e) {}
   }
 
   function bindGalaxy() {
@@ -7271,6 +7336,16 @@
     }
     const noticeOk = gxEl('noticeOk');
     if (noticeOk) noticeOk.addEventListener('click', closeNotice);
+    // 玩家群：页脚入口 / 复制群号 / 推广条
+    const qqLink = gxEl('qqLink');
+    if (qqLink) qqLink.addEventListener('click', openQQ);
+    const qqCopy = gxEl('qqCopy');
+    if (qqCopy) qqCopy.addEventListener('click', copyQQ);
+    const qqPromoOpen = gxEl('qqPromoOpen');
+    if (qqPromoOpen) qqPromoOpen.addEventListener('click', () => { hideQQPromo(true); openQQ(); });
+    const qqPromoClose = gxEl('qqPromoClose');
+    if (qqPromoClose) qqPromoClose.addEventListener('click', () => hideQQPromo(false));
+    setTimeout(maybeShowQQPromo, 20000);
     const gxOpen = gxEl('gxOpen');
     if (gxOpen) gxOpen.addEventListener('click', showGalaxy);
     // 金曜星祭坛：入口 + 弹窗里的升级按钮

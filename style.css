@@ -4486,3 +4486,66 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
 }
 .ex-shop-item button:disabled { opacity: .35; }
 .ex-shop-sold { font-size: 11px; color: #8ef0b4; opacity: .8; }
+
+/* ===== 玩家群 ===== */
+.qq-link { border: 0; background: none; font: inherit; cursor: pointer; padding: 0; }
+.gx-qq {
+  border-color: rgba(110, 190, 255, .4) !important;
+  background: linear-gradient(160deg, rgba(110, 190, 255, .16), rgba(40, 90, 160, .12)) !important;
+}
+.qq-box .qq-hero { display: flex; gap: 11px; align-items: center; margin-bottom: 13px; }
+.qq-hero-ico {
+  width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center; font-size: 24px;
+  background: linear-gradient(160deg, rgba(110, 190, 255, .22), rgba(40, 90, 160, .14));
+  border: 1px solid rgba(110, 190, 255, .25);
+}
+.qq-hero-txt { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; line-height: 1.45; }
+.qq-hero-txt b { font-size: 13.5px; }
+.qq-hero-txt span { opacity: .66; }
+.qq-num-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 11px;
+  border: 1px dashed rgba(255, 255, 255, .16); border-radius: 12px; padding: 11px 13px;
+}
+.qq-num { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qq-num span { font-size: 10.5px; opacity: .55; }
+.qq-num b { font-size: 20px; letter-spacing: .06em; color: #cfe6ff; font-variant-numeric: tabular-nums; }
+.qq-join {
+  display: block; text-align: center; text-decoration: none; border-radius: 12px;
+  padding: 12px; font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 9px;
+  background: linear-gradient(160deg, #3a8ee6, #2a63b8);
+  box-shadow: 0 6px 18px rgba(58, 142, 230, .28);
+}
+.qq-join.hidden { display: none; }
+.qq-qr { display: none; }
+.qq-qr img { width: 100%; max-width: 180px; display: block; margin: 0 auto 10px; border-radius: 10px; }
+.qq-notice { border-top: 1px solid rgba(255, 255, 255, .08); padding-top: 11px; }
+.qq-notice h4 { margin: 0 0 6px; font-size: 12.5px; color: #f0d79a; }
+.qq-notice p { margin: 0 0 6px; font-size: 11.5px; line-height: 1.65; opacity: .75; }
+
+/* 玩家群推广条：压在星系导航上面 */
+.qq-promo {
+  position: fixed; left: 10px; right: 10px; z-index: 70;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 14px; background: rgba(16, 22, 34, .96);
+  border: 1px solid rgba(110, 190, 255, .32);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+}
+.qq-promo.hidden { display: none; }
+.qq-promo-ico { font-size: 22px; line-height: 1; flex: 0 0 auto; }
+.qq-promo-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qq-promo-txt b { font-size: 12.5px; }
+.qq-promo-txt span {
+  font-size: 10.5px; opacity: .62;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.qq-promo-btn {
+  flex: 0 0 auto; border: 0; border-radius: 9px; padding: 7px 13px;
+  font-size: 12px; font-weight: 600; color: #fff;
+  background: linear-gradient(160deg, #3a8ee6, #2a63b8);
+}
+.qq-promo-x {
+  flex: 0 0 auto; border: 0; background: none; color: rgba(255, 255, 255, .45);
+  font-size: 14px; padding: 2px 2px 2px 6px;
+}
