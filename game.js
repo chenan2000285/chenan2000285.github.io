@@ -1551,7 +1551,8 @@
   // 共振每层 +7% 的全产出：层数越高越爽，但会随时间衰减
   // 基础天赋 4：共振产出 ×5
   const resoMult = () =>
-    1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 1.5 : 1) * (1 + satBest('reso'));
+    1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 1.5 : 1) *
+      (1 + satBest('reso')) * (talOn('d4') ? 1.6 : 1);
 
   /* ---- 点击玩法：每星球开局三选一的流派 ---- */
   // 全都只改「乘区」，不改基础公式，所以任何一颗星球都能直接生效。
@@ -1611,6 +1612,7 @@
     buffClick() *
     lawClickMul() *
     talentClickMul() *
+    (talOn('d2') ? 1.5 : 1) *
     (1 + satBest('click')) *
     goldSatMul() *
     extMul('click');
@@ -1626,30 +1628,58 @@
   const colonyLevel = () => num(state.colony && state.colony[state.world]);
   const colonyMul = () =>
     isU2() ? 1 + (lawId() === 'colony' ? 0.24 : 0.12) * colonyLevel() : 1;
-  /* ---- v3 天赋树：超级 2 + 基础 4。消耗天赋点；带星章价格的节点必须指定一颗星球支付 ---- */
+  /* ---- v4 天赋树：3 层 12 节点，全部用星章升级（VIP 仍可直接全解锁） ---- */
   const TAL_NODES = [
-    { id: 's1', tier: 'super', name: '暴击觉醒', desc: '暴击率 +100%，暴击倍率 ×3', badge: 50, tp: 10 },
-    { id: 's2', tier: 'super', name: '宠物共鸣', desc: '本星球宠物探索效果 ×10', badge: 30, tp: 10 },
-    { id: 'b1', tier: 'base', name: '星海丰饶', desc: '所有星球总产出 +15%', badge: 0, tp: 5 },
-    { id: 'b2', tier: 'base', name: '自动增殖', desc: '自动产出 ×2.5', badge: 0, tp: 10 },
-    { id: 'b3', tier: 'base', name: '永动挂机', desc: '挂机仍自动产出，无人机 ×5', badge: 0, tp: 10 },
-    { id: 'b4', tier: 'base', name: '共振强化', desc: '星河共振产出 ×2.5', badge: 20, tp: 10 }
+    { id: 'b1', tier: 'base', group: '基础', name: '星海丰饶', desc: '自动产出 +15%', badge: 8 },
+    { id: 'b2', tier: 'base', group: '基础', name: '自动增殖', desc: '自动产出再 +40%', badge: 12 },
+    { id: 'b3', tier: 'base', group: '基础', name: '永动挂机', desc: '挂机仍自动产出，无人机 ×5', badge: 12 },
+    { id: 'b4', tier: 'base', group: '基础', name: '共振强化', desc: '共振层数效果 ×1.5', badge: 20 },
+    { id: 's1', tier: 'super', group: '超级', name: '暴击觉醒', desc: '暴击率 +100%，暴击倍率 ×3', badge: 50 },
+    { id: 's2', tier: 'super', group: '超级', name: '宠物共鸣', desc: '本星球宠物探索效果 ×10', badge: 30 },
+    { id: 'd1', tier: 'deep', group: '深空', name: '星尘引力', desc: '自动产出 +20%', badge: 15 },
+    { id: 'd2', tier: 'deep', group: '深空', name: '点击狂潮', desc: '点击收益 +50%', badge: 15 },
+    { id: 'd3', tier: 'deep', group: '深空', name: '暴击回响', desc: '暴击倍率 ×1.5', badge: 25 },
+    { id: 'd4', tier: 'deep', group: '深空', name: '共振共鸣', desc: '共振层数效果再 +60%', badge: 20 },
+    { id: 'd5', tier: 'deep', group: '深空', name: '长夜回响', desc: '离线收益 ×2', badge: 18 },
+    { id: 'd6', tier: 'deep', group: '深空', name: '无人机编队', desc: '无人机数量 ×2', badge: 22 }
   ];
   const talOn = id => !!(state.talTree && state.talTree[id]);
   const talNode = id => TAL_NODES.find(n => n.id === id) || null;
-  const talBaseMul = () => (talOn('b1') ? 1.15 : 1) * (talOn('b2') ? 1.4 : 1);
+  const talBaseMul = () =>
+    (talOn('b1') ? 1.15 : 1) * (talOn('b2') ? 1.4 : 1) * (talOn('d1') ? 1.2 : 1);
   function unlockTalent(id, wi) {
     const n = talNode(id);
     if (!n || talOn(id)) return false;
-    if (tpNow() < n.tp) { toast('天赋点不够', 2200); return false; }
     if (n.badge > 0) {
-      const w = Number(wi);
-      if (!Number.isInteger(w)) { toast('先选一颗星球支付星章', 2200); return false; }
-      if (!badgeStockSpend(w, n.badge)) { toast('这颗星球的星章不够', 2200); return false; }
+      let w = Number(wi);
+      if (!Number.isInteger(w)) {
+        // 不指定星球时自动挑：先当前星球，不够再用库存最多的那颗
+        w = state.world;
+        if (badgeStockOf(w) < n.badge) {
+          let best = state.world, bestN = badgeStockOf(state.world);
+          for (let i = 0; i <= mainTop(); i++) {
+            const b = badgeStockOf(i);
+            if (b > bestN) { bestN = b; best = i; }
+          }
+          if (bestN >= n.badge) w = best;
+        }
+      }
+      if (!badgeStockSpend(w, n.badge)) { toast('星章不够（需要 ' + n.badge + ' 枚）', 2200); return false; }
     }
-    state.tp -= n.tp;
     state.talTree[id] = true;
     save(); render();
+    return true;
+  }
+  // 天赋点已停用：留个出口，1:1 换成当前星球的星章，老存档不亏
+  function convertTp() {
+    const have = tpNow();
+    if (have <= 0) { toast('没有天赋点可兑换', 2000); return false; }
+    badgeStockAdd(state.world, have);
+    state.tp = 0;
+    save(); render();
+    toast('✨ ' + have + ' 天赋点换成 ' + have + ' 星章', 2400);
+    renderTalentModal();
+    renderGalaxy();
     return true;
   }
   // VIP：解锁全部天赋（永久写进存档）
@@ -1749,6 +1779,42 @@
       2600
     );
   }
+  // VIP 会员签到：每天一次手动领取，和自动发放的每日星章分开
+  function vipSignDone() {
+    return !!(isVip() && state.vipSignDay === dayStr());
+  }
+  function doVipSignin() {
+    if (!isVip()) { toast('会员签到只对 VIP 开放', 2200); return false; }
+    if (vipSignDone()) { toast('今天已经领过了，明天再来', 2000); return false; }
+    const today = dayStr();
+    state.vipSignStreak = state.vipSignLast === ydayStr() ? num(state.vipSignStreak) + 1 : 1;
+    state.vipSignLast = today;
+    state.vipSignDay = today;
+    badgeStockAdd(state.world, 5);
+    const bonus = Math.round(dayAllOutput() * 0.02);
+    if (bonus > 0) { state.dust += bonus; state.total += bonus; }
+    if (!state.tickets || typeof state.tickets !== 'object') state.tickets = { exp: 0, drone: 0, auto: 0 };
+    state.tickets.drone = num(state.tickets.drone) + 1;
+    let potion = '';
+    if (window.DDX && typeof window.DDX.grantPotion === 'function') {
+      try { potion = window.DDX.grantPotion() || ''; } catch (_) {}
+    }
+    let extra = '';
+    if (state.vipSignStreak > 0 && state.vipSignStreak % 7 === 0) {
+      badgeStockAdd(state.world, 10);
+      extra = ' · 连签 7 天：星章 +10';
+    }
+    save();
+    render();
+    toast(
+      '👑 会员签到：星章 +5 · 星尘 +' + fmt(bonus) +
+      (potion ? ' · 药水「' + potion + '」' : '') + extra,
+      3200
+    );
+    renderVipModal();
+    return true;
+  }
+
   /* ---- VIP 只由作者发放 ----
      玩家和管理员都没有自助开通入口：作者在作者后台（或 VIP 面板）生成激活码，
      激活码用内置密钥签名，改天数、改日期都会验证失败。 */
@@ -2722,7 +2788,7 @@
     return sink;
   }
 
-  const critMulti = () => CRIT_MULTI * (talOn('s1') ? 3 : 1);
+  const critMulti = () => CRIT_MULTI * (talOn('s1') ? 3 : 1) * (talOn('d3') ? 1.5 : 1);
   const critChance = () => {
     let c = sumUp('crit') + buffCritAdd() + satBest('crit');
     if (talOn('s1')) c *= 2; // 暴击率 +100%
@@ -2777,6 +2843,7 @@
   // 基础天赋 3：无人机 ×5（上限跟着放宽）；无人机加速券再×2
   const droneCount = () => {
     let n = Math.min(talOn('b3') ? 40 : 8, droneLevel() * (talOn('b3') ? 5 : 1));
+    if (talOn('d6')) n = Math.min(40, n * 2);
     if (Date.now() < num(state.boost && state.boost.droneUntil)) n = Math.min(40, n * 2);
     return n;
   };
@@ -3322,7 +3389,7 @@
       const idleRate = Math.min(1, 0.75 + state.idle.core * 0.01);
       const gain =
         ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate * talentOfflineMul() *
-        (talOn('b3') ? 5 : 1) * (1 + satBest('offline'));
+        (talOn('b3') ? 5 : 1) * (talOn('d5') ? 2 : 1) * (1 + satBest('offline'));
       if (away > 60000 && gain >= 1) {
         state.dust += gain;
         state.total += gain;
@@ -6729,20 +6796,37 @@
   function renderTalentModal() {
     const box = gxEl('talList');
     if (!box) return;
-    let html = '';
-    TAL_NODES.forEach(n => {
-      const on = talOn(n.id);
-      const cost = (n.badge ? '星章 ' + n.badge + '（单星球支付） + ' : '') + '天赋点 ' + n.tp;
-      html +=
-        '<div class="tal-node' + (on ? ' on' : '') + '" data-tal="' + n.id + '">' +
-        '<span class="tal-ico">' + (n.tier === 'super' ? '🌟' : '✨') + '</span>' +
-        '<div class="tal-body">' +
-        '<span class="tal-name">' + n.name + '</span>' +
-        '<span class="tal-desc">' + n.desc + '</span>' +
-        '<span class="tal-cost">' + (on ? '已解锁' : cost) + '</span>' +
-        '</div>' +
-        (on ? '' : '<button type="button" data-unlock="' + n.id + '">解锁</button>') +
-        '</div>';
+    const onN = TAL_NODES.filter(n => talOn(n.id)).length;
+    const tp = tpNow();
+    let html =
+      '<div class="tal-sum">' +
+      '<span>已解锁 <b>' + onN + '/' + TAL_NODES.length + '</b></span>' +
+      '<span>本星球星章 <b>' + fmt(badgeStockOf(state.world)) + '</b></span>' +
+      '<span>天赋点 <b>' + fmt(tp) + '</b></span>' +
+      '</div>' +
+      (tp > 0
+        ? '<button type="button" class="tal-conv" data-convtp="1">✨ 把 ' + fmt(tp) + ' 天赋点换成星章</button>'
+        : '') +
+      '<p class="gx-tip">全部节点都用星章解锁，价格在解锁时自动从星章最多的那颗星球扣；解锁前不用再选星球。</p>';
+    const groups = ['基础', '超级', '深空'];
+    const icons = { 基础: '✨', 超级: '🌟', 深空: '🪐' };
+    groups.forEach(g => {
+      const list = TAL_NODES.filter(n => n.group === g);
+      if (!list.length) return;
+      html += '<div class="tal-group">' + icons[g] + ' ' + g + '</div>';
+      list.forEach(n => {
+        const on = talOn(n.id);
+        html +=
+          '<div class="tal-node' + (on ? ' on' : '') + '" data-tal="' + n.id + '">' +
+          '<span class="tal-ico">' + icons[g] + '</span>' +
+          '<div class="tal-body">' +
+          '<span class="tal-name">' + n.name + '</span>' +
+          '<span class="tal-desc">' + n.desc + '</span>' +
+          '<span class="tal-cost">' + (on ? '已解锁' : '星章 ' + n.badge + ' · 可自动挑星球支付') + '</span>' +
+          '</div>' +
+          (on ? '' : '<button type="button" data-unlock="' + n.id + '">⭐ ' + n.badge + '</button>') +
+          '</div>';
+      });
     });
     box.innerHTML = html;
   }
@@ -6820,8 +6904,13 @@
     const left = isVip() ? Math.max(0, Math.ceil((num(state.vip) - Date.now()) / 86400000)) : 0;
     b.innerHTML =
       gxRow('VIP 状态', isVip() ? '生效中 · 还剩 ' + left + ' 天' : '未开通') +
+      gxRow('会员签到', !isVip()
+        ? 'VIP 专属，开通后每天可领'
+        : vipSignDone()
+          ? '今日已领 · 连签 ' + num(state.vipSignStreak) + ' 天'
+          : '今日可领 · 连签 ' + num(state.vipSignStreak) + ' 天') +
       gxRow('权益 1', '每天 30 星章（存入当前星球）') +
-      gxRow('权益 2', '解锁全部天赋，无需星章和天赋点') +
+      gxRow('权益 2', '解锁全部天赋（12 个节点全部生效，不用花星章）') +
       gxRow('权益 3', '金曜星卫星：全星系总产出 ×' + GOLD_SAT_RATE + ' + 星章祭坛（产量/探索/皮卡丘）') +
       gxRow('权益 4', '排行榜专属称号') +
       gxRow('开通方式', '作者发放激活码，玩家不能自助开通');
@@ -6837,7 +6926,10 @@
         '</div>' +
         '<p class="vip-code-tip">激活码形如 VIP-30-20290101-ABC123，只有作者能生成；管理员也没有开通权限。</p>';
     } else {
-      html += '<button type="button" data-vip="0">已是 VIP</button>';
+      html +=
+        '<button type="button" data-vip-sign="1"' + (vipSignDone() ? ' disabled' : '') + '>' +
+        (vipSignDone() ? '👑 今日已签到' : '👑 会员签到') +
+        '</button>';
     }
     if (vipIsAuthor()) {
       html +=
@@ -6962,8 +7054,10 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '2.2.1';
+  const NOTICE_VER = '2.3.0';
   const NOTICE_HTML = [
+    '<h4>v2.3.0 任务池 · 天赋树重做 · 星章商人 · 会员签到</h4><ul><li>每日任务改成任务池：每天从 13 个任务里抽 5 个，同一天刷新不变；另外每周有一条周任务，完成必掉一颗卫星</li><li>任务奖励直接给星章和圣遗物碎片；周任务还给卫星（和拍卖、签到卫星同一套技能池）</li><li>天赋树从 6 个扩到 12 个，分基础 / 超级 / 深空三层，全部改成用星章解锁，不再吃天赋点；解锁时自动从星章最多的星球扣</li><li>原来的天赋点没用了：在天赋界面可以一键 1:1 换成星章，老存档不亏</li><li>新天赋效果：自动产出 +20%、点击 +50%、暴击倍率 ×1.5、共振再 +60%、离线 ×2、无人机 ×2</li><li>新增星章商人：平时不出现，每点满 1000 下自动到访一次，卖 3 瓶限时药水（产出 ×2~×3、点击 ×4~×6、暴击 +45%、全能 ×2），用当前星球的星章买</li><li>新增会员签到：VIP 每天可手动领一次，星章 +5、星尘、药水一瓶、无人机券；连签 7 天额外星章 +10，与每天自动发的 30 星章分开</li></ul>',
+
     '<h4>v' + NOTICE_VER + ' 数值再平衡 + 音效升级</h4><ul><li>为什么再改：上次按「5 次/秒」算的曲线，实测玩家是几根手指一起点、50 次/秒往上，再加上星章/股市/天赋/宠物探索叠满，一颗星 1 分钟就过了。这次把点击、宠物探索、挂机、声望、星章、卫星、股市、天赋全放进模拟器一起算了</li><li>新基准（50 次/秒 + 正常加成）：第 1 颗星球约 45 分钟，第 13 颗约 129 分钟，全线约 19 小时；肝满的老玩家约 2.6 小时全线</li><li>乘区收敛，不再叠成天文数字：星章 3%/个→1%，股市系数 0.42→0.15，共振天赋 ×2.5→×1.5，天赋树 ×2.5→×1.4，黄金卫星 ×2→×1.3</li><li>宠物探索是最大漏洞：以前 60 分钟的探索一次给 5 天挂机产出，三只一起跑给 15 天，等于通关都靠探索。现在缩短到约 4 小时（收益倍率 30/44/60 → 1/1.5/2）</li><li>挂机补偿：离线效率 55%→75%，无人机产出翻倍，不点也能慢慢推</li><li>音效升级：加了压缩器和程序生成混响，声音不再干瘪；每颗星球有自己一段低频环境铺底；连击越猛屏幕边缘光晕越亮；晋升时有全屏冲击波</li></ul>',
     '<h4>v' + NOTICE_VER + ' 修复全星球累计对不上</h4><ul><li>拉云存档时，服务器顶层数字是「全星球累计之和」，以前会被误当成本星球累计，导致某颗星球一进去就显示几万亿、排行榜再加一遍就翻倍。现在拉档会还原成每颗星球自己的真实累计</li><li>当前星球的累计改成每秒写进快照，星系页、排行榜、上下传看到的是同一个数，不再出现「里面已经涨了、外面还是旧值」</li><li>后台自动收集不再凭空生成半截星球存档，进老星球不会再丢升级</li></ul>',
     '<h4>v2.1.01 修复：顶部数字被省略号截断</h4><ul><li>手机小屏上「星尘」一变长就被截成「1.2…」，现在按长度自动缩字号，12.34万、999.9万亿都能完整显示</li><li>小游戏的每日次数扣掉后立刻存盘，刷新页面不会再把次数白刷回来</li><li>小游戏脚本没加载出来时，不再白白扣掉一次游玩次数</li></ul>',
@@ -7040,15 +7134,29 @@
           doTalentUnlock(parts[0], Number(parts[1]));
           return;
         }
+        const conv = e.target.closest('[data-convtp]');
+        if (conv) { convertTp(); return; }
         const un = e.target.closest('[data-unlock]');
         if (un) {
           const id = un.dataset.unlock;
           const n = talNode(id);
           if (!n) return;
           if (isVip()) { unlockAllTalent(); save(); renderTalentModal(); return; }
-          if (tpNow() < n.tp) { toast('天赋点不够', 2000); return; }
-          if (n.badge > 0) { askTalentPay(id); return; }
-          doTalentUnlock(id, undefined);
+          let w = state.world;
+          if (badgeStockOf(w) < n.badge) {
+            let best = -1, bestN = -1;
+            for (let i = 0; i <= mainTop(); i++) {
+              const b = badgeStockOf(i);
+              if (b > bestN) { bestN = b; best = i; }
+            }
+            if (bestN < n.badge) {
+              toast('星章不够，需要 ' + n.badge + ' 枚', 2200);
+              askTalentPay(id);
+              return;
+            }
+            w = best;
+          }
+          doTalentUnlock(id, w);
         }
       });
     }
@@ -7074,6 +7182,11 @@
     const vipActs = gxEl('vipActs');
     if (vipActs) {
       vipActs.addEventListener('click', e => {
+        // 会员签到
+        if (e.target.closest('[data-vip-sign]')) {
+          doVipSignin();
+          return;
+        }
         // 换取激活码：只有作者签发的码能通过
         if (e.target.closest('[data-vip-redeem]')) {
           const inp = gxEl('vipCodeInput');
@@ -7177,9 +7290,13 @@
     applyVip: applyVip,
     renderVipModal: renderVipModal,
     maybeShowNotice: maybeShowNotice,
+    grantSat: signinSatAward,
+    vipSignDone: vipSignDone,
+    doVipSignin: doVipSignin,
     talOn: talOn,
     talNodes: TAL_NODES,
     unlockTalent: unlockTalent,
+    convertTp: convertTp,
     unlockAllTalent: unlockAllTalent,
     addDust: function (n) {
       if (!(n > 0)) return;

@@ -4409,3 +4409,66 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
   .top .stat strong { font-size: 20px; }
   .top .icon-btn { flex: 0 0 40px; }
 }
+
+/* ===== v2.3 任务池 / 天赋树 / 星章商人 ===== */
+.ex-week {
+  border-color: rgba(216, 178, 90, .45);
+  background: rgba(216, 178, 90, .07);
+}
+.ex-week .ex-task-ico { filter: drop-shadow(0 0 6px rgba(255, 214, 120, .5)); }
+.ex-task button.week-btn { border-color: rgba(216, 178, 90, .5); color: #ffd88a; }
+
+.tal-sum {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; margin-bottom: 8px;
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 10px;
+  background: rgba(255, 255, 255, .04); font-size: 11.5px; opacity: .9;
+}
+.tal-sum b { color: #ffd88a; }
+.tal-group {
+  margin: 12px 0 6px; font-size: 11.5px; font-weight: 700;
+  letter-spacing: .06em; color: #b9c4dc; opacity: .85;
+}
+.tal-conv {
+  width: 100%; margin-bottom: 8px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid rgba(216, 178, 90, .45); background: rgba(216, 178, 90, .1);
+  color: #ffd88a; font-size: 12px; font-weight: 600;
+}
+
+.ex-shop-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+}
+.ex-shop-emoji { font-size: 22px; }
+.ex-shop-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ex-shop-main b { font-size: 12.5px; }
+.ex-shop-main span { font-size: 10.5px; opacity: .58; }
+.ex-shop-count { font-size: 10.5px; opacity: .5; }
+.ex-shop-main + button, .ex-shop-card > button {
+  padding: 7px 12px; border-radius: 9px; border: 1px solid rgba(216, 178, 90, .5);
+  background: rgba(216, 178, 90, .14); color: #ffd88a; font-size: 12px; font-weight: 600;
+}
+
+.ex-shop-box { max-width: 380px; }
+.ex-shop-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.ex-shop-box .ex-shop-tip { font-size: 11px; line-height: 1.5; opacity: .65; margin: 0 0 10px; }
+.ex-shop-have { font-size: 12px; margin: 0 0 8px; opacity: .85; }
+.ex-shop-have b { color: #ffd88a; }
+.ex-shop-list { display: flex; flex-direction: column; gap: 8px; }
+.ex-shop-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px;
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+}
+.ex-shop-item.sold { opacity: .45; }
+.ex-shop-ico { font-size: 20px; width: 24px; text-align: center; }
+.ex-shop-line { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ex-shop-line b { font-size: 12.5px; }
+.ex-shop-line i { font-size: 10.5px; font-style: normal; opacity: .6; }
+.ex-shop-item button {
+  padding: 7px 12px; border-radius: 9px; border: 1px solid rgba(216, 178, 90, .5);
+  background: rgba(216, 178, 90, .14); color: #ffd88a; font-size: 12.5px; font-weight: 700;
+}
+.ex-shop-item button:disabled { opacity: .35; }
+.ex-shop-sold { font-size: 11px; color: #8ef0b4; opacity: .8; }

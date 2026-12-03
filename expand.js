@@ -47,6 +47,8 @@
     if (!e.daily.claim || typeof e.daily.claim !== 'object') e.daily.claim = {};
     if (!e.daily.inv || typeof e.daily.inv !== 'object') e.daily.inv = { n: 0, next: 0 };
     if (!e.visit || typeof e.visit !== 'object') e.visit = {};
+    if (!e.shop || typeof e.shop !== 'object') e.shop = null;
+    if (!e.potions || typeof e.potions !== 'object') e.potions = {};
     return e;
   }
 
@@ -57,13 +59,34 @@
     const e = EX();
     const d = dayStr();
     if (e.day.d !== d) {
-      e.day = { d: d, click: 0, reso: 0, raid: 0, pal: 0, inv: 0 };
+      e.day = { d: d, click: 0, reso: 0, raid: 0, pal: 0, inv: 0, visit: 0, craft: 0, equip: 0 };
       e.daily.done = {};
       e.daily.claim = {};
       e.daily.inv = { n: 0, next: 0 };
     }
+    if (!e.week || typeof e.week !== 'object') {
+      e.week = { w: '', click: 0, reso: 0, raid: 0, pal: 0, inv: 0, visit: 0, craft: 0, claim: {} };
+    }
+    const wNow = (function () {
+      const d2 = new Date();
+      const t0 = new Date(d2.getFullYear(), 0, 1);
+      return String(d2.getFullYear() * 100 + Math.floor((d2 - t0) / 86400000 / 7));
+    })();
+    if (String(e.week.w) !== wNow) {
+      e.week = { w: wNow, click: 0, reso: 0, raid: 0, pal: 0, inv: 0, visit: 0, craft: 0, claim: {} };
+    }
+    if (!e.week.claim || typeof e.week.claim !== 'object') e.week.claim = {};
     if (e.raid.day !== d) e.raid = { day: d, runs: 0, win: 0, best: num(e.raid.best) };
     return e;
+  }
+
+  // 统一计数：同时写今日与本周，任务池两种进度都能用
+  function bump(key, n) {
+    const e = ensureDay();
+    if (!e) return;
+    const k = num(n) || 1;
+    e.day[key] = num(e.day[key]) + k;
+    if (e.week) e.week[key] = num(e.week[key]) + k;
   }
 
   /* ===================== 2. 音效 ===================== */
@@ -279,23 +302,294 @@
       const nowMs = Date.now();
       if (num(m.sunUntil) > nowMs) click *= SUN_MULT;
       if (num(m.goldUntil) > nowMs) cps *= GOLD_MULT;
+      // 星章商人的限时药水
+      const po = potionMul();
+      click *= po.click;
+      cps *= po.cps;
+      crit += po.crit;
     }
     mulCache = { click: click, cps: cps, crit: crit };
     return mulCache;
   }
 
-  /* ===================== 6. 每日任务 ===================== */
-  const TASKS = [
-    { id: 'click', icon: '👆', name: '点星球 300 次', goal: 300, key: 'click', reward: '星章 +1 · 碎片 +2' },
-    { id: 'reso', icon: '⚡', name: '共振成功 5 次', goal: 5, key: 'reso', reward: '碎片 +5' },
-    { id: 'raid', icon: '⚔️', name: '讨伐胜利 3 场', goal: 3, key: 'raid', reward: '星章 +2 · 碎片 +3' },
-    { id: 'pal', icon: '💞', name: '和伙伴互动 2 次', goal: 2, key: 'pal', reward: '碎片 +4' },
-    { id: 'inv', icon: '👾', name: '击退 1 次入侵', goal: 1, key: 'inv', reward: '碎片 +8' }
+  /* ===================== 6. 每日任务池 + 周任务 =====================
+     v2.3：日常不再固定 5 条，改为从任务池按日期确定性抽 5 条（同一天刷新不变）。
+     周任务每周一条，进度跨天累计，完成额外给一颗卫星。 */
+  const TASK_POOL = [
+    { id: 'click300', icon: '👆', name: '点星球 300 次', goal: 300, key: 'click', rw: { badge: 1, frag: 2 } },
+    { id: 'click800', icon: '👆', name: '点星球 800 次', goal: 800, key: 'click', rw: { badge: 2, frag: 3 } },
+    { id: 'reso5', icon: '⚡', name: '共振成功 5 次', goal: 5, key: 'reso', rw: { frag: 5 } },
+    { id: 'reso12', icon: '⚡', name: '共振成功 12 次', goal: 12, key: 'reso', rw: { badge: 1, frag: 6 } },
+    { id: 'raid3', icon: '⚔️', name: '讨伐胜利 3 场', goal: 3, key: 'raid', rw: { badge: 2, frag: 3 } },
+    { id: 'raid5', icon: '⚔️', name: '讨伐胜利 5 场', goal: 5, key: 'raid', rw: { badge: 3, frag: 5 } },
+    { id: 'pal2', icon: '💞', name: '和伙伴互动 2 次', goal: 2, key: 'pal', rw: { frag: 4 } },
+    { id: 'pal4', icon: '💞', name: '和伙伴互动 4 次', goal: 4, key: 'pal', rw: { badge: 1, frag: 5 } },
+    { id: 'inv1', icon: '👾', name: '击退 1 次入侵', goal: 1, key: 'inv', rw: { frag: 8 } },
+    { id: 'inv2', icon: '👾', name: '击退 2 次入侵', goal: 2, key: 'inv', rw: { badge: 2, frag: 10 } },
+    { id: 'visit1', icon: '🏠', name: '回访 1 颗旧星球', goal: 1, key: 'visit', rw: { badge: 1, frag: 3 } },
+    { id: 'craft1', icon: '🛠️', name: '打造 1 件圣遗物', goal: 1, key: 'craft', rw: { frag: 6 } },
+    { id: 'equip1', icon: '💎', name: '装备 1 件圣遗物', goal: 1, key: 'equip', rw: { badge: 1, frag: 2 } }
   ];
+  const WEEK_POOL = [
+    { id: 'wclick', icon: '👆', name: '本周点星球 5000 次', goal: 5000, key: 'click', rw: { badge: 6, frag: 12, sat: 1 } },
+    { id: 'wraid', icon: '⚔️', name: '本周讨伐胜利 12 场', goal: 12, key: 'raid', rw: { badge: 6, frag: 12, sat: 1 } },
+    { id: 'winv', icon: '👾', name: '本周击退 5 次入侵', goal: 5, key: 'inv', rw: { badge: 5, frag: 10, sat: 1 } },
+    { id: 'wvisit', icon: '🏠', name: '本周回访 3 颗旧星球', goal: 3, key: 'visit', rw: { badge: 5, frag: 10, sat: 1 } },
+    { id: 'wcraft', icon: '🛠️', name: '本周打造 5 件圣遗物', goal: 5, key: 'craft', rw: { badge: 5, frag: 15, sat: 1 } },
+    { id: 'wreso', icon: '⚡', name: '本周共振成功 50 次', goal: 50, key: 'reso', rw: { badge: 6, frag: 12, sat: 1 } }
+  ];
+  const DAILY_N = 5;
+  // 确定性随机：同一天抽到的任务固定，刷新页面不会变
+  function seedRand(seed) {
+    let s = (seed >>> 0) || 1;
+    return function () {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  const dayNum = () => {
+    const d = new Date();
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  };
+  // 周号：按当年 1 月 1 日起每 7 天一周，跨年自然换周
+  const weekNum = () => {
+    const d = new Date();
+    const t = new Date(d.getFullYear(), 0, 1);
+    const days = Math.floor((d - t) / 86400000);
+    return d.getFullYear() * 100 + Math.floor(days / 7);
+  };
+  function pickTasks(pool, n, seed, dedupeKey) {
+    const rnd = seedRand(seed);
+    const rest = pool.slice();
+    const out = [];
+    const used = {};
+    while (out.length < n && rest.length) {
+      const t = rest.splice(Math.floor(rnd() * rest.length), 1)[0];
+      if (dedupeKey && used[t.key]) continue;
+      used[t.key] = 1;
+      out.push(t);
+    }
+    return out;
+  }
+  const dailyList = () => pickTasks(TASK_POOL, DAILY_N, dayNum() * 7919 + 13, true);
+  const weekTask = () => pickTasks(WEEK_POOL, 1, weekNum() * 104729 + 7, false)[0];
+  const dailyAll = () => dailyList().concat([weekTask()]);
   const taskProgress = t => {
     const e = ensureDay();
-    return e ? clamp(num(e.day[t.key]), 0, t.goal) : 0;
+    if (!e) return 0;
+    const src = String(t.id).charAt(0) === 'w' ? e.week : e.day;
+    return clamp(num(src[t.key]), 0, t.goal);
   };
+  // 奖励文案
+  function rwText(rw) {
+    const parts = [];
+    if (rw.badge) parts.push('星章 +' + rw.badge);
+    if (rw.frag) parts.push('碎片 +' + rw.frag);
+    if (rw.sat) parts.push('卫星 ×1');
+    return parts.join(' · ');
+  }
+  // 发奖励：星章进当前星球库存；卫星走 game.js 的签到卫星池
+  function grantTaskReward(rw) {
+    const st = S();
+    if (!st) return '';
+    if (rw.badge) window.DD.badgeStockAdd(st.world, rw.badge);
+    const e = EX();
+    if (rw.frag) e.frag = num(e.frag) + rw.frag;
+    let sat = '';
+    if (rw.sat && window.DD && typeof window.DD.grantSat === 'function') {
+      try {
+        sat = window.DD.grantSat() || '';
+      } catch (_) {}
+    }
+    return sat;
+  }
+
+  /* ===================== 6b. 星章商人 =====================
+     平时不露面：每点满 1000 下自动到访一次，卖 3 瓶限时药水，用当前星球星章结算。 */
+  const SHOP_POOL = [
+    { id: 'cps2', icon: '🌊', name: '星潮药水', desc: '自动产出 ×2，持续 5 分钟', key: 'cps', mul: 2, dur: 300000, price: 4 },
+    { id: 'cps3', icon: '🌪️', name: '星暴药剂', desc: '自动产出 ×3，持续 3 分钟', key: 'cps', mul: 3, dur: 180000, price: 6 },
+    { id: 'click4', icon: '👆', name: '跃迁精油', desc: '点击收益 ×4，持续 3 分钟', key: 'click', mul: 4, dur: 180000, price: 4 },
+    { id: 'click6', icon: '🔥', name: '燃烧之血', desc: '点击收益 ×6，持续 2 分钟', key: 'click', mul: 6, dur: 120000, price: 6 },
+    { id: 'crit45', icon: '⚡', name: '暴击膏', desc: '暴击率 +45%，持续 4 分钟', key: 'crit', add: 0.45, dur: 240000, price: 5 },
+    { id: 'all2', icon: '💫', name: '全能灵药', desc: '点击与产出都 ×2，持续 4 分钟', key: 'all', mul: 2, dur: 240000, price: 8 }
+  ];
+  const shopById = id => SHOP_POOL.filter(x => x.id === id)[0] || null;
+  const shopItems = () => {
+    const e = EX();
+    if (!e.shop || !Array.isArray(e.shop.items)) return [];
+    return e.shop.items.map(shopById).filter(Boolean);
+  };
+  // 商人到访：随机 3 瓶，不重复
+  function shopVisit() {
+    const e = EX();
+    const pool = SHOP_POOL.slice();
+    const items = [];
+    for (let i = 0; i < 3 && pool.length; i++) {
+      items.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+    }
+    e.shop = { at: Date.now(), items: items, bought: {} };
+    return e.shop;
+  }
+  function potionOf(key) {
+    const e = EX();
+    const p = e.potions && e.potions[key];
+    if (!p) return null;
+    if (num(p.until) <= Date.now()) return null;
+    return p;
+  }
+  // 药水乘区：同类取最高，all 同时作用点击与产出
+  function potionMul() {
+    const out = { click: 1, cps: 1, crit: 0 };
+    const e = EX();
+    const ps = e.potions || {};
+    const now = Date.now();
+    for (const k in ps) {
+      const p = ps[k];
+      if (!p || num(p.until) <= now) continue;
+      const mul = Math.max(1, num(p.mul) || 1);
+      const add = Math.max(0, num(p.add) || 0);
+      if (k === 'all') {
+        out.click = Math.max(out.click, mul);
+        out.cps = Math.max(out.cps, mul);
+      } else if (k === 'click') out.click = Math.max(out.click, mul);
+      else if (k === 'cps') out.cps = Math.max(out.cps, mul);
+      else if (k === 'crit') out.crit = Math.max(out.crit, add);
+    }
+    return out;
+  }
+  // 把一瓶药水的效果写进存档；同类取更强，时间取更长
+  function applyPotion(it) {
+    const e = EX();
+    if (!e.potions || typeof e.potions !== 'object') e.potions = {};
+    const until = Date.now() + num(it.dur);
+    const cur = e.potions[it.key] || { mul: 1, add: 0, until: 0 };
+    if (num(cur.until) > Date.now()) {
+      cur.mul = Math.max(num(cur.mul) || 1, num(it.mul) || 1);
+      cur.add = Math.max(num(cur.add) || 0, num(it.add) || 0);
+      cur.until = Math.max(num(cur.until), until);
+    } else {
+      cur.mul = num(it.mul) || 1;
+      cur.add = num(it.add) || 0;
+      cur.until = until;
+    }
+    cur.name = it.name;
+    e.potions[it.key] = cur;
+    return it.name;
+  }
+  // 白送一瓶（VIP 签到用）
+  function grantPotion() {
+    const it = SHOP_POOL[Math.floor(Math.random() * SHOP_POOL.length)];
+    return applyPotion(it);
+  }
+
+  function buyShop(id) {
+    const it = shopById(id);
+    const st = S();
+    const e = EX();
+    if (!it || !st) return;
+    if (e.shop && e.shop.bought && e.shop.bought[id]) return;
+    if (!budgetLeft(it.price)) {
+      toast('这颗星球的星章不够，需要 ' + it.price + ' 枚', 2400);
+      return;
+    }
+    if (!window.DD.badgeStockSpend(st.world, it.price)) return;
+    applyPotion(it);
+    if (!e.shop.bought) e.shop.bought = {};
+    e.shop.bought[id] = 1;
+    sfx.buy();
+    toast('🧪 ' + it.name + ' 已生效：' + it.desc, 3000);
+    save();
+    renderShopModal();
+    renderExp();
+    render();
+  }
+  const budgetLeft = p => !!(S() && window.DD.badgeStockOf(S().world) >= p);
+  function potionLine() {
+    const ps = [];
+    ['click', 'cps', 'crit', 'all'].forEach(k => {
+      const p = potionOf(k);
+      if (!p) return;
+      const left = Math.max(0, Math.ceil((num(p.until) - Date.now()) / 1000));
+      ps.push((p.name || k) + ' ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
+    });
+    return ps;
+  }
+  function buildShopModal() {
+    if ($('shopModal')) return;
+    const m = document.createElement('div');
+    m.id = 'shopModal';
+    m.className = 'modal hidden';
+    m.innerHTML =
+      '<div class="modal-box ex-shop-box">' +
+      '<div class="ex-shop-head"><b>🧙 星章商人</b>' +
+      '<button id="shopClose" class="ghost tiny" type="button">✕</button></div>' +
+      '<p class="ex-shop-tip">路过做生意的。药水用<b>当前星球</b>的星章结算，每瓶限购一次，效果可叠加在不同类型上。</p>' +
+      '<div id="shopList" class="ex-shop-list"></div>' +
+      '</div>';
+    document.body.appendChild(m);
+    const close = m.querySelector('#shopClose');
+    if (close) close.addEventListener('click', () => m.classList.add('hidden'));
+    m.addEventListener('click', ev => {
+      if (ev.target === m) { m.classList.add('hidden'); return; }
+      const b = ev.target.closest('[data-shop]');
+      if (b) buyShop(b.dataset.shop);
+    });
+  }
+  function renderShopModal() {
+    const box = $('shopList');
+    if (!box) return;
+    const e = EX();
+    const items = shopItems();
+    const have = S() ? window.DD.badgeStockOf(S().world) : 0;
+    if (!items.length) {
+      box.innerHTML = '<p class="ex-shop-tip">商人已经走了，下次点满 1000 下再来。</p>';
+      return;
+    }
+    box.innerHTML =
+      '<p class="ex-shop-have">当前星球星章：<b>' + fmt(have) + '</b></p>' +
+      items.map(it => {
+        const sold = !!(e.shop.bought && e.shop.bought[it.id]);
+        const ok = have >= it.price;
+        return (
+          '<div class="ex-shop-item' + (sold ? ' sold' : '') + '">' +
+          '<span class="ex-shop-ico">' + it.icon + '</span>' +
+          '<div class="ex-shop-line"><b>' + it.name + '</b><i>' + it.desc + '</i></div>' +
+          (sold
+            ? '<span class="ex-shop-sold">已售出</span>'
+            : '<button type="button" data-shop="' + it.id + '"' + (ok ? '' : ' disabled') + '>' +
+              '⭐ ' + it.price + '</button>') +
+          '</div>'
+        );
+      }).join('');
+  }
+  function openShop() {
+    buildShopModal();
+    renderShopModal();
+    const m = $('shopModal');
+    if (m) m.classList.remove('hidden');
+    sfx.drop();
+  }
+  function renderShop() {
+    const box = $('exShop');
+    if (!box) return;
+    const e = EX();
+    const ps = potionLine();
+    const at = num(e.shop && e.shop.at);
+    const has = shopItems().length > 0;
+    box.innerHTML =
+      '<div class="ex-shop-card">' +
+      '<span class="ex-shop-emoji">🧙</span>' +
+      '<div class="ex-shop-main"><b>星章商人</b><span>' +
+      (ps.length ? '药水生效中：' + ps.join(' · ') : '平时不出现，每点满 1000 下到访一次') +
+      '</span></div>' +
+      (has
+        ? '<button type="button" id="exShopOpen">看看货</button>'
+        : '<span class="ex-shop-count">' + (S() ? (1000 - (num(e.day.click) % 1000)) : 1000) + ' 下后到访</span>') +
+      '</div>';
+    const b = $('exShopOpen');
+    if (b) b.addEventListener('click', openShop);
+  }
 
   /* ===================== 7. 星球特性：日冕 / 金库 ===================== */
   const SUN_WORLD = 3; // 太阳
@@ -437,7 +731,7 @@
     if (!raid || raid.done) return;
     raid.done = 'win';
     const e = ensureDay();
-    e.day.raid = num(e.day.raid) + 1;
+    bump('raid');
     e.raid.win = num(e.raid.win) + 1;
     const gain = Math.max(1000, (window.DD ? DD.clickPower : 1) * 30);
     DD.addDust(gain);
@@ -538,7 +832,7 @@
   }
   function killInvader() {
     const e = ensureDay();
-    e.day.inv = num(e.day.inv) + 1;
+    bump('inv');
     e.daily.inv.n = num(e.daily.inv.n) + 1;
     e.daily.inv.next = Date.now() + 180000;
     e.frag = num(e.frag) + 3;
@@ -598,7 +892,9 @@
       '<h2>圣遗物</h2>' +
       '<div id="exArt" class="ex-art"></div>' +
       '<h2>异能伙伴</h2>' +
-      '<div id="exPals" class="ex-pals"></div>';
+      '<div id="exPals" class="ex-pals"></div>' +
+      '<h2>星章商人</h2>' +
+      '<div id="exShop" class="ex-shop"></div>';
     nav.parentNode.insertBefore(sec, nav.nextSibling);
 
     btn.addEventListener('click', () => {
@@ -623,15 +919,34 @@
     if (!S() || !$('panel-exp')) return;
     ensureDay();
     const e = EX();
-    const done = TASKS.filter(t => num(e.daily.claim[t.id])).length;
+    const list = dailyList();
+    const done = list.filter(t => num(e.daily.claim[t.id])).length;
     if ($('exFrag')) $('exFrag').textContent = fmt(e.frag);
-    if ($('exDaily')) $('exDaily').textContent = done + '/' + TASKS.length;
+    if ($('exDaily')) $('exDaily').textContent = done + '/' + list.length;
     if ($('exRaidLeft')) $('exRaidLeft').textContent = raidRunsLeft() + ' 次';
     renderTasks();
     renderInv();
     renderRaidBox();
     renderArt();
     renderPals();
+    renderShop();
+  }
+
+  function taskLine(t, claim, cur) {
+    const ok = cur >= t.goal;
+    return (
+      '<li class="ex-task' + (claim ? ' done' : ok ? ' ok' : '') + '">' +
+      '<span class="ex-task-ico">' + t.icon + '</span>' +
+      '<div class="ex-task-main"><b>' + t.name + '</b><i>' + rwText(t.rw) + '</i>' +
+      '<span class="ex-task-bar"><s style="width:' + Math.min(100, (cur / t.goal) * 100) + '%"></s></span></div>' +
+      '<span class="ex-task-num">' + fmt(cur) + '/' + fmt(t.goal) + '</span>' +
+      (claim
+        ? '<span class="ex-task-btn done">已领</span>'
+        : '<button type="button" data-task="' + t.id + '"' + (ok ? '' : ' disabled') + '>' +
+          (ok ? '领取' : '进行中') +
+          '</button>') +
+      '</li>'
+    );
   }
 
   function renderTasks() {
@@ -639,23 +954,27 @@
     if (!box) return;
     const e = EX();
     let html = '';
-    TASKS.forEach(t => {
-      const cur = taskProgress(t);
-      const claim = !!e.daily.claim[t.id];
-      const ok = cur >= t.goal;
+    dailyList().forEach(t => {
+      html += taskLine(t, !!e.daily.claim[t.id], taskProgress(t));
+    });
+    const w = weekTask();
+    if (w) {
+      const wClaim = !!e.week.claim[w.id];
       html +=
-        '<li class="ex-task' + (claim ? ' done' : ok ? ' ok' : '') + '">' +
-        '<span class="ex-task-ico">' + t.icon + '</span>' +
-        '<div class="ex-task-main"><b>' + t.name + '</b><i>' + t.reward + '</i>' +
-        '<span class="ex-task-bar"><s style="width:' + Math.min(100, (cur / t.goal) * 100) + '%"></s></span></div>' +
-        '<span class="ex-task-num">' + cur + '/' + t.goal + '</span>' +
-        (claim
+        '<li class="ex-task ex-week' + (wClaim ? ' done' : '') + '">' +
+        '<span class="ex-task-ico">🗓️</span>' +
+        '<div class="ex-task-main"><b>本周任务 · ' + w.name + '</b><i>' + rwText(w.rw) + '</i>' +
+        '<span class="ex-task-bar"><s style="width:' +
+        Math.min(100, (taskProgress(w) / w.goal) * 100) + '%"></s></span></div>' +
+        '<span class="ex-task-num">' + fmt(taskProgress(w)) + '/' + fmt(w.goal) + '</span>' +
+        (wClaim
           ? '<span class="ex-task-btn done">已领</span>'
-          : '<button type="button" data-task="' + t.id + '"' + (ok ? '' : ' disabled') + '>' +
-            (ok ? '领取' : '进行中') +
+          : '<button type="button" class="week-btn" data-task="' + w.id + '"' +
+            (taskProgress(w) >= w.goal ? '' : ' disabled') + '>' +
+            (taskProgress(w) >= w.goal ? '领奖' : '进行中') +
             '</button>') +
         '</li>';
-    });
+    }
     box.innerHTML = html;
   }
 
@@ -814,25 +1133,21 @@
   }
 
   function claimTask(id) {
-    const t = TASKS.filter(x => x.id === id)[0];
     const e = ensureDay();
-    if (!t || e.daily.claim[id] || taskProgress(t) < t.goal) return;
-    e.daily.claim[id] = 1;
-    if (id === 'click') {
-      if (window.DD) DD.badgeStockAdd(S().world, 1);
-      e.frag += 2;
-    } else if (id === 'reso') {
-      e.frag += 5;
-    } else if (id === 'raid') {
-      if (window.DD) DD.badgeStockAdd(S().world, 2);
-      e.frag += 3;
-    } else if (id === 'pal') {
-      e.frag += 4;
-    } else if (id === 'inv') {
-      e.frag += 8;
-    }
+    if (!e) return;
+    const week = String(id).charAt(0) === 'w';
+    const t = (week ? [weekTask()] : dailyList()).filter(x => x && x.id === id)[0];
+    if (!t) return;
+    const bucket = week ? e.week.claim : e.daily.claim;
+    if (!bucket || bucket[id] || taskProgress(t) < t.goal) return;
+    bucket[id] = 1;
+    const sat = grantTaskReward(t.rw);
     sfx.task();
-    toast('✅ 任务完成：' + t.name + ' → ' + t.reward, 2600);
+    toast(
+      '✅ ' + (week ? '周任务' : '任务') + '完成：' + t.name + ' → ' + rwText(t.rw) +
+      (sat ? ' · 卫星「' + sat + '」' : ''),
+      3200
+    );
     save();
     renderExp();
     render();
@@ -842,6 +1157,7 @@
     const a = artById(uid);
     if (!a) return;
     EX().art[a.slot] = a.uid;
+    bump('equip');
     sfx.buy();
     save();
     renderExp();
@@ -867,6 +1183,7 @@
       return;
     }
     e.frag -= 20;
+    bump('craft');
     const a = rollArtifact(0.2);
     sfx.drop();
     toast('🎁 打造出「' + rarOf(a.r).name + '」圣遗物：' + affName(a.aff), 2800);
@@ -903,7 +1220,7 @@
     }
     rec.at = Date.now();
     rec.aff = clamp(num(rec.aff) + 12, 0, 100);
-    e.day.pal = num(e.day.pal) + 1;
+    bump('pal');
     if (window.DDPets) {
       try {
         DDPets.speak('big');
@@ -922,14 +1239,19 @@
   function onClick(gain, crit, x, y) {
     const e = ensureDay();
     if (!e) return;
-    e.day.click = num(e.day.click) + 1;
+    bump('click');
+    // 每点满 1000 下，星章商人到访一次
+    if (num(e.day.click) % 1000 === 0) {
+      shopVisit();
+      setTimeout(openShop, 260);
+    }
     const st = S();
     if (st && st.world === SUN_WORLD && !sunOn()) {
       e.mech.sun = Math.min(SUN_MAX, num(e.mech.sun) + 2);
     }
     // 共振成功：靠层数变化兜底计数（不受共振失败掉层影响）
     if (st) {
-      if (num(st.reso) > num(e.lastReso)) e.day.reso = num(e.day.reso) + 1;
+      if (num(st.reso) > num(e.lastReso)) bump('reso');
       e.lastReso = num(st.reso);
     }
     if (e.day.click % 100 === 0 && palOwned('beast')) {
@@ -961,6 +1283,7 @@
       const key = dayStr() + '#' + st.world;
       if (!e.visit[key]) {
         e.visit[key] = 1;
+        bump('visit');
         const bonus = Math.max(1000, num(st.total) * 0.01);
         DD.addDust(bonus);
         save();
@@ -1054,7 +1377,12 @@
     onRender: onRender,
     renderExp: renderExp,
     EX: EX,
-    TASKS: TASKS,
+    tasks: dailyAll,
+    weekTask: weekTask,
+    shopVisit: shopVisit,
+    openShop: openShop,
+    grantPotion: grantPotion,
+    potionMul: potionMul,
     PALS: PALS,
     SLOTS: SLOTS,
     startRaid: startRaid,
