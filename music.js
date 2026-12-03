@@ -67,6 +67,10 @@
     audio.loop = true;
     audio.preload = 'none';
     audio.volume = vol;
+    audio.style.display = 'none';
+    try {
+      (document.body || document.documentElement).appendChild(audio);
+    } catch (e) {}
     audio.addEventListener('error', function () {
       loadErr = '这首曲子没能加载，换个网再试';
       playing = false;
