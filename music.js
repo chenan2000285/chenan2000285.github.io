@@ -81,6 +81,13 @@
     });
     audio.addEventListener('play', function () {
       duckFx(true);
+      // 真的出声了才算「玩家用过音乐」：给引导提示一个可靠的信号
+      try {
+        localStorage.setItem('aiweb.music.played', '1');
+      } catch (e) {}
+      try {
+        document.dispatchEvent(new CustomEvent('ddmusicplay'));
+      } catch (e) {}
     });
     audio.addEventListener('pause', function () {
       duckFx(false);

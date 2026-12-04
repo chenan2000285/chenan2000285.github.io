@@ -4746,3 +4746,187 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
   color: #e8c477;
   font-weight: 600;
 }
+
+/* ============================================================
+   背景音乐引导提示（music-hint.js）
+   ============================================================ */
+
+/* ---------- 顶部高亮条：刚进游戏时亮一次 ---------- */
+.music-hint {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 9px;
+  padding: 9px 10px 9px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(var(--glow-rgb), 0.5);
+  background:
+    linear-gradient(100deg, rgba(var(--glow-rgb), 0.2), rgba(var(--glow-rgb), 0.04) 70%),
+    rgba(255, 255, 255, 0.03);
+  box-shadow:
+    0 0 0 1px rgba(var(--glow-rgb), 0.08),
+    0 10px 26px -14px rgba(var(--glow-rgb), 0.9);
+  animation:
+    mhIn 0.42s ease,
+    mhBreath 2.8s ease-in-out 0.42s infinite;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.music-hint.hidden {
+  display: none;
+}
+.mh-ico {
+  flex: 0 0 auto;
+  font-size: 19px;
+  line-height: 1;
+  animation: mhBob 2.2s ease-in-out infinite;
+}
+.mh-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.mh-hl {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  color: #fff;
+  text-shadow:
+    0 0 7px rgba(var(--glow-rgb), 0.95),
+    0 0 20px rgba(var(--glow-rgb), 0.55);
+  animation: mhBlink 1.9s ease-in-out infinite;
+}
+.mh-body em {
+  font-style: normal;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #a2937c;
+}
+.mh-go {
+  flex: 0 0 auto;
+  border: 1px solid rgba(var(--glow-rgb), 0.55);
+  background: rgba(var(--glow-rgb), 0.18);
+  color: var(--acc2);
+  border-radius: 11px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mh-go:active {
+  transform: scale(0.96);
+}
+.mh-x {
+  flex: 0 0 auto;
+  border: 0;
+  background: none;
+  color: #7d7260;
+  font-size: 12px;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+
+@keyframes mhIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes mhBreath {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(var(--glow-rgb), 0.08),
+      0 10px 26px -14px rgba(var(--glow-rgb), 0.75);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(var(--glow-rgb), 0.3),
+      0 10px 34px -10px rgba(var(--glow-rgb), 1);
+  }
+}
+@keyframes mhBlink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+@keyframes mhBob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(4deg);
+  }
+}
+
+/* ---------- 提醒小窗 ---------- */
+.music-pop {
+  position: relative;
+  max-width: 330px;
+  text-align: center;
+}
+.mp-ico {
+  font-size: 40px;
+  line-height: 1;
+  margin: 2px 0 8px;
+  animation: mhBob 2.4s ease-in-out infinite;
+}
+.music-pop h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+}
+.mp-text {
+  margin: 0 0 15px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #a2937c;
+}
+.mp-hl {
+  color: var(--acc2);
+  font-weight: 700;
+  text-shadow: 0 0 9px rgba(var(--glow-rgb), 0.6);
+}
+.mp-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mp-x {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  border: 0;
+  background: none;
+  color: #8a7c66;
+  font-size: 15px;
+  padding: 8px;
+  cursor: pointer;
+}
+
+/* ---------- 设置里「背景音乐」那一行被引导时闪一下 ---------- */
+.set-row.hint-on {
+  animation: mhRowPulse 1.2s ease-in-out infinite;
+  border-color: rgba(var(--glow-rgb), 0.75) !important;
+}
+@keyframes mhRowPulse {
+  0%,
+  100% {
+    background: rgba(var(--glow-rgb), 0.08);
+    box-shadow: 0 0 0 0 rgba(var(--glow-rgb), 0.5);
+  }
+  50% {
+    background: rgba(var(--glow-rgb), 0.24);
+    box-shadow: 0 0 0 4px rgba(var(--glow-rgb), 0.16);
+  }
+}
