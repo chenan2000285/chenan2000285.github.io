@@ -41,9 +41,43 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=1.33.14" />
+    <link rel="stylesheet" href="style.css?v=1.33.17" />
   </head>
   <body data-world="0" data-phase="night">
+    <!-- 星章图标：六边棱章 + 水晶核心，各处用 <use href="#icoBadge"/> 引用 -->
+    <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="bgGold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff8cf" />
+          <stop offset=".38" stop-color="#ffd75e" />
+          <stop offset=".72" stop-color="#ff9f2e" />
+          <stop offset="1" stop-color="#e8690f" />
+        </linearGradient>
+        <linearGradient id="bgCore" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f0feff" />
+          <stop offset=".45" stop-color="#5fe3ff" />
+          <stop offset="1" stop-color="#2b6bff" />
+        </linearGradient>
+        <radialGradient id="bgHalo" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffd75e" stop-opacity=".5" />
+          <stop offset=".7" stop-color="#ffb347" stop-opacity=".12" />
+          <stop offset="1" stop-color="#ffb347" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <symbol id="icoBadge" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="15.5" fill="url(#bgHalo)" />
+        <path d="M16 1.6 27.9 8.4v15.2L16 30.4 4.1 23.6V8.4Z" fill="url(#bgGold)" stroke="#8a4d05" stroke-width="1" stroke-linejoin="round" />
+        <path d="M16 4.1 25.2 9.4v12.2L16 26.9 6.8 21.6V9.4Z" fill="#101534" stroke="#ffe08a" stroke-opacity=".55" stroke-width=".6" />
+        <path d="M16 8.3 21.4 15.6 16 24.6 10.6 15.6Z" fill="url(#bgCore)" />
+        <path d="M16 8.3 21.4 15.6 16 16.9 10.6 15.6Z" fill="#f2feff" fill-opacity=".9" />
+        <path d="M16 16.9 21.4 15.6 16 24.6Z" fill="#1a3fd0" fill-opacity=".55" />
+        <path d="M8.6 12.2 10 12.9 8.6 13.6 7.2 12.9Z" fill="#ffeaa6" />
+        <path d="M23.4 12.2 24.8 12.9 23.4 13.6 22 12.9Z" fill="#ffeaa6" />
+        <path d="M8.6 17.4 10 18.1 8.6 18.8 7.2 18.1Z" fill="#ffd75e" fill-opacity=".85" />
+        <path d="M23.4 17.4 24.8 18.1 23.4 18.8 22 18.1Z" fill="#ffd75e" fill-opacity=".85" />
+      </symbol>
+    </svg>
+
     <div id="ambient" aria-hidden="true"></div>
 
     <main class="game">
@@ -56,8 +90,8 @@
           <span class="label">每秒</span>
           <strong id="cps">0</strong>
         </div>
-        <div class="stat stat-s">
-          <span class="label">星章</span>
+        <div class="stat stat-s stat-badge">
+          <span class="label"><svg class="badge-ico" aria-hidden="true"><use href="#icoBadge" /></svg>星章</span>
           <strong id="badgeStock">0</strong>
         </div>
         <button id="gxOpen" class="icon-btn" type="button" aria-label="星系总览">🌌</button>
@@ -282,7 +316,7 @@
       <section class="panel" id="panel-play">
         <div class="sys-head">
           <div><b id="miniEnergy">0/100</b><span>今日次数</span></div>
-          <div><b id="miniBadge">0</b><span>星章</span></div>
+          <div><b id="miniBadge">0</b><span><svg class="badge-ico" aria-hidden="true"><use href="#icoBadge" /></svg>星章</span></div>
           <div><b id="miniWins">0</b><span>小游戏胜利</span></div>
         </div>
         <h2 id="miniHead">小游戏</h2>
@@ -322,7 +356,7 @@
 
       <footer class="bottom">
         <span id="saveTip" class="tip">进度自动保存</span>
-        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.33.14</span>
+        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.33.17</span>
         <a class="tip" href="statement/" style="text-decoration: none; color: inherit">© 晨安 · 声明</a>
         <button id="qqLink" class="tip qq-link" type="button">🐧 玩家群</button>
         <button id="reset" class="reset" type="button">重置</button>
@@ -431,7 +465,7 @@
       <div class="gx-metrics">
         <div class="gx-m"><span>总星尘</span><b id="gxDust">0</b></div>
         <div class="gx-m"><span>每秒</span><b id="gxCps">0</b></div>
-        <div class="gx-m"><span>星章合计</span><b id="gxBadge">0</b></div>
+        <div class="gx-m"><span><svg class="badge-ico" aria-hidden="true"><use href="#icoBadge" /></svg>星章合计</span><b id="gxBadge">0</b></div>
         <div class="gx-m"><span>天赋点</span><b id="gxTp">0</b></div>
       </div>
 
@@ -458,7 +492,7 @@
     <div id="talModal" class="gx-modal hidden">
       <div class="gx-box">
         <div class="gx-box-head"><b>✨ 天赋树</b><button class="gx-close" data-close="talModal" type="button">✕</button></div>
-        <p class="gx-tip">普通节点用星章解锁，自动从星章最多的星球扣（同一颗星球内部结算，不跨星球拼凑）；VIP 可直接解锁普通天赋，但下面 10 个<b>特殊天赋每人 100 星章、会员也不送</b>。</p>
+        <p class="gx-tip">普通节点用星章解锁，<b>按所有星球的星章合计扣</b>，直接点就买；VIP 可直接解锁普通天赋，但下面 10 个<b>特殊天赋每人 100 星章、会员也不送</b>。</p>
         <div id="talList" class="tal-list"></div>
       </div>
     </div>
@@ -519,13 +553,13 @@
     <!-- ===== v4 更新公告 ===== -->
     <div id="noticeModal" class="gx-modal hidden">
       <div class="gx-box notice-box">
-        <div class="gx-box-head"><b id="noticeTitle">📢 v1.33.14 更新公告</b></div>
+        <div class="gx-box-head"><b id="noticeTitle">📢 v1.33.17 更新公告</b></div>
         <div id="noticeBody" class="notice-body"></div>
         <button id="noticeOk" class="ghost wide" type="button">知道了</button>
       </div>
     </div>
 
-    <!-- ===== v1.33.14 星域共点：全服无限点击炫彩星球 ===== -->
+    <!-- ===== v1.33.17 星域共点：全服无限点击炫彩星球 ===== -->
     <div id="bossModal" class="gx-modal hidden">
       <div class="gx-box boss-box">
         <div class="gx-box-head">
@@ -538,7 +572,7 @@
       </div>
     </div>
 
-    <!-- ===== v1.33.14 每日天象 ===== -->
+    <!-- ===== v1.33.17 每日天象 ===== -->
     <div id="skyModal" class="gx-modal hidden">
       <div class="gx-box sky-box">
         <div class="gx-box-head">
@@ -847,7 +881,7 @@
             <span>📖 玩法说明</span><em>全部规则</em>
           </button>
           <button class="set-row" id="setLog" type="button">
-            <span>📢 更新日志</span><em id="setLogVer">v1.33.14</em>
+            <span>📢 更新日志</span><em id="setLogVer">v1.33.17</em>
           </button>
           <button class="set-row" id="setAccount" type="button">
             <span>👤 登录账号管理</span><em id="setAccName">未登录</em>
@@ -950,17 +984,17 @@
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致；发版跑
        node /root/workspace/bump-version.mjs 2.0.0X 一次改完所有 ?v= 和版本标签。 -->
-    <script defer src="scene.js?v=1.33.14"></script>
-    <script defer src="pets.js?v=1.33.14"></script>
-    <script defer src="game.js?v=1.33.14"></script>
-    <script defer src="expand.js?v=1.33.14"></script>
-    <script defer src="minigames.js?v=1.33.14"></script>
-    <script defer src="systems.js?v=1.33.14"></script>
-    <script defer src="fx.js?v=1.33.14"></script>
-    <script defer src="music.js?v=1.33.14"></script>
-    <script defer src="music-hint.js?v=1.33.14"></script>
-    <script defer src="cloud.js?v=1.33.14"></script>
-    <script defer src="boss.js?v=1.33.14"></script>
+    <script defer src="scene.js?v=1.33.17"></script>
+    <script defer src="pets.js?v=1.33.17"></script>
+    <script defer src="game.js?v=1.33.17"></script>
+    <script defer src="expand.js?v=1.33.17"></script>
+    <script defer src="minigames.js?v=1.33.17"></script>
+    <script defer src="systems.js?v=1.33.17"></script>
+    <script defer src="fx.js?v=1.33.17"></script>
+    <script defer src="music.js?v=1.33.17"></script>
+    <script defer src="music-hint.js?v=1.33.17"></script>
+    <script defer src="cloud.js?v=1.33.17"></script>
+    <script defer src="boss.js?v=1.33.17"></script>
     <!-- ===== 玩家群推广条：三天弹一次，点过「查看」就永久不再出现 ===== -->
     <div id="qqPromo" class="qq-promo hidden">
       <div class="qq-promo-ico" aria-hidden="true">🐧</div>

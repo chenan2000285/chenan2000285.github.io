@@ -5113,3 +5113,33 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
 .bc-scene.banned .bc-orb{cursor:default;}
 .bc-scene.banned .bc-aurora{opacity:.22;animation:none;}
 
+/* ===== 星章图标（六边棱章 + 水晶核心，见 index.html #icoBadge） ===== */
+.badge-ico {
+  width: 1.08em;
+  height: 1.08em;
+  display: inline-block;
+  vertical-align: -0.16em;
+  margin-right: 0.2em;
+  flex: none;
+  filter: drop-shadow(0 0 2px rgba(255, 196, 80, 0.55)) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25));
+}
+.stat-badge .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+}
+.stat-badge .label .badge-ico {
+  margin-right: 0;
+}
+.gx-m span .badge-ico,
+.tal-node button .badge-ico {
+  margin-right: 0.12em;
+  vertical-align: -0.12em;
+  width: 1em;
+  height: 1em;
+}
+.tal-node button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1em;
+}

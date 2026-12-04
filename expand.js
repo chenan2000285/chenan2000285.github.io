@@ -490,10 +490,10 @@
     if (!it || !st) return;
     if (e.shop && e.shop.bought && e.shop.bought[id]) return;
     if (!budgetLeft(it.price)) {
-      toast('这颗星球的星章不够，需要 ' + it.price + ' 枚', 2400);
+      toast('星章合计不够，需要 ' + it.price + ' 枚', 2400);
       return;
     }
-    if (!window.DD.badgeStockSpend(st.world, it.price)) return;
+    if (!(window.DD.badgeStockSpendTotal ? window.DD.badgeStockSpendTotal(it.price) : window.DD.badgeStockSpend(st.world, it.price))) return;
     applyPotion(it);
     if (!e.shop.bought) e.shop.bought = {};
     e.shop.bought[id] = 1;
@@ -504,7 +504,7 @@
     renderExp();
     render();
   }
-  const budgetLeft = p => !!(S() && window.DD.badgeStockOf(S().world) >= p);
+  const budgetLeft = p => !!(S() && (window.DD.badgeStockTotal ? window.DD.badgeStockTotal() : window.DD.badgeStockOf(S().world)) >= p);
   function potionLine() {
     const ps = [];
     ['click', 'cps', 'crit', 'all'].forEach(k => {
@@ -541,13 +541,13 @@
     if (!box) return;
     const e = EX();
     const items = shopItems();
-    const have = S() ? window.DD.badgeStockOf(S().world) : 0;
+    const have = S() ? (window.DD.badgeStockTotal ? window.DD.badgeStockTotal() : window.DD.badgeStockOf(S().world)) : 0;
     if (!items.length) {
       box.innerHTML = '<p class="ex-shop-tip">商人已经走了，下次点满 1000 下再来。</p>';
       return;
     }
     box.innerHTML =
-      '<p class="ex-shop-have">当前星球星章：<b>' + fmt(have) + '</b></p>' +
+      '<p class="ex-shop-have">星章合计：<b>' + fmt(have) + '</b></p>' +
       items.map(it => {
         const sold = !!(e.shop.bought && e.shop.bought[it.id]);
         const ok = have >= it.price;
@@ -558,7 +558,7 @@
           (sold
             ? '<span class="ex-shop-sold">已售出</span>'
             : '<button type="button" data-shop="' + it.id + '"' + (ok ? '' : ' disabled') + '>' +
-              '⭐ ' + it.price + '</button>') +
+              '<svg class="badge-ico" aria-hidden="true"><use href="#icoBadge"></use></svg>' + it.price + '</button>') +
           '</div>'
         );
       }).join('');
@@ -626,8 +626,9 @@
       Math.ceil(((sun ? num(EX().mech.sunUntil) : num(EX().mech.goldUntil)) - Date.now()) / 1000)
     );
     const fill = on ? 100 : (v / max) * 100;
-    const val = on ? left + 's · ×' + (sun ? SUN_MULT : GOLD_MULT) : v >= max ? '点击释放' : Math.floor(fill) + '%';
-    const mode = on ? 'active' : v >= max ? 'ready' : 'charge';
+    const ready = v >= max - 1;
+    const val = on ? left + 's · ×' + (sun ? SUN_MULT : GOLD_MULT) : ready ? '点击释放' : Math.floor(fill) + '%';
+    const mode = on ? 'active' : ready ? 'ready' : 'charge';
     if (chip.dataset.mode !== mode) chip.dataset.mode = mode;
     const io = $('exMechIcon');
     const nm = $('exMechName');
@@ -645,7 +646,7 @@
     if (!st) return;
     const e = EX();
     if (st.world === SUN_WORLD) {
-      if (sunOn() || num(e.mech.sun) < SUN_MAX) return;
+      if (sunOn() || num(e.mech.sun) < SUN_MAX - 1) return;
       e.mech.sun = 0;
       e.mech.sunUntil = Date.now() + 12000;
       sfx.drop();
@@ -1112,9 +1113,6 @@
       if (bd) return bondPal(bd.dataset.bond);
     });
 
-    const mech = $('exMech');
-    if (mech) mech.addEventListener('click', releaseMech);
-
     const rm = $('raidModal');
     if (rm) {
       rm.addEventListener('click', ev => {
@@ -1328,6 +1326,7 @@
       '<span id="exMechName">日冕耀斑</span>' +
       '<i class="mech-bar"><s id="exMechFill"></s></i>' +
       '<em id="exMechVal">0%</em>';
+    chip.addEventListener('click', releaseMech);
     stage.appendChild(chip);
   }
 
@@ -1339,8 +1338,8 @@
     // 先建讨伐弹窗，再挂面板：bindPanel 里要给 #raidModal 绑点击，
     // 反过来就永远绑不上，怪物点了不掉血（v2.1.00 的老 bug）
     buildRaidModal();
-    mountPanel();
     buildMechChip();
+    mountPanel();
     ensureDay();
     lastWorld = S().world;
     setInterval(() => {

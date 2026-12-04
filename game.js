@@ -1446,11 +1446,38 @@
     state.badgeStock[String(wi)] = badgeStockOf(wi) - need;
     return true;
   };
-  // 展示用合计：只给统计/星系界面看，不能拿去消费。
+  // 合计：天赋 / 星章商店 / 金曜星祭坛都从这里扣，所有星球的星章算一个池子。
   const badgeStockTotal = () => {
     let s = 0;
     for (const k in (state.badgeStock || {})) s += Math.max(0, Math.floor(num(state.badgeStock[k])));
     return s;
+  };
+  // 从「总星章」扣：先扣 preferWi（默认当前星球），再按库存从多到少扣别的星球，
+  // 零碎的星章也能凑在一起用。返回 false 表示总数都不够，此时一分不扣。
+  const badgeStockSpendTotal = (n, preferWi) => {
+    const need = Math.max(0, Math.floor(num(n)));
+    if (need <= 0) return true;
+    if (badgeStockTotal() < need) return false;
+    let left = need;
+    const order = [];
+    const push = k => {
+      if (k === undefined || k === null) return;
+      const kk = String(k);
+      if (order.indexOf(kk) < 0) order.push(kk);
+    };
+    push(preferWi === undefined ? state.world : preferWi);
+    Object.keys(state.badgeStock || {})
+      .sort((a, b) => badgeStockOf(b) - badgeStockOf(a))
+      .forEach(push);
+    for (let i = 0; i < order.length && left > 0; i++) {
+      const wi = order[i];
+      const have = badgeStockOf(wi);
+      if (have <= 0) continue;
+      const take = Math.min(have, left);
+      state.badgeStock[String(wi)] = have - take;
+      left -= take;
+    }
+    return left <= 0;
   };
   const tpNow = () => Math.max(0, Math.floor(num(state.tp)));
   const isVip = () => num(state.vip) > Date.now();
@@ -1634,7 +1661,7 @@
   const buffCritAdd = () => (state.buff === 'crit' ? 0.2 : 0);
   const buffCritMul = () => (state.buff === 'crit' ? 2 / 3 : 1);
 
-  /* ---- 每日天象（v1.33.14）----
+  /* ---- 每日天象（v1.33.17）----
      规则：按本地日期定，同一天所有人看到的是同一个，第二天 0 点自动换。
      只做乘区，不改任何基础公式；每条天象的净收益都是正的，
      带代价的只在「点击 ↔ 挂机」之间二选一，不会让人今天不想玩。 */
@@ -1794,23 +1821,11 @@
   const bcClickMul = () => (bcBuffOn() ? 1.1 : 1);
 
   // 特殊天赋购买：不参与 VIP 全解锁，也不走普通天赋扣费规则
-  function buySpecialTal(id, wi) {
+  function buySpecialTal(id) {
     const n = SPECIAL_TALS.find(x => x.id === id);
     if (!n || spOn(id)) return false;
-    let w = Number(wi);
-    if (!Number.isInteger(w)) {
-      w = state.world;
-      if (badgeStockOf(w) < n.cost) {
-        let best = state.world, bestN = badgeStockOf(state.world);
-        for (let i = 0; i <= mainTop(); i++) {
-          const b = badgeStockOf(i);
-          if (b > bestN) { bestN = b; best = i; }
-        }
-        if (bestN >= n.cost) w = best;
-      }
-    }
-    if (!badgeStockSpend(w, n.cost)) {
-      toast('星章不够（需要 ' + n.cost + ' 枚）', 2200);
+    if (!badgeStockSpendTotal(n.cost)) {
+      toast('星章不够（合计需要 ' + n.cost + ' 枚）', 2200);
       return false;
     }
     state.talTree[id] = true;
@@ -1818,23 +1833,11 @@
     return true;
   }
 
-  function buyShopItem(id, wi) {
+  function buyShopItem(id) {
     const n = MEDAL_SHOP.find(x => x.id === id);
     if (!n || shopOn(id)) return false;
-    let w = Number(wi);
-    if (!Number.isInteger(w)) {
-      w = state.world;
-      if (badgeStockOf(w) < n.cost) {
-        let best = state.world, bestN = badgeStockOf(state.world);
-        for (let i = 0; i <= mainTop(); i++) {
-          const b = badgeStockOf(i);
-          if (b > bestN) { bestN = b; best = i; }
-        }
-        if (bestN >= n.cost) w = best;
-      }
-    }
-    if (!badgeStockSpend(w, n.cost)) {
-      toast('星章不够（需要 ' + n.cost + ' 枚）', 2200);
+    if (!badgeStockSpendTotal(n.cost)) {
+      toast('星章不够（合计需要 ' + n.cost + ' 枚）', 2200);
       return false;
     }
     if (!state.medalShop || typeof state.medalShop !== 'object') state.medalShop = {};
@@ -1842,24 +1845,12 @@
     save(); render();
     return true;
   }
-  function unlockTalent(id, wi) {
+  function unlockTalent(id) {
     const n = talNode(id);
     if (!n || talOn(id)) return false;
-    if (n.badge > 0) {
-      let w = Number(wi);
-      if (!Number.isInteger(w)) {
-        // 不指定星球时自动挑：先当前星球，不够再用库存最多的那颗
-        w = state.world;
-        if (badgeStockOf(w) < n.badge) {
-          let best = state.world, bestN = badgeStockOf(state.world);
-          for (let i = 0; i <= mainTop(); i++) {
-            const b = badgeStockOf(i);
-            if (b > bestN) { bestN = b; best = i; }
-          }
-          if (bestN >= n.badge) w = best;
-        }
-      }
-      if (!badgeStockSpend(w, n.badge)) { toast('星章不够（需要 ' + n.badge + ' 枚）', 2200); return false; }
+    if (n.badge > 0 && !badgeStockSpendTotal(n.badge)) {
+      toast('星章不够（合计需要 ' + n.badge + ' 枚）', 2200);
+      return false;
     }
     state.talTree[id] = true;
     save(); render();
@@ -2814,17 +2805,11 @@
     const st = goldSt();
     if (k === 'pet' && goldPetOn()) return false;
     const cost = goldCost(k);
-    // 先花金曜星自己的星章，不够的部分用当前星球的星章补足。
-    // 以前只认金曜星自己的槽位，玩家主星球星章再多也点不动，看着像 bug。
-    const own = badgeStockOf(GOLD_KEY);
-    const cur = badgeStockOf(state.world);
-    if (own + cur < cost) {
-      toast('星章不够：还差 ' + (cost - own - cur) + ' 枚（金曜星 ' + fmt(own) + ' + 当前星球 ' + fmt(cur) + '）', 2600);
+    // 统一从总星章扣：金曜星自己的先扣，不够再吃其它星球的，零碎星章也能用上。
+    if (!badgeStockSpendTotal(cost, GOLD_KEY)) {
+      toast('星章不够：合计还差 ' + (cost - badgeStockTotal()) + ' 枚', 2600);
       return false;
     }
-    const fromOwn = Math.min(own, cost);
-    if (fromOwn > 0) badgeStockSpend(GOLD_KEY, fromOwn);
-    if (cost - fromOwn > 0) badgeStockSpend(state.world, cost - fromOwn);
     if (k === 'pet') st.pet = 1;
     else st[k] = goldLv(k) + 1;
     if (k === 'pet') {
@@ -7207,7 +7192,7 @@
         '<span class="tal-desc">' + n.desc + '</span>' +
         '<span class="tal-cost">' + (on ? '已拥有 · 永久生效' : '星章 ' + n.cost) + '</span>' +
         '</div>' +
-        (on ? '' : '<button type="button" data-shop="' + n.id + '">💠 ' + n.cost + '</button>') +
+        (on ? '' : '<button type="button" data-shop="' + n.id + '"><svg class="badge-ico" aria-hidden="true"><use href="#icoBadge"/></svg>' + n.cost + '</button>') +
         '</div>';
     });
     box.innerHTML = html;
@@ -7223,13 +7208,13 @@
       '<div class="tal-sum">' +
       '<span>普通 <b>' + onN + '/' + TAL_NODES.length + '</b></span>' +
       '<span>特殊 <b>' + onSp0 + '/' + SPECIAL_TALS.length + '</b></span>' +
-      '<span>本星球星章 <b>' + fmt(badgeStockOf(state.world)) + '</b></span>' +
+      '<span>可用星章 <b>' + fmt(badgeStockTotal()) + '</b></span>' +
       '<span>天赋点 <b>' + fmt(tp) + '</b></span>' +
       '</div>' +
       (tp > 0
         ? '<button type="button" class="tal-conv" data-convtp="1">✨ 把 ' + fmt(tp) + ' 天赋点换成星章</button>'
         : '') +
-      '<p class="gx-tip">全部节点都用星章解锁，价格在解锁时自动从星章最多的那颗星球扣；解锁前不用再选星球。</p>';
+      '<p class="gx-tip">全部节点都用星章解锁，星章按所有星球合计计算，直接点就买，不用再凑某一颗星球。</p>';
     const groups = ['基础', '超级', '深空'];
     const icons = { 基础: '✨', 超级: '🌟', 深空: '🪐' };
     groups.forEach(g => {
@@ -7244,16 +7229,16 @@
           '<div class="tal-body">' +
           '<span class="tal-name">' + n.name + '</span>' +
           '<span class="tal-desc">' + n.desc + '</span>' +
-          '<span class="tal-cost">' + (on ? '已解锁' : '星章 ' + n.badge + ' · 可自动挑星球支付') + '</span>' +
+          '<span class="tal-cost">' + (on ? '已解锁' : '星章 ' + n.badge) + '</span>' +
           '</div>' +
-          (on ? '' : '<button type="button" data-unlock="' + n.id + '">⭐ ' + n.badge + '</button>') +
+          (on ? '' : '<button type="button" data-unlock="' + n.id + '"><svg class="badge-ico" aria-hidden="true"><use href="#icoBadge"/></svg>' + n.badge + '</button>') +
           '</div>';
       });
     });
     // 特殊天赋：每个 100 星章，VIP 的「全部解锁」不包含它们
     const onSp = SPECIAL_TALS.filter(n => spOn(n.id)).length;
     html += '<div class="tal-group">🌀 特殊天赋 <em>(' + onSp + '/' + SPECIAL_TALS.length + ')</em></div>';
-    html += '<p class="gx-tip">每个 100 星章。会员的「解锁全部天赋」不包含这 10 个，只能自己攒星章买。效果全部是机制型的。</p>';
+    html += '<p class="gx-tip">每个 100 星章，从星章合计里扣。会员的「解锁全部天赋」不包含这 10 个。效果全部是机制型的。</p>';
     SPECIAL_TALS.forEach(n => {
       const on = spOn(n.id);
       html +=
@@ -7264,29 +7249,13 @@
         '<span class="tal-desc">' + n.desc + '</span>' +
         '<span class="tal-cost">' + (on ? '已解锁 · 永久生效' : '星章 ' + n.cost + ' · 永久生效') + '</span>' +
         '</div>' +
-        (on ? '' : '<button type="button" data-sptal="' + n.id + '">⭐ ' + n.cost + '</button>') +
+        (on ? '' : '<button type="button" data-sptal="' + n.id + '"><svg class="badge-ico" aria-hidden="true"><use href="#icoBadge"/></svg>' + n.cost + '</button>') +
         '</div>';
     });
     box.innerHTML = html;
   }
-  function askTalentPay(id) {
-    const n = talNode(id);
-    if (!n) return;
-    let html = '<div class="tal-pay"><p class="gx-tip">选一颗星球支付 ' + n.badge + ' 星章（不能跨星球拼凑）</p>';
-    for (let i = 0; i <= mainTop(); i++) {
-      const ok = badgeStockOf(i) >= n.badge;
-      html += '<button type="button" data-paytal="' + id + ':' + i + '"' + (ok ? '' : ' disabled') + '>' +
-        WORLDS[i].emoji + ' ' + WORLDS[i].name + ' · 星章 ' + badgeStockOf(i) + '</button>';
-    }
-    html += '</div>';
-    const box = gxEl('talList');
-    if (box) {
-      box.querySelectorAll('.tal-pay').forEach(x => x.remove());
-      box.insertAdjacentHTML('afterbegin', html);
-    }
-  }
-  function doTalentUnlock(id, wi) {
-    if (unlockTalent(id, wi)) {
+  function doTalentUnlock(id) {
+    if (unlockTalent(id)) {
       renderTalentModal();
       renderGalaxy();
       toast('天赋已解锁', 1800);
@@ -7304,7 +7273,7 @@
     b.innerHTML =
       gxRow('总星尘', fmt(state.dust)) +
       gxRow('每秒自动产出', '+' + fmt(cps())) +
-      gxRow('星章合计（仅展示，不可消费）', fmt(badgeStockTotal())) +
+      gxRow('星章合计（天赋 / 星章商店 / 祭坛通用）', fmt(badgeStockTotal())) +
       gxRow('天赋点', fmt(tpNow())) +
       gxRow('通关星球', Math.min(MAIN_LAST + 1, mainTop() + (num(state.world) === mainTop() && state.worldDone ? 1 : 0)) + ' / ' + (MAIN_LAST + 1)) +
       gxRow('占领星球（含额外）', fmt(mainTop() + 1 + Object.keys(state.extraPlanets || {}).length)) +
@@ -7497,7 +7466,7 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.33.14';
+  const NOTICE_VER = '1.33.17';
   const NOTICE_HTML = [
     '<h4>v' + NOTICE_VER + ' 更省电、更流畅</h4><ul><li>点星球的时候不再每一下都把整页重排一次：连点更跟手，手机也不容易发烫</li><li>顶部数字的字号只量一次就记住，之前每秒要重复排版几十次，小屏和低配机上最容易掉帧</li><li>星空背景和暗角缓存成一张图，每帧少画三块全屏渐变；真的掉帧时会自动把画布精度降一档，先保流畅</li><li>身份 / 成就这类慢变化的列表改成 0.4 秒刷一次，把省下的力气都留给点击和粒子效果</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星域共点奖励改版 · 星章商店 · 10 个特殊天赋</h4><ul><li>共点不再发星尘：<b>每天按名次发星章</b>，第 1 名 30、第 2 名 20、第 3 名 10；<b>前三名当天点击收益 +10%</b>，次日 0 点后第一次打开自动到账</li><li>新增 <b>🛒 星章商店</b>（星系总览里）：10 件<b>买断制永久加成</b>，不卖药水，价格按强度从 35 到 160 星章</li><li>天赋树新增 <b>10 个特殊天赋</b>，每个 100 星章：时空回响、暴击连锁、星尘银行、量子跃迁、命运骰子、共鸣永动、星章再生、宝箱磁铁、时间借贷、终焉凝视。<b>会员不送，只能自己攒</b></li><li>修了身份表的星章显示：需求后面直接标「当前 X」，进行中的身份会写清楚还差什么，不再出现「明明有星章却不升」的错觉</li></ul>',
@@ -7710,28 +7679,11 @@
     const talList = gxEl('talList');
     if (talList) {
       talList.addEventListener('click', e => {
-        const pay = e.target.closest('[data-paytal]');
-        if (pay) {
-          const parts = pay.dataset.paytal.split(':');
-          doTalentUnlock(parts[0], Number(parts[1]));
-          return;
-        }
         const conv = e.target.closest('[data-convtp]');
         if (conv) { convertTp(); return; }
         const spBtn = e.target.closest('[data-sptal]');
         if (spBtn) {
-          const id = spBtn.dataset.sptal;
-          let w = state.world;
-          if (badgeStockOf(w) < spCost()) {
-            let best = -1, bestN = -1;
-            for (let i = 0; i <= mainTop(); i++) {
-              const b = badgeStockOf(i);
-              if (b > bestN) { bestN = b; best = i; }
-            }
-            if (bestN < spCost()) { toast('星章不够，需要 100 枚', 2400); return; }
-            w = best;
-          }
-          if (buySpecialTal(id, w)) { renderTalentModal(); renderGalaxy(); }
+          if (buySpecialTal(spBtn.dataset.sptal)) { renderTalentModal(); renderGalaxy(); }
           return;
         }
         const un = e.target.closest('[data-unlock]');
@@ -7740,21 +7692,7 @@
           const n = talNode(id);
           if (!n) return;
           if (isVip()) { unlockAllTalent(); save(); renderTalentModal(); return; }
-          let w = state.world;
-          if (badgeStockOf(w) < n.badge) {
-            let best = -1, bestN = -1;
-            for (let i = 0; i <= mainTop(); i++) {
-              const b = badgeStockOf(i);
-              if (b > bestN) { bestN = b; best = i; }
-            }
-            if (bestN < n.badge) {
-              toast('星章不够，需要 ' + n.badge + ' 枚', 2200);
-              askTalentPay(id);
-              return;
-            }
-            w = best;
-          }
-          doTalentUnlock(id, w);
+          doTalentUnlock(id);
         }
       });
     }
@@ -7764,19 +7702,7 @@
         const b = e.target.closest('[data-shop]');
         if (!b) return;
         const id = b.dataset.shop;
-        const n = MEDAL_SHOP.find(x => x.id === id);
-        if (!n) return;
-        let w = state.world;
-        if (badgeStockOf(w) < n.cost) {
-          let best = -1, bestN = -1;
-          for (let i = 0; i <= mainTop(); i++) {
-            const bb = badgeStockOf(i);
-            if (bb > bestN) { bestN = bb; best = i; }
-          }
-          if (bestN < n.cost) { toast('星章不够，需要 ' + n.cost + ' 枚', 2400); return; }
-          w = best;
-        }
-        if (buyShopItem(id, w)) { renderShopModal(); renderGalaxy(); }
+        if (buyShopItem(id)) { renderShopModal(); renderGalaxy(); }
       });
     }
     const signBtn = gxEl('signBtn');
@@ -7909,6 +7835,8 @@
     badgeStockOf: badgeStockOf,
     badgeStockAdd: badgeStockAdd,
     badgeStockSpend: badgeStockSpend,
+    badgeStockSpendTotal: badgeStockSpendTotal,
+    badgeStockTotal: badgeStockTotal,
     badgeStockTotal: badgeStockTotal,
     tpNow: tpNow,
     isVip: isVip,
