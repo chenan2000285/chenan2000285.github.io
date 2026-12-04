@@ -6272,6 +6272,9 @@
       paintSfx();
       paintFx();
       paintLite();
+      if ($('setLogVer')) {
+        try { $('setLogVer').textContent = 'v' + NOTICE_VER; } catch (e) {}
+      }
       box.classList.remove('hidden');
     });
     $('setClose').addEventListener('click', () => box.classList.add('hidden'));
@@ -6283,6 +6286,14 @@
       box.classList.add('hidden');
       openGuide();
     });
+
+    /* ---- 更新日志：所有人随时能翻（不再只有老玩家看得到） ---- */
+    if ($('setLog')) {
+      $('setLog').addEventListener('click', () => {
+        box.classList.add('hidden');
+        openNoticeLog();
+      });
+    }
 
     $('setFeedback').addEventListener('click', () => {
       if (!window.Cloud || !window.Cloud.logged) {
@@ -6750,7 +6761,7 @@
       const ball = 22 + Math.round(12 * Math.min(1, r / maxR));
       html +=
         '<div class="gx-ring" style="--size:' + size + 'px;--dur:' + dur + 's;--delay:' + delay.toFixed(1) + 's">' +
-        '<button class="gx-orb' + (cur ? ' cur' : '') + '" type="button" data-planet="' + i + '" aria-label="进入' + w.name + '">' +
+        '<button class="gx-orb' + (cur ? ' cur' : '') + (i % 2 ? ' up' : '') + '" type="button" data-planet="' + i + '" aria-label="进入' + w.name + '">' +
         '<span class="gx-orb-ball" style="--c1:' + (meta.c1 || '#dbe6ff') + ';--c2:' + (meta.c2 || '#2b4166') +
         ';width:' + ball + 'px;height:' + ball + 'px">' +
         '<span class="gx-orb-emoji">' + w.emoji + '</span></span>' +
@@ -6768,6 +6779,12 @@
     try { who = localStorage.getItem('aiweb.clicker.name') || '我的'; } catch (e) {}
     const name = (state.galaxyName || '').trim();
     if (gxEl('gxName')) gxEl('gxName').textContent = name || (who + '星系');
+    // 副标题改成实时状态：现在在哪颗星球、一共解锁了几颗
+    if (gxEl('gxSub')) {
+      const curW = WORLDS[state.world] || {};
+      gxEl('gxSub').textContent = '当前 ' + (curW.emoji ? curW.emoji + ' ' : '') +
+        (curW.name || '星球') + ' · 共 ' + (mainTop() + 1) + ' 颗星球';
+    }
     if (gxEl('gxDust')) gxEl('gxDust').textContent = fmt(state.dust);
     if (gxEl('gxCps')) gxEl('gxCps').textContent = '+' + fmt(cps());
     if (gxEl('gxBadge')) gxEl('gxBadge').textContent = fmt(badgeStockTotal());
@@ -7117,8 +7134,11 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.33.01';
+  const NOTICE_VER = '1.33.02';
   const NOTICE_HTML = [
+    '<h4>v' + NOTICE_VER + ' 能装到桌面了 · 断网也能进</h4><ul><li>手机浏览器打开后，用菜单里的「添加到主屏幕」（苹果叫「添加到主屏幕」），桌面上会多一个点点星球的图标，点开就是全屏游戏，跟 App 一样</li><li><b>断网也能进</b>：页面和脚本会在本机留一份缓存，地铁里、信号差的时候也能点两下；联网后再自动拿最新版</li><li>以后有新版本，正常打开一次就自动更新，不用卸载重装；想确认版本还是看页面最底下的小字</li></ul>',
+    '<h4>v' + NOTICE_VER + ' 星系页的星球名不再挤成一坨</h4><ul><li>星球多起来之后，轨道上的名字标签会互相压住，好几个人提过「曜金星和永恒星球叠在一起了」</li><li>现在名字改成上下交替摆放：相邻轨道的标签自动错开，当前星球还是金色高亮，其它星球点一下就能进</li><li>标题下面那行字也换了：以前是固定的「点星球进去经营」，现在显示<b>当前在哪颗星球、一共解锁了几颗</b></li></ul>',
+    '<h4>v' + NOTICE_VER + ' 更新日志谁都能翻</h4><ul><li>以前更新公告只有老玩家能看到两次，后来的玩家完全不知道改了什么</li><li>现在设置里多了一项「📢 更新日志」，任何人随时都能打开，从最新一版一直翻到最早的记录</li></ul>',
     '<h4>v' + NOTICE_VER + ' 设置里能放背景音乐，现在会主动告诉你</h4><ul><li>很多人压根不知道设置里藏着 12 首背景音乐，还以为点点星球是纯静音的：现在<b>刚进游戏会在顶部亮一条提示</b>，摸鱼发呆一会儿也会弹个小窗提醒</li><li>提示只是指路，不会自己响：点「打开」直接进音乐面板，点 ✕ 就收起来，音乐默认还是关着的</li><li><b>真放过一次歌之后就永久不再提示</b>；一直不想看的话，最多弹 10 次就自动停</li></ul>',
     '<h4>v' + NOTICE_VER + ' 榜分改成「现在手里有多少」</h4><ul><li>以前排行榜算的是「每颗星球累计赚到过多少」，而游戏里别处显示的是现金 / 股市口径，两套账容易对不上（星球里显示一个数、外面合计又是另一个数）</li><li>现在全游戏只剩一个合计：<b>各星球钱包里的星尘相加，再加上当前星球压在股市里的钱</b>，星系页、统计页、排行榜看到的永远是同一个数</li><li>界面上原来的「累计」字样一并改成「星尘」；身份面板里的那一项改叫「历史最高」，只用来解释身份为什么达标，不再参与排行</li><li>榜分不再只升不降：花掉星尘、股市亏了会真的掉分，排行榜从此反映的是当下的持有量</li></ul>',
     '<h4>v' + NOTICE_VER + ' 后面几颗星球不再一冲就过</h4><ul><li>有玩家反馈「第一颗星球挺耐玩，从第二颗开始反而越玩越快」，查下来是宠物、股市、天赋、星章这些加成会跨星球累积，收入涨得比身份门槛快</li><li>这一版把第 2 颗（地球）到第 13 颗（幽灵星）的身份门槛依次抬高：地球 ×2.0、土星 ×2.2、太阳 ×2.4、中子星 ×2.6、黑洞 ×2.8、曜金 ×3.0、终焉 ×3.2、星云 ×3.4、永恒 ×3.6、熔核 ×3.8、晶体 ×4.0、幽灵 ×4.2</li><li>只动身份 / 声望 / 资产这一条线，升级价格、点击收益、宠物探索都不变；第一颗星球（月亮）完全不动，新玩家开局手感不受影响</li><li>已经拿到的身份不会退回去，只是下一级会比以前难一点；声望和资产价格同步抬高，不会出现「星尘够了声望买不满」</li></ul>',
@@ -7149,6 +7169,17 @@
     '<h4>全服进度重置</h4><p>所有玩家进度已清零，账号保留，从第一颗星球重新开始。</p>'
   ].join('');
 
+  /* 把公告内容画进弹窗。自动弹（老玩家）和设置里主动看（所有人）共用这一份 */
+  var noticeAuto = false; // 这次弹窗是不是自动弹的（自动弹才计次，主动翻日志不算）
+  function renderNotice() {
+    const m = gxEl('noticeModal');
+    const body = gxEl('noticeBody');
+    if (!m || !body) return null;
+    const t = gxEl('noticeTitle');
+    if (t) t.textContent = '📢 v' + NOTICE_VER + ' 更新公告';
+    body.innerHTML = NOTICE_HTML;
+    return m;
+  }
   function maybeShowNotice() {
     if (!state.veteran) return;
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
@@ -7157,17 +7188,26 @@
     // 真出新版本时才重新计次，老玩家也能看到本次更新
     if (state.notice.ver !== NOTICE_VER) state.notice.seen = 0;
     if (num(state.notice.seen) >= 2) return;
-    const m = gxEl('noticeModal');
-    const body = gxEl('noticeBody');
-    if (!m || !body) return;
-    body.innerHTML = NOTICE_HTML;
-    m.classList.remove('hidden');
+    const m = renderNotice();
+    if (m) {
+      noticeAuto = true;
+      m.classList.remove('hidden');
+    }
+  }
+  /* 设置里的「📢 更新日志」：任何人随时都能翻，不计入自动弹出次数 */
+  function openNoticeLog() {
+    const m = renderNotice();
+    if (m) {
+      noticeAuto = false;
+      m.classList.remove('hidden');
+    }
   }
   function closeNotice() {
     const m = gxEl('noticeModal');
     if (m) m.classList.add('hidden');
     if (!state.notice || typeof state.notice !== 'object') state.notice = { seen: 0 };
-    state.notice.seen = num(state.notice.seen) + 1;
+    // 主动从设置里翻日志：不消耗老玩家的自动弹出次数
+    if (noticeAuto) state.notice.seen = num(state.notice.seen) + 1;
     state.notice.ver = NOTICE_VER;
     save();
   }

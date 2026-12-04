@@ -3910,13 +3910,24 @@ body.u2 #reso {
   background:radial-gradient(circle at 30% 24%,rgba(255,255,255,.55),rgba(255,255,255,0) 44%);}
 .gx-orb-emoji{position:relative;z-index:1;font-size:11px;line-height:1;opacity:.95;
   filter:drop-shadow(0 1px 2px rgba(0,0,0,.9));}
-.gx-orb i{font-style:normal;font-size:10px;opacity:.82;white-space:nowrap;
-  padding:1px 6px;border-radius:8px;background:rgba(6,10,20,.55);
-  border:1px solid rgba(140,175,255,.14);text-shadow:0 1px 3px #000;}
+.gx-orb i{font-style:normal;font-size:9px;letter-spacing:-.2px;opacity:0;white-space:nowrap;
+  padding:0 5px;border-radius:7px;background:rgba(6,10,20,.62);
+  border:1px solid rgba(140,175,255,.12);text-shadow:0 1px 3px #000;
+  transition:opacity .16s ease,transform .16s ease;}
+/* 名字标签上下交替：奇数圈的标签放到球上方，名字冒出来时也不会挤成一坨 */
+.gx-orb.up{flex-direction:column-reverse;}
+.gx-orb.up i{margin-bottom:1px;}
+/* 默认只显示「当前」星球的名字，其它星球的道具太多会互相压住；
+   鼠标悬停、键盘聚焦、手指按住时再冒出来（点开星球后下面卡片也有完整名字） */
+@media (hover:hover){
+  .gx-orb:hover i{opacity:.92;transform:scale(1.08);}
+}
+.gx-orb:focus-visible i,.gx-orb:active i{opacity:1;transform:scale(1.08);}
 .gx-orb.cur i{opacity:1;border-color:rgba(255,212,121,.5);color:#ffd479;background:rgba(24,18,6,.72);}
 .gx-orb em{position:absolute;top:-5px;right:-14px;font-style:normal;font-size:8px;color:#ffd479;
   border:1px solid rgba(255,212,121,.55);border-radius:6px;padding:0 3px;white-space:nowrap;
   background:rgba(20,16,6,.85);}
+.gx-orb.up em{top:auto;bottom:-5px;}
 .gx-orb:active .gx-orb-ball{transform:scale(.92);}
 .gx-orb.cur .gx-orb-ball{box-shadow:0 0 16px 4px rgba(255,212,121,.42),inset -3px -4px 8px rgba(0,0,0,.55);}
 .gx-orb.cur .gx-orb-ball::before{content:'';position:absolute;inset:-6px;border-radius:50%;pointer-events:none;
@@ -3953,6 +3964,8 @@ body.gx-open #fxLayer{display:none;}
   border-radius:10px;padding:9px 3px;font-size:11.5px;white-space:nowrap;}
 .gx-modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;}
 .gx-modal.hidden{display:none;}
+/* 更新日志也要能在登录门上（设置里）打开，层级要压过登录门 */
+#noticeModal{z-index:130;}
 .gx-box{width:100%;max-width:560px;max-height:84vh;overflow:auto;background:#12161f;
   border-radius:16px 16px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));color:#e8edf7;}
 .gx-box-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:15px;}
