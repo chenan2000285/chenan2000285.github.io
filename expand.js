@@ -516,28 +516,31 @@
     return ps;
   }
   function buildShopModal() {
-    if ($('shopModal')) return;
+    // 注意：不能和 game.js 的「星章商店」共用 id（shopModal / shopList），
+    // 否则商人面板会被跳过创建、货直接画进星章商店里，点按钮又被星章商店的
+    // 委托接走（buyShopItem 认不出药水 id），表现就是「商人点不动」。
+    if ($('exShopModal')) return;
     const m = document.createElement('div');
-    m.id = 'shopModal';
+    m.id = 'exShopModal';
     m.className = 'modal hidden';
     m.innerHTML =
       '<div class="modal-box ex-shop-box">' +
       '<div class="ex-shop-head"><b>🧙 星章商人</b>' +
-      '<button id="shopClose" class="ghost tiny" type="button">✕</button></div>' +
-      '<p class="ex-shop-tip">路过做生意的。药水用<b>当前星球</b>的星章结算，每瓶限购一次，效果可叠加在不同类型上。</p>' +
-      '<div id="shopList" class="ex-shop-list"></div>' +
+      '<button id="exShopClose" class="ghost tiny" type="button">✕</button></div>' +
+      '<p class="ex-shop-tip">路过做生意的。药水从<b>星章合计</b>里扣（先扣当前星球，不够再用别的星球），每瓶限购一次，效果可叠加在不同类型上。</p>' +
+      '<div id="exShopList" class="ex-shop-list"></div>' +
       '</div>';
     document.body.appendChild(m);
-    const close = m.querySelector('#shopClose');
+    const close = m.querySelector('#exShopClose');
     if (close) close.addEventListener('click', () => m.classList.add('hidden'));
     m.addEventListener('click', ev => {
       if (ev.target === m) { m.classList.add('hidden'); return; }
-      const b = ev.target.closest('[data-shop]');
-      if (b) buyShop(b.dataset.shop);
+      const b = ev.target.closest('[data-exshop]');
+      if (b) buyShop(b.dataset.exshop);
     });
   }
   function renderShopModal() {
-    const box = $('shopList');
+    const box = $('exShopList');
     if (!box) return;
     const e = EX();
     const items = shopItems();
@@ -557,7 +560,7 @@
           '<div class="ex-shop-line"><b>' + it.name + '</b><i>' + it.desc + '</i></div>' +
           (sold
             ? '<span class="ex-shop-sold">已售出</span>'
-            : '<button type="button" data-shop="' + it.id + '"' + (ok ? '' : ' disabled') + '>' +
+            : '<button type="button" data-exshop="' + it.id + '"' + (ok ? '' : ' disabled') + '>' +
               '<svg class="badge-ico" aria-hidden="true"><use href="#icoBadge"></use></svg>' + it.price + '</button>') +
           '</div>'
         );
@@ -566,7 +569,7 @@
   function openShop() {
     buildShopModal();
     renderShopModal();
-    const m = $('shopModal');
+    const m = $('exShopModal');
     if (m) m.classList.remove('hidden');
     sfx.drop();
   }
