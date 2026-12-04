@@ -1605,6 +1605,47 @@
   const buffCritAdd = () => (state.buff === 'crit' ? 0.2 : 0);
   const buffCritMul = () => (state.buff === 'crit' ? 2 / 3 : 1);
 
+  /* ---- 每日天象（v1.33.03）----
+     规则：按本地日期定，同一天所有人看到的是同一个，第二天 0 点自动换。
+     只做乘区，不改任何基础公式；每条天象的净收益都是正的，
+     带代价的只在「点击 ↔ 挂机」之间二选一，不会让人今天不想玩。 */
+  const SKY_LIST = [
+    { id: 'rain', icon: '🌠', name: '星雨倾泻', desc: '点击收益 ×1.5', mul: { click: 1.5 } },
+    { id: 'tide', icon: '🌊', name: '静潮星海', desc: '自动产出 ×1.3', mul: { cps: 1.3 } },
+    { id: 'twin', icon: '✨', name: '双子星辉', desc: '全产出 ×1.12', mul: { cps: 1.12, click: 1.12 } },
+    { id: 'rift', icon: '⚡', name: '裂空雷暴', desc: '暴击率 +12%', add: { crit: 0.12 } },
+    { id: 'night', icon: '🌑', name: '长夜无光', desc: '离线收益 +25%', mul: { offline: 1.25 } },
+    { id: 'crystal', icon: '💎', name: '晶簇盛放', desc: '全产出 ×1.15', mul: { cps: 1.15, click: 1.15 } },
+    { id: 'comet', icon: '☄️', name: '流火疾行', desc: '点击 ×1.25，自动 ×0.85', mul: { click: 1.25, cps: 0.85 } },
+    { id: 'echo', icon: '🌀', name: '深空回响', desc: '点击 ×1.6，自动 ×0.9', mul: { click: 1.6, cps: 0.9 } },
+    { id: 'whirl', icon: '🌪️', name: '星尘湍流', desc: '自动 ×1.45，点击 ×0.85', mul: { cps: 1.45, click: 0.85 } },
+    { id: 'void', icon: '🔇', name: '静默星域', desc: '自动 ×1.3，离线 +15%', mul: { cps: 1.3, offline: 1.15 } }
+  ];
+  let _skyKey = '';
+  let _skyItem = SKY_LIST[0];
+  // 同一天只算一次；跨天（本地 0 点）自动换。
+  // 用「距离纪元的天数 × 7 % 10」：7 和 10 互质，10 天正好轮完全部天象，
+  // 既不重复也不偏科（用哈希会出现某个天象一个月只来一次）。
+  function skyToday() {
+    const d = new Date();
+    const key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    if (key !== _skyKey) {
+      _skyKey = key;
+      const dayNo = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+      const n = SKY_LIST.length;
+      _skyItem = SKY_LIST[((dayNo * 7) % n + n) % n];
+    }
+    return _skyItem;
+  }
+  const skyMul = (k) => {
+    const s = skyToday();
+    return (s.mul && s.mul[k]) || 1;
+  };
+  const skyAdd = (k) => {
+    const s = skyToday();
+    return (s.add && s.add[k]) || 0;
+  };
+
   // 点击不再是「只靠点击升级加算」的孤岛：每点一下额外算 3 秒自动产出。
   // 正常手速 6 次/秒 ≈ 18 倍/秒，极限连点 16 次/秒 ≈ 48 倍/秒；
   // 而探索单槽是 60（短途）～120（长途）倍/秒，三只宠物同时跑还要再乘 3——
@@ -1628,7 +1669,8 @@
     (talOn('d2') ? 1.5 : 1) *
     (1 + satBest('click')) *
     goldSatMul() *
-    extMul('click');
+    extMul('click') *
+    skyMul('click');
   const cpsClickPower = () => cps() * CLICK_CPS * buffClick();
   const clickPower = () => baseClickPower() + cpsClickPower();
 
@@ -2555,7 +2597,8 @@
     (1 + satBest('cps')) *
     goldSatMul() *
     goldProdMul() *
-    extMul('cps');
+    extMul('cps') *
+    skyMul('cps');
 
   // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
   // 放在 cps() 的乘区末尾，和法则/天赋叠加，不会破坏第一宇宙任何公式。
@@ -2818,7 +2861,7 @@
 
   const critMulti = () => CRIT_MULTI * (talOn('s1') ? 3 : 1) * (talOn('d3') ? 1.5 : 1);
   const critChance = () => {
-    let c = sumUp('crit') + buffCritAdd() + satBest('crit');
+    let c = sumUp('crit') + buffCritAdd() + satBest('crit') + skyAdd('crit');
     if (talOn('s1')) c *= 2; // 暴击率 +100%
     return Math.min(talOn('s1') ? 0.7 : CRIT_CAP, c);
   };
@@ -3422,7 +3465,7 @@
       const idleRate = Math.min(1, 0.75 + state.idle.core * 0.01);
       const gain =
         ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate * talentOfflineMul() *
-        (talOn('b3') ? 5 : 1) * (talOn('d5') ? 2 : 1) * (1 + satBest('offline'));
+        (talOn('b3') ? 5 : 1) * (talOn('d5') ? 2 : 1) * (1 + satBest('offline')) * skyMul('offline');
       if (away > 60000 && gain >= 1) {
         state.dust += gain;
         state.total += gain;
@@ -5844,6 +5887,35 @@
       night: 'radial-gradient(140% 90% at 50% -20%, rgba(3, 4, 8, .55), transparent 72%)'
     };
     el.ambient.style.background = bg[ti.phase] || bg.night;
+    paintSky();
+  }
+
+  /* ---- 每日天象：顶栏按钮 / 星系页横条 / 说明弹窗 三处共用一份数据 ---- */
+  let _skyLastKey = '';
+  function paintSky() {
+    const s = skyToday();
+    const chip = $('skyChip');
+    if (chip && chip.textContent !== s.icon + ' ' + s.name) chip.textContent = s.icon + ' ' + s.name;
+    const gx = $('gxSky');
+    if (gx) {
+      gx.innerHTML =
+        '<span class="gx-sky-ico">' + s.icon + '</span>' +
+        '<span class="gx-sky-txt"><b>今日天象 · ' + s.name + '</b><em>' + s.desc + '</em></span>' +
+        '<span class="gx-sky-more">详情 ›</span>';
+    }
+    const body = $('skyBody');
+    if (body) {
+      body.innerHTML =
+        '<div class="sky-hero"><span class="sky-ico">' + s.icon + '</span>' +
+        '<div class="sky-hero-txt"><b>' + s.name + '</b><em>' + s.desc + '</em></div></div>' +
+        '<p class="sky-tip">天象每天 0 点换一次，全服当天看到的是同一个。它只影响产出、点击、暴击率和离线收益，' +
+        '不改存档、排行和已有进度；带「×0.85」这类的是当天的代价，净收益仍然是正的。</p>';
+    }
+    // 跨天时给一句提示，免得玩家以为数值突然变了
+    if (_skyLastKey && _skyLastKey !== _skyKey) {
+      try { flashTip('天象变了：' + s.icon + ' ' + s.name + ' · ' + s.desc, 4000); } catch (e) {}
+    }
+    _skyLastKey = _skyKey;
   }
 
   let lastLockWorld = -1;
@@ -7134,8 +7206,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.33.02';
+  const NOTICE_VER = '1.33.03';
   const NOTICE_HTML = [
+    '<h4>v' + NOTICE_VER + ' 每天换一个天象</h4><ul><li>顶上多了一个<b>「🌠 今日天象」</b>：每天 0 点换一次，全服当天看到的是同一个，点开能看到今天是什么效果</li><li>现在有 10 种：星雨倾泻（点击 ×1.5）、静潮星海（自动 ×1.3）、双子星辉 / 晶簇盛放（全产出 ×1.12 / ×1.15）、裂空雷暴（暴击率 +12%）、长夜无光（离线 +25%），还有流火疾行、深空回响、星尘湍流、静默星域四种「偏科」的</li><li>10 天正好轮完一轮，不会连着两天一样；带 ×0.85 那种是当天的代价，<b>净收益都是正的</b>，不至于今天不想玩</li><li>天象只乘产出、点击、暴击率和离线收益，<b>不动存档、排行榜和已有身份</b>，谁也不会因为今天的天象吃亏</li><li>星系页（🌌）里也有一条横条显示今天的天象，点开是同一份说明</li></ul>',
     '<h4>v' + NOTICE_VER + ' 能装到桌面了 · 断网也能进</h4><ul><li>手机浏览器打开后，用菜单里的「添加到主屏幕」（苹果叫「添加到主屏幕」），桌面上会多一个点点星球的图标，点开就是全屏游戏，跟 App 一样</li><li><b>断网也能进</b>：页面和脚本会在本机留一份缓存，地铁里、信号差的时候也能点两下；联网后再自动拿最新版</li><li>以后有新版本，正常打开一次就自动更新，不用卸载重装；想确认版本还是看页面最底下的小字</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星系页的星球名不再挤成一坨</h4><ul><li>星球多起来之后，轨道上的名字标签会互相压住，好几个人提过「曜金星和永恒星球叠在一起了」</li><li>现在名字改成上下交替摆放：相邻轨道的标签自动错开，当前星球还是金色高亮，其它星球点一下就能进</li><li>标题下面那行字也换了：以前是固定的「点星球进去经营」，现在显示<b>当前在哪颗星球、一共解锁了几颗</b></li></ul>',
     '<h4>v' + NOTICE_VER + ' 更新日志谁都能翻</h4><ul><li>以前更新公告只有老玩家能看到两次，后来的玩家完全不知道改了什么</li><li>现在设置里多了一项「📢 更新日志」，任何人随时都能打开，从最新一版一直翻到最早的记录</li></ul>',
@@ -7315,6 +7388,23 @@
     document.querySelectorAll('[data-close]').forEach(b => {
       b.addEventListener('click', () => closeGxModal(b.dataset.close));
     });
+
+    // 今日天象：顶栏按钮和星系页横条都能点开说明（只绑一次）
+    ['skyChip', 'gxSky'].forEach(id => {
+      const b = $(id);
+      if (b && b.dataset.skyBound !== '1') {
+        b.dataset.skyBound = '1';
+        b.addEventListener('click', () => {
+          paintSky();
+          openGxModal('skyModal');
+        });
+      }
+    });
+    const skyOk = $('skyOk');
+    if (skyOk && skyOk.dataset.skyBound !== '1') {
+      skyOk.dataset.skyBound = '1';
+      skyOk.addEventListener('click', () => closeGxModal('skyModal'));
+    }
     const talList = gxEl('talList');
     if (talList) {
       talList.addEventListener('click', e => {
