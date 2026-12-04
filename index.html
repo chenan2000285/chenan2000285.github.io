@@ -41,7 +41,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=1.33.20" />
+    <link rel="stylesheet" href="style.css?v=1.33.21" />
   </head>
   <body data-world="0" data-phase="night">
     <!-- 星章图标：六边棱章 + 水晶核心，各处用 <use href="#icoBadge"/> 引用 -->
@@ -356,7 +356,7 @@
 
       <footer class="bottom">
         <span id="saveTip" class="tip">进度自动保存</span>
-        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.33.20</span>
+        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.33.21</span>
         <a class="tip" href="statement/" style="text-decoration: none; color: inherit">© 晨安 · 声明</a>
         <button id="qqLink" class="tip qq-link" type="button">🐧 玩家群</button>
         <button id="reset" class="reset" type="button">重置</button>
@@ -553,13 +553,13 @@
     <!-- ===== v4 更新公告 ===== -->
     <div id="noticeModal" class="gx-modal hidden">
       <div class="gx-box notice-box">
-        <div class="gx-box-head"><b id="noticeTitle">📢 v1.33.20 更新公告</b></div>
+        <div class="gx-box-head"><b id="noticeTitle">📢 v1.33.21 更新公告</b></div>
         <div id="noticeBody" class="notice-body"></div>
         <button id="noticeOk" class="ghost wide" type="button">知道了</button>
       </div>
     </div>
 
-    <!-- ===== v1.33.20 星域共点：全服无限点击炫彩星球 ===== -->
+    <!-- ===== v1.33.21 星域共点：全服无限点击炫彩星球 ===== -->
     <div id="bossModal" class="gx-modal hidden">
       <div class="gx-box boss-box">
         <div class="gx-box-head">
@@ -572,7 +572,7 @@
       </div>
     </div>
 
-    <!-- ===== v1.33.20 每日天象 ===== -->
+    <!-- ===== v1.33.21 每日天象 ===== -->
     <div id="skyModal" class="gx-modal hidden">
       <div class="gx-box sky-box">
         <div class="gx-box-head">
@@ -881,7 +881,7 @@
             <span>📖 玩法说明</span><em>全部规则</em>
           </button>
           <button class="set-row" id="setLog" type="button">
-            <span>📢 更新日志</span><em id="setLogVer">v1.33.20</em>
+            <span>📢 更新日志</span><em id="setLogVer">v1.33.21</em>
           </button>
           <button class="set-row" id="setAccount" type="button">
             <span>👤 登录账号管理</span><em id="setAccName">未登录</em>
@@ -984,17 +984,17 @@
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致；发版跑
        node /root/workspace/bump-version.mjs 2.0.0X 一次改完所有 ?v= 和版本标签。 -->
-    <script defer src="scene.js?v=1.33.20"></script>
-    <script defer src="pets.js?v=1.33.20"></script>
-    <script defer src="game.js?v=1.33.20"></script>
-    <script defer src="expand.js?v=1.33.20"></script>
-    <script defer src="minigames.js?v=1.33.20"></script>
-    <script defer src="systems.js?v=1.33.20"></script>
-    <script defer src="fx.js?v=1.33.20"></script>
-    <script defer src="music.js?v=1.33.20"></script>
-    <script defer src="music-hint.js?v=1.33.20"></script>
-    <script defer src="cloud.js?v=1.33.20"></script>
-    <script defer src="boss.js?v=1.33.20"></script>
+    <script defer src="scene.js?v=1.33.21"></script>
+    <script defer src="pets.js?v=1.33.21"></script>
+    <script defer src="game.js?v=1.33.21"></script>
+    <script defer src="expand.js?v=1.33.21"></script>
+    <script defer src="minigames.js?v=1.33.21"></script>
+    <script defer src="systems.js?v=1.33.21"></script>
+    <script defer src="fx.js?v=1.33.21"></script>
+    <script defer src="music.js?v=1.33.21"></script>
+    <script defer src="music-hint.js?v=1.33.21"></script>
+    <script defer src="cloud.js?v=1.33.21"></script>
+    <script defer src="boss.js?v=1.33.21"></script>
     <!-- ===== 玩家群推广条：三天弹一次，点过「查看」就永久不再出现 ===== -->
     <div id="qqPromo" class="qq-promo hidden">
       <div class="qq-promo-ico" aria-hidden="true">🐧</div>
