@@ -1,4 +1,4 @@
-/* 星域共点 · 全服无限点击炫彩星球（v1.33.05）
+/* 星域共点 · 全服无限点击炫彩星球（v1.33.06）
  * 后端：api_boss_state / api_boss_click / api_boss_flag（Supabase，见 boss-v3.sql）
  * 玩法：每天 0 点换一颗炫彩星球，全服无限次点击，累计全服总点击数。
  * 防作弊：连续 30 秒「又快又规律」的连点判为连点器，当天禁止参与。
@@ -285,9 +285,10 @@
       '<div class="bc-stats">' +
       '<div><span>我的点击</span><b id="bcMine">0</b></div>' +
       '<div><span>我的排名</span><b id="bcRank">—</b></div>' +
+      '<div><span>今日奖励</span><b id="bcReward">0</b></div>' +
       '</div>' +
       '<div class="bc-board"><b>今日贡献榜</b><ol id="bcBoard"><li class="bc-empty">还没有人点，当第一个吧。</li></ol></div>' +
-      '<p class="bc-note" id="bcNote">每天 0 点刷新 · <b>不限次数、不用冷却</b> · 全服一起点亮这颗星球</p>' +
+      '<p class="bc-note" id="bcNote">每次点击 <b>120 星尘</b>，每天最多计 300 次；前三名再 ×2 / ×1.5 / ×1.2，次日打开自动进账</p>' +
       '</div>';
 
     scene = $('bcScene');
@@ -431,11 +432,20 @@
     }
   }
 
+  function rewardOf(mine, rk) {
+    const per = (st && st.per_click) || 120;
+    const cap = (st && st.cap) || 300;
+    if (banned) return 0;
+    const mult = rk === 1 ? 2 : rk === 2 ? 1.5 : rk === 3 ? 1.2 : 1;
+    return Math.round(Math.min(mine, cap) * per * mult);
+  }
+
   function paintNumbers(pop) {
     const t = $('bcTotal');
     const m = $('bcMine');
     const p = $('bcPlayers');
     const r = $('bcRank');
+    const w = $('bcReward');
     if (t) {
       t.textContent = fmt(shownTotal);
       if (pop && Date.now() - lastPop > 110) {
@@ -448,6 +458,7 @@
     if (m) m.textContent = fmt(shownMine);
     if (p) p.textContent = players + ' 人参与';
     if (r) r.textContent = rank > 0 ? '第 ' + rank + ' 名' : '—';
+    if (w) w.textContent = fmt(rewardOf(shownMine, rank));
   }
 
   function paintBoard() {
@@ -490,8 +501,8 @@
     if (hint) hint.textContent = banned ? '今天不能再点了' : '点它';
     if (note) {
       note.innerHTML = banned
-        ? '⚠️ <b>今天已被限制</b>：检测到连续 30 秒规律快速连点。明天 0 点解封。'
-        : '每天 0 点刷新 · <b>不限次数、不用冷却</b> · 全服一起点亮这颗星球';
+        ? '⚠️ <b>今天已被限制</b>：检测到连续 30 秒规律快速连点，当天不参与发奖。明天 0 点解封。'
+        : '每次点击 <b>120 星尘</b>，每天最多计 300 次；前三名再 ×2 / ×1.5 / ×1.2，次日打开自动进账';
     }
   }
 
