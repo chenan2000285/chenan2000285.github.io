@@ -221,6 +221,40 @@
   let tickAt = 0;
   const RESET_FLAG = 'aiweb.clicker.resetPending';
 
+  /* ===== 防串号：这个标签页只替「打开它时登录的那个账号」上传 =====
+     以前 token 存在 localStorage 里是全局共享的：开着旧号的标签页每 3 秒自动上传，
+     另一个标签登录新号后，旧标签会拿自己的内存档去写新号的云端，新号一拉档就
+     继承了旧号的星球进度（「新号登录却有 5 颗星，还顺带解锁第 6 颗」就是这么来的）。
+     现在每个标签记住自己的令牌，令牌变了就不许再传，并清空本机、刷新重载。 */
+  let bootTok = (() => {
+    try {
+      return localStorage.getItem(K.token) || '';
+    } catch (e) {
+      return '';
+    }
+  })();
+  let kicked = false;
+  function checkAccount() {
+    let t = '';
+    try {
+      t = localStorage.getItem(K.token) || '';
+    } catch (e) {}
+    if (t === bootTok) return false;
+    if (kicked) return true;
+    kicked = true;
+    // 这个标签已经不是当前账号了：内存里的进度不能留着，更不能上传
+    try {
+      if (window.DD && window.DD.clearAll) window.DD.clearAll();
+    } catch (e) {}
+    try {
+      location.reload();
+    } catch (e) {}
+    return true;
+  }
+  window.addEventListener('storage', e => {
+    if (e.key === K.token) checkAccount();
+  });
+
   // 本地重置过、云端还没清：这期间不许拿云端总分回来覆盖
   function resetPending() {
     try {
@@ -387,6 +421,8 @@
           return;
         }
         setTok(res.token);
+        bootTok = res.token; // 这个标签从现在起只替这个账号上传
+        kicked = false;
         setName(res.name);
         role = res.role || 'user';
         if ($('auPass')) $('auPass').value = '';
@@ -395,16 +431,37 @@
         updateGate(true);
 
         if (kind === 'reg') {
-          // 新账号：本机进度原样写进新号（这是需求里唯一允许把本机数据上传的入口）
-          syncLock = '';
-          const ok = await pushSave('reg-init');
-          status(
-            ok ? '云端 · 已把本机进度存进新号' : '已登录，但初始上传没成功，稍后会自动重试',
-            ok ? 'ok' : 'warn'
-          );
+          // 新账号：默认从零开始。本机还留着进度时问一句，只有玩家明确选「带进新号」
+          // 才上传，免得在旧号上玩出来的星球进度又被新号继承（之前就是这么串的）。
+          const st = S();
+          const hasLocal = !!(st && ((st.clicks || 0) > 0 || (st.world || 0) > 0 || (st.total || 0) > 0));
+          let carry = false;
+          if (hasLocal) {
+            carry = window.confirm(
+              '这台手机上还有一份进度。\n\n确定 = 把这份进度带进新账号\n取消 = 新账号从零开始（本机进度会被清空）'
+            );
+          }
+          if (carry) {
+            syncLock = '';
+            const ok = await pushSave('reg-init');
+            status(
+              ok ? '云端 · 已把本机进度存进新号' : '已登录，但初始上传没成功，稍后会自动重试',
+              ok ? 'ok' : 'warn'
+            );
+          } else {
+            if (window.DD && window.DD.clearAll) window.DD.clearAll();
+            try {
+              await clearCloud();
+            } catch (e) {}
+            syncLock = '';
+            await pushSave('reg-init');
+            status('云端 · 新账号从零开始', 'ok');
+          }
         } else {
           // 登录老账号：服务器存档整份替换本地，不是合并、不取最大值、不保留本机进度。
-          // 拉取失败时本机先不动，但上传锁保持关闭——绝不拿本机数据去覆盖服务器。
+          // 登录成功的第一时间就把本机清空：以前要等 pullSave 回来才覆盖，网络一慢
+          // 屏幕上还是上一个号的进度，玩家接着玩就把旧进度带进了新号。
+          if (window.DD && window.DD.clearAll) window.DD.clearAll();
           syncLock = 'need_pull';
           if (window.__syncLockUI) window.__syncLockUI();
           const got = await pullSave();
@@ -414,15 +471,18 @@
             if (got.had) {
               status('云端 · 已用服务器存档整份覆盖本机', 'ok');
             } else {
-              // 老账号但服务器上确实没有存档：先清空本机，再把这台手机的空档写上去，
-              // 避免离线玩出来的进度混进这个账号。
+              // 老账号但服务器上确实没有存档：本机前面已经清空，这里再把服务器上
+              // 可能残留的星球解锁数（planets）重置掉，然后写一份空档，从零开始。
               if (window.DD && window.DD.clearAll) window.DD.clearAll();
+              try {
+                await clearCloud();
+              } catch (e) {}
               await pushSave('login-init');
               status('云端 · 这个账号还没有存档，已从零开始', 'ok');
             }
           } else {
             status(
-              '存档读取失败，上传已暂停（不会覆盖服务器数据）。检查网络后点「立即上传」旁的重试',
+              '本机已清空；存档读取失败，上传已暂停（不会覆盖服务器数据）。检查网络后点「重新拉取」',
               'bad'
             );
           }
@@ -471,6 +531,8 @@
           await rpc('api_logout', { p_token: tok() });
         } catch (e) {}
         setTok('');
+        bootTok = '';
+        kicked = false;
         setName('');
         role = '';
         syncLock = '';
@@ -569,6 +631,8 @@
       if (!me.ok) {
         if (String(me.reason || '').indexOf('登录') >= 0) {
           setTok('');
+          bootTok = '';
+          kicked = false;
           showAuth();
           status('登录已过期，请重新登录', 'off');
           updateGate(false);
@@ -587,7 +651,15 @@
         syncLock = '';
         if (window.__syncLockUI) window.__syncLockUI();
         updateGate(true);
-        status(got.had ? '云端 · 已载入服务器存档' : '云端 · 这个账号还没有存档', 'ok');
+        if (!got.had) {
+          // 服务器上这个账号没有存档：本机绝不能留着上一个账号的进度
+          if (window.DD && window.DD.clearAll) window.DD.clearAll();
+          try {
+            await clearCloud();
+          } catch (e) {}
+          await pushSave('login-init');
+        }
+        status(got.had ? '云端 · 已载入服务器存档' : '云端 · 这个账号还没有存档，已从零开始', 'ok');
       } else {
         status(got.reason || '存档读取失败，上传已暂停以免覆盖云端', 'bad');
       }
@@ -658,6 +730,7 @@
 
   // 推：把当前账号的整份存档写回服务器
   async function pushSave(reason) {
+    if (checkAccount()) return false;
     const st = S();
     if (!st) return false;
     if (!ready()) {
@@ -706,6 +779,8 @@
       }
       if (res && res.reason === 'need_login') {
         setTok('');
+        bootTok = '';
+        kicked = false;
         showAuth();
         updateGate(false);
         status('请先登录再上传', 'off');
@@ -1317,6 +1392,7 @@
   let lastSentKey = ''; // 上次成功上传的存档内容；一模一样就不重复传，省流量也省服务器
 
   function tick() {
+    if (checkAccount()) return;
     const st = S();
     if (!st || !ready() || !tok() || !cloudOn || syncLock) return;
     const now = Date.now();
@@ -1336,6 +1412,7 @@
   }
 
   function flush() {
+    if (checkAccount()) return;
     const st = S();
     if (!st || !ready() || !tok() || !cloudOn || syncLock) return;
     try {
