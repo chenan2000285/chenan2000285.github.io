@@ -1417,10 +1417,11 @@
         rpc('api_auction_bid', { p_token: tok(), p_id: String(id), p_amount: Number(amount) || 0 }),
       claim: id => rpc('api_auction_claim', { p_token: tok(), p_id: String(id) })
     },
-    // 星域共讨：每天一只世界 BOSS，全服一起打（伤害由服务器按榜分算，前端改不了）
+    // 星域共点：每天一颗炫彩星球，全服无限点击累计（计数在服务器原子累加）
     boss: {
       state: () => rpc('api_boss_state', { p_token: tok() || null }),
-      hit: () => rpc('api_boss_hit', { p_token: tok() })
+      click: (n) => rpc('api_boss_click', { p_token: tok(), p_n: Math.max(1, Math.min(60, Number(n) || 1)) }),
+      flag: () => rpc('api_boss_flag', { p_token: tok() })
     },
     admin: () => loadAdmin(),
     feedback: () => openFeedback(true),
