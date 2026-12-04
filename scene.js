@@ -549,6 +549,17 @@
     this.r = 60;
     this.t = 0;
     this.last = 0;
+    // 画质自适应：默认最多 2 倍像素比，掉帧时自动往下调一档，先保流畅
+    this.dpr = 1;
+    this.dprCap = 2;
+    this._slowAcc = 0;
+    this._skyKey = '';
+    this._skyCv = null;
+    this._vigGrad = null;
+    this._vigW = 0;
+    this._vigH = 0;
+    this._ringGrad = null;
+    this._ringKey = '';
     this.running = false;
     this.raf = 0;
     this.texOff = 0;
@@ -596,7 +607,8 @@
 
   /* ---------- 布局 ---------- */
   PlanetScene.prototype.resize = function () {
-    var dpr = Math.min(global.devicePixelRatio || 1, 2);
+    var dpr = Math.min(global.devicePixelRatio || 1, this.dprCap || 2);
+    this.dpr = dpr;
     var rect = this.cv.getBoundingClientRect
       ? this.cv.getBoundingClientRect()
       : { width: 0, height: 0 };
@@ -610,6 +622,7 @@
     this.cx = w / 2;
     this.cy = h * 0.545;
     this.r = Math.min(w * 0.265, h * 0.285);
+    this._skyKey = ''; // 尺寸/像素比变了，缓存的背景要重画
     this.buildStars();
     this.buildClouds();
     this.buildPrecip();
@@ -905,6 +918,17 @@
     this.last = now;
     this.t += dt;
     if (this.w < 40) this.resize();
+    // 自适应画质：持续低于 ~38fps 就把画布像素比降一档，先保流畅。
+    // 只在主场景做，图鉴预览那种小画布不需要。
+    if (!this.preview) {
+      if (dt > 0.026) this._slowAcc += dt;
+      else this._slowAcc = Math.max(0, this._slowAcc - dt * 0.35);
+      if (this._slowAcc > 1.2 && this.dprCap > 1.15) {
+        this.dprCap = Math.max(1.1, this.dprCap - 0.35);
+        this._slowAcc = 0;
+        this.resize();
+      }
+    }
     try {
       this.update(dt);
       this.draw();
@@ -1108,28 +1132,8 @@
 
     ctx.clearRect(0, 0, w, h);
 
-    /* 天空 */
-    var sk = skyOf(pal, t.hour);
-    var g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, sk.top);
-    g.addColorStop(1, sk.bot);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-
-    /* 星云 */
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    var n1 = ctx.createRadialGradient(w * 0.16, h * 0.16, 0, w * 0.16, h * 0.16, w * 0.48);
-    n1.addColorStop(0, rgba(pal.accent, 0.16));
-    n1.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = n1;
-    ctx.fillRect(0, 0, w, h);
-    var n2 = ctx.createRadialGradient(w * 0.88, h * 0.1, 0, w * 0.88, h * 0.1, w * 0.36);
-    n2.addColorStop(0, rgba(pal.planet.light, 0.1));
-    n2.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = n2;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
+    /* 天空 + 星云：三块全屏渐变很贵，缓存成一张离屏图，每帧只 drawImage */
+    this.drawSky(pal);
 
     this.drawStars();
     this.drawCelestial();
@@ -1140,6 +1144,47 @@
     this.drawParticles();
     this.drawWeatherSky(cfg);
     this.drawVignette();
+  };
+
+  /* 静态背景层：渐变 + 星云一次性画进离屏画布。
+     天色按 1 分钟量化（一分钟内的渐变肉眼看不出差别），
+     所以一小时只重建 60 次，每帧省下三块全屏渐变的填充。 */
+  PlanetScene.prototype.drawSky = function (pal) {
+    var w = this.w,
+      h = this.h;
+    var hour = Math.max(0, Math.min(24, Math.round(this.time.hour * 60) / 60));
+    var sk = skyOf(pal, hour);
+    var key = this.world + '|' + w + 'x' + h + '|' + sk.top + '|' + sk.bot;
+    if (key !== this._skyKey || !this._skyCv) {
+      var cv = this._skyCv || (this._skyCv = document.createElement('canvas'));
+      if (cv.width !== this.cv.width || cv.height !== this.cv.height) {
+        cv.width = this.cv.width;
+        cv.height = this.cv.height;
+      }
+      var g2 = cv.getContext('2d');
+      g2.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      g2.clearRect(0, 0, w, h);
+      var g = g2.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, sk.top);
+      g.addColorStop(1, sk.bot);
+      g2.fillStyle = g;
+      g2.fillRect(0, 0, w, h);
+      g2.save();
+      g2.globalCompositeOperation = 'lighter';
+      var n1 = g2.createRadialGradient(w * 0.16, h * 0.16, 0, w * 0.16, h * 0.16, w * 0.48);
+      n1.addColorStop(0, rgba(pal.accent, 0.16));
+      n1.addColorStop(1, 'rgba(0,0,0,0)');
+      g2.fillStyle = n1;
+      g2.fillRect(0, 0, w, h);
+      var n2 = g2.createRadialGradient(w * 0.88, h * 0.1, 0, w * 0.88, h * 0.1, w * 0.36);
+      n2.addColorStop(0, rgba(pal.planet.light, 0.1));
+      n2.addColorStop(1, 'rgba(0,0,0,0)');
+      g2.fillStyle = n2;
+      g2.fillRect(0, 0, w, h);
+      g2.restore();
+      this._skyKey = key;
+    }
+    this.ctx.drawImage(this._skyCv, 0, 0, w, h);
   };
 
   PlanetScene.prototype.drawStars = function () {
@@ -1217,11 +1262,18 @@
     ctx.save();
     ctx.translate(this.cx, this.cy);
     ctx.rotate(tilt);
-    var grad = ctx.createLinearGradient(-r * 1.7, 0, r * 1.7, 0);
-    grad.addColorStop(0, rgba(pal.planet.dark, 0.05));
-    grad.addColorStop(0.3, pal.ring.color);
-    grad.addColorStop(0.62, rgba(pal.planet.light, 0.85));
-    grad.addColorStop(1, rgba(pal.planet.dark, 0.05));
+    // 环形星的渐变只随星球和大小变，缓存复用
+    var rk = this.world + '|' + r;
+    if (this._ringKey !== rk || !this._ringGrad) {
+      var grad = ctx.createLinearGradient(-r * 1.7, 0, r * 1.7, 0);
+      grad.addColorStop(0, rgba(pal.planet.dark, 0.05));
+      grad.addColorStop(0.3, pal.ring.color);
+      grad.addColorStop(0.62, rgba(pal.planet.light, 0.85));
+      grad.addColorStop(1, rgba(pal.planet.dark, 0.05));
+      this._ringGrad = grad;
+      this._ringKey = rk;
+    }
+    var grad = this._ringGrad;
 
     ctx.beginPath();
     if (front) ctx.ellipse(0, 0, r * 1.62, r * 0.4, 0, 0, Math.PI);
@@ -1795,17 +1847,23 @@
     var ctx = this.ctx,
       w = this.w,
       h = this.h;
-    var g = ctx.createRadialGradient(
-      w / 2,
-      h * 0.52,
-      Math.min(w, h) * 0.28,
-      w / 2,
-      h * 0.52,
-      Math.max(w, h) * 0.78
-    );
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(0,0,0,0.42)');
-    ctx.fillStyle = g;
+    // 暗角渐变只跟尺寸有关，缓存起来，别每帧重建
+    if (!this._vigGrad || this._vigW !== w || this._vigH !== h) {
+      var g = ctx.createRadialGradient(
+        w / 2,
+        h * 0.52,
+        Math.min(w, h) * 0.28,
+        w / 2,
+        h * 0.52,
+        Math.max(w, h) * 0.78
+      );
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,0.42)');
+      this._vigGrad = g;
+      this._vigW = w;
+      this._vigH = h;
+    }
+    ctx.fillStyle = this._vigGrad;
     ctx.fillRect(0, 0, w, h);
   };
 

@@ -1634,7 +1634,7 @@
   const buffCritAdd = () => (state.buff === 'crit' ? 0.2 : 0);
   const buffCritMul = () => (state.buff === 'crit' ? 2 / 3 : 1);
 
-  /* ---- 每日天象（v1.33.13）----
+  /* ---- 每日天象（v1.33.14）----
      规则：按本地日期定，同一天所有人看到的是同一个，第二天 0 点自动换。
      只做乘区，不改任何基础公式；每条天象的净收益都是正的，
      带代价的只在「点击 ↔ 挂机」之间二选一，不会让人今天不想玩。 */
@@ -3946,6 +3946,9 @@
   // render 每 100ms 跑一次：只有值真的变了才写 DOM，避免无谓的样式重算
   const textCache = new WeakMap();
   const htmlCache = new WeakMap();
+  let lastRenderAt = 0;
+  let lastSlowUi = 0;
+  let lastSlowList = 0;
   function setText(node, text) {
     if (!node || textCache.get(node) === text) return;
     textCache.set(node, text);
@@ -4161,7 +4164,9 @@
 
     checkRanks();
     checkAchs();
-    render();
+    // 连点时不必每一下都重排整页：画面反馈靠粒子/浮动数字，
+    // 数字由 100ms 心跳补齐，这里 60ms 内只渲染一次
+    if (performance.now() - lastRenderAt > 60) render();
   }
 
   el.stage.addEventListener('pointerdown', e => {
@@ -6236,21 +6241,30 @@
 
   /* v4.0.1：顶部数值变长（12.34万 / 999.9万亿）时自动缩一号字号，
      否则小屏上会被省略号截成「1.2…」，玩家看不出自己有多少星尘 */
+  // 文本没变就没必要量：以前每 100ms 都清一次字号再逐像素试，等于每秒几十次强制重排
+  const fitCache = new Map();
   function fitTopNum(node) {
     if (!node) return;
+    const txt = node.textContent;
+    if (fitCache.get(node) === txt) return;
+    fitCache.set(node, txt);
     node.style.fontSize = '';
     const cw = node.clientWidth;
     if (!cw) return;
-    if (node.scrollWidth <= cw) return;
+    let width = node.scrollWidth;
+    if (width <= cw) return;
     let fs = parseFloat(getComputedStyle(node).fontSize) || 20;
+    // 按比例一步逼近 + 最多两轮微调，量 2 次就够
     let guard = 0;
-    while (fs > 11 && node.scrollWidth > cw && guard++ < 20) {
-      fs -= 1;
+    while (width > cw && fs > 11 && guard++ < 6) {
+      fs = Math.max(11, Math.floor((fs * cw) / width) - 1);
       node.style.fontSize = fs + 'px';
+      width = node.scrollWidth;
     }
   }
 
   function render() {
+    lastRenderAt = performance.now();
     applyLocksOnce();
     syncDrones();
     renderCollapse();
@@ -6262,7 +6276,7 @@
     const ranks = world.ranks;
     const rep = totalRep();
 
-    el.dust.textContent = fmt(state.dust);
+    setText(el.dust, fmt(state.dust));
     fitTopNum(el.dust);
     const cpsNow = cps();
     setText(el.cps, cpsNow > 0 ? '+' + fmt(cpsNow) : '0');
@@ -6275,27 +6289,30 @@
     }
 
     // 星球条
-    el.worldEmoji.textContent = world.emoji;
-    el.worldName.textContent = world.name;
-    el.worldSub.textContent = isU2()
-      ? '第 ' +
-        (state.world + 1) +
-        ' 颗 · 已坍缩 ' +
-        u2Layer() +
-        ' 层 · 全产出 ×' +
-        u2Mul().toFixed(1)
-      : '第 ' +
-        (state.world + 1) +
-        ' 颗 · 星尘门槛 ' +
-        fmt(world.need0) +
-        ' 起 · 持有 ' +
-        fmt(rankDust());
-    el.worldPct.textContent = state.rank + '/' + ranks.length;
+    setText(el.worldEmoji, world.emoji);
+    setText(el.worldName, world.name);
+    setText(
+      el.worldSub,
+      isU2()
+        ? '第 ' +
+            (state.world + 1) +
+            ' 颗 · 已坍缩 ' +
+            u2Layer() +
+            ' 层 · 全产出 ×' +
+            u2Mul().toFixed(1)
+        : '第 ' +
+            (state.world + 1) +
+            ' 颗 · 星尘门槛 ' +
+            fmt(world.need0) +
+            ' 起 · 持有 ' +
+            fmt(rankDust())
+    );
+    setText(el.worldPct, state.rank + '/' + ranks.length);
 
     // 当前身份
     const cur = ranks[Math.min(state.rank, ranks.length - 1)];
-    el.rankIcon.textContent = cur.icon;
-    el.rankName.textContent = cur.name;
+    setText(el.rankIcon, cur.icon);
+    setText(el.rankName, cur.name);
 
     const next = ranks[state.rank];
     if (next) {
@@ -6341,12 +6358,16 @@
         if (next.pet) add(petTop() >= next.pet, '宠物', fmt(petTop()), fmt(next.pet));
         if (next.badge) add(badges() >= next.badge, '星章', badges(), next.badge);
       }
-      setHTML(
-        el.rankNext,
-        (state.rank === 0 ? '首个身份 ' : '下一站 ') + next.name + '：' + items.join(' · ')
-      );
+      // 这行字包含五六个实时数字，innerHTML 重建比较贵，0.4 秒刷一次足够看清
+      if (Date.now() - lastSlowUi > 400) {
+        lastSlowUi = Date.now();
+        setHTML(
+          el.rankNext,
+          (state.rank === 0 ? '首个身份 ' : '下一站 ') + next.name + '：' + items.join(' · ')
+        );
+      }
     } else {
-      setText(el.rankNext, state.worldDone ? '本星球身份已全满' : '…');
+      setHTML(el.rankNext, state.worldDone ? '本星球身份已全满' : '…');
     }
 
     const crit = critChance();
@@ -6409,23 +6430,27 @@
       setDisabled(row.btn, state.dust < cost);
     }
 
-    // 身份列表
-    rankRows.forEach((row, i) => {
-      const done = i < state.rank;
-      const now = i === state.rank;
-      row.li.classList.toggle('done', done);
-      row.li.classList.toggle('now', now);
-      let tag = done ? '已获得' : now ? '进行中' : '未达成';
-      if (now) {
-        const miss = rankMissing(i);
-        if (miss.length) tag = '还差 ' + miss.slice(0, 2).join(' · ') + (miss.length > 2 ? ' …' : '');
-      }
-      setText(row.badge, tag);
-    });
+    // 身份和成就列表：状态变得很慢，0.4 秒刷一次就够，别跟着数字 10Hz 反复重排
+    if (Date.now() - lastSlowList > 400) {
+      lastSlowList = Date.now();
+      // 身份列表
+      rankRows.forEach((row, i) => {
+        const done = i < state.rank;
+        const now = i === state.rank;
+        row.li.classList.toggle('done', done);
+        row.li.classList.toggle('now', now);
+        let tag = done ? '已获得' : now ? '进行中' : '未达成';
+        if (now) {
+          const miss = rankMissing(i);
+          if (miss.length) tag = '还差 ' + miss.slice(0, 2).join(' · ') + (miss.length > 2 ? ' …' : '');
+        }
+        setText(row.badge, tag);
+      });
 
-    // 成就
-    for (const row of achRows) row.li.classList.toggle('done', !!state.ach[achKey(row.a)]);
-    for (const row of gachRows) row.li.classList.toggle('done', !!state.ach[row.a.id]);
+      // 成就
+      for (const row of achRows) row.li.classList.toggle('done', !!state.ach[achKey(row.a)]);
+      for (const row of gachRows) row.li.classList.toggle('done', !!state.ach[row.a.id]);
+    }
 
     // 跃迁入口：只走主线星球，金曜星是卫星不进这里
     const nextWorld = WORLDS[state.world + 1];
@@ -6990,6 +7015,7 @@
   window.addEventListener('pagehide', save);
   // 转屏/改窗口大小后重排星系轨道，免得星球跑出地图
   window.addEventListener('resize', () => {
+    fitCache.clear(); // 宽度变了，顶部数字要重新量一次
     const v = document.getElementById('galaxyView');
     if (v && !v.classList.contains('hidden')) renderOrbits();
   });
@@ -7471,8 +7497,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.33.13';
+  const NOTICE_VER = '1.33.14';
   const NOTICE_HTML = [
+    '<h4>v' + NOTICE_VER + ' 更省电、更流畅</h4><ul><li>点星球的时候不再每一下都把整页重排一次：连点更跟手，手机也不容易发烫</li><li>顶部数字的字号只量一次就记住，之前每秒要重复排版几十次，小屏和低配机上最容易掉帧</li><li>星空背景和暗角缓存成一张图，每帧少画三块全屏渐变；真的掉帧时会自动把画布精度降一档，先保流畅</li><li>身份 / 成就这类慢变化的列表改成 0.4 秒刷一次，把省下的力气都留给点击和粒子效果</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星域共点奖励改版 · 星章商店 · 10 个特殊天赋</h4><ul><li>共点不再发星尘：<b>每天按名次发星章</b>，第 1 名 30、第 2 名 20、第 3 名 10；<b>前三名当天点击收益 +10%</b>，次日 0 点后第一次打开自动到账</li><li>新增 <b>🛒 星章商店</b>（星系总览里）：10 件<b>买断制永久加成</b>，不卖药水，价格按强度从 35 到 160 星章</li><li>天赋树新增 <b>10 个特殊天赋</b>，每个 100 星章：时空回响、暴击连锁、星尘银行、量子跃迁、命运骰子、共鸣永动、星章再生、宝箱磁铁、时间借贷、终焉凝视。<b>会员不送，只能自己攒</b></li><li>修了身份表的星章显示：需求后面直接标「当前 X」，进行中的身份会写清楚还差什么，不再出现「明明有星章却不升」的错觉</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星域共点：全服一起点炫彩星球</h4><ul><li>原来的 <b>⚔️ 星域共讨</b> 换成了 <b>🌌 星域共点</b>：不再打虫子，改成一起点一颗不断变色的炫彩星球，界面和连击音效都做成了炫彩风</li><li><b>不限次数、不用冷却</b>，想点多快就点多快；<b>全服总点击数</b>实时累计，每天 0 点清零重来</li><li>原来的击破星尘奖励随之取消——这是每天一起热闹一下的集体仪式；贡献榜还在，能看到今天谁点得最多</li><li>反连点器：<b>连续 30 秒又快又规律</b>的点击会被判成机器操作，当天不能再点；正常手点完全不受影响</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星域共讨：全服一起打 BOSS</h4><ul><li>星系总览（🌌）下面多了一个 <b>⚔️ 星域共讨</b>：每天 0 点刷新一只世界 BOSS，全服一起打，血条是共享的</li><li>每人<b>每天 8 次出击、间隔 45 秒</b>；伤害不是随便填的，服务器按你的榜分算（榜分越高打得越重），所以改动本地没用</li><li>打死后按贡献发星尘：<b>你自己榜分的 1%</b>，前三名 ×3 / ×2 / ×1.5，保底 5000。奖励走云端待发放，下次同步存档时自动进账，不会丢</li><li>没登录也能看血量和贡献榜，登录后才能出手；贡献榜是当天的全服排行</li><li>数值会随人数调：人少的时候血条推得慢，如果觉得太难打，群里说一声</li></ul>',
