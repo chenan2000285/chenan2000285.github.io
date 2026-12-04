@@ -1581,8 +1581,9 @@
       return false;
     if (r.cap && capitalTop() < r.cap) return false;
     if (r.pet && petTop() < r.pet) return false;
-    // v3：星章按星球独立库存，晋升只看当前这颗星球的库存，不能拿别颗星的凑。
-    if (r.badge && badgeStockOf(state.world) < r.badge) return false;
+    // v1.33.19：星章统一按「所有星球合计」判定，和天赋树 / 星章商店 / 祭坛同一个池子，
+    // 免得界面显示合计 20、身份却只按当前星球的 4 算。
+    if (r.badge && badgeStockTotal() < r.badge) return false;
     return true;
   }
 
@@ -1601,9 +1602,9 @@
     if (rn && state.reso < rn && state.resoBest < rn) out.push('共振 ' + rn + ' 层');
     if (r.cap && capitalTop() < r.cap) out.push('市值 ' + fmt(r.cap));
     if (r.pet && petTop() < r.pet) out.push('宠物战力 ' + fmt(r.pet));
-    // 星章：判定用「当前星球」的库存，所以提示也按当前星球算，两个数字对得上
-    if (r.badge && badgeStockOf(state.world) < r.badge)
-      out.push('星章 ' + r.badge + '（当前 ' + fmt(badgeStockOf(state.world)) + '）');
+    // 星章：和身份判定同一口径，按所有星球合计（花掉的是余额，合计就是可用数）
+    if (r.badge && badgeStockTotal() < r.badge)
+      out.push('星章 ' + r.badge + '（合计 ' + fmt(badgeStockTotal()) + '）');
     return out;
   }
 
@@ -1661,7 +1662,7 @@
   const buffCritAdd = () => (state.buff === 'crit' ? 0.2 : 0);
   const buffCritMul = () => (state.buff === 'crit' ? 2 / 3 : 1);
 
-  /* ---- 每日天象（v1.33.18）----
+  /* ---- 每日天象（v1.33.19）----
      规则：按本地日期定，同一天所有人看到的是同一个，第二天 0 点自动换。
      只做乘区，不改任何基础公式；每条天象的净收益都是正的，
      带代价的只在「点击 ↔ 挂机」之间二选一，不会让人今天不想玩。 */
@@ -4931,7 +4932,7 @@
         (W().resoNeed && W().resoNeed[i] ? ' · 共振 ' + W().resoNeed[i] + ' 层' : '') +
         (r.cap ? ' · 市值 ' + fmt(r.cap) : '') +
         (r.pet ? ' · 宠物 ' + fmt(r.pet) : '') +
-        (r.badge ? ' · 星章 ' + r.badge + '（当前 ' + fmt(badgeStockOf(state.world)) + '）' : '') +
+        (r.badge ? ' · 星章 ' + r.badge + '（合计 ' + fmt(badgeStockTotal()) + '）' : '') +
         '</div>' +
         '</div>' +
         '<span class="rank-badge">未达成</span>';
@@ -6269,7 +6270,8 @@
     setText(el.rep, fmt(rep));
     renderMech();
     if (el.badgeStock) {
-      setText(el.badgeStock, fmt(badgeStockOf(state.world)));
+      // 顶部星章显示合计：天赋 / 商店 / 祭坛 / 身份都按合计算，界面只留一个口径
+      setText(el.badgeStock, fmt(badgeStockTotal()));
       fitTopNum(el.badgeStock);
     }
 
@@ -6341,7 +6343,12 @@
         if (needReso > 0) add(resoNow >= needReso, '共振', Math.min(resoNow, needReso), needReso);
         if (next.cap) add(capitalTop() >= next.cap, '市值', fmt(capitalTop()), fmt(next.cap));
         if (next.pet) add(petTop() >= next.pet, '宠物', fmt(petTop()), fmt(next.pet));
-        if (next.badge) add(badges() >= next.badge, '星章', badges(), next.badge);
+        if (next.badge) {
+          // v1.33.19：这里原来取的是小游戏累计星章 state.mini.badges（这个字段现在根本没人写），
+          // 于是身份早够了、进度条还显示 ❌ 星章 0/…。改成和身份判定同一个口径：星章合计。
+          const bs = badgeStockTotal();
+          add(bs >= next.badge, '星章', fmt(bs), next.badge);
+        }
       }
       // 这行字包含五六个实时数字，innerHTML 重建比较贵，0.4 秒刷一次足够看清
       if (Date.now() - lastSlowUi > 400) {
@@ -7362,10 +7369,9 @@
     box.classList.toggle('hidden', !on);
     if (!on) return;
     const have = badgeStockOf(GOLD_KEY);
-    const cur = badgeStockOf(state.world);
     setText(
       el.goldTip,
-      '星章 ' + fmt(have) + '（当前星球 ' + fmt(cur) + '）· 总产量 ×' + goldProdMul().toFixed(2) +
+      '星章合计 ' + fmt(badgeStockTotal()) + '（含金曜星 ' + fmt(have) + '）· 总产量 ×' + goldProdMul().toFixed(2) +
       ' · 探索速度 ×' + goldExpMul().toFixed(2) +
       (goldPetOn() ? ' · 皮卡丘已就位' : '')
     );
@@ -7375,16 +7381,16 @@
     const b = gxEl('goldBody');
     if (!b) return;
     const have = badgeStockOf(GOLD_KEY);
-    const cur = badgeStockOf(state.world);
-    const total = have + cur;
+    // 升级从星章合计里扣，按钮的可用判定也必须是合计，否则别的星球有钱也点不动
+    const total = badgeStockTotal();
     const pet = goldPetOn();
     const prodLv = goldLv('prod');
     const expLv = goldLv('exp');
     const prodCost = goldCost('prod');
     const expCost = goldCost('exp');
     let html =
-      gxRow('金曜星星章', fmt(have) + ' 枚（卫星专属）') +
-      gxRow('当前星球星章', fmt(cur) + ' 枚（金曜星不够时自动补）') +
+      gxRow('金曜星星章', fmt(have) + ' 枚（卫星专属，算在合计里）') +
+      gxRow('星章合计（所有星球）', fmt(total) + ' 枚，升级直接从这里扣') +
       gxRow('总产量加成', '×' + goldProdMul().toFixed(2) + '（Lv.' + prodLv + '）') +
       gxRow('探索速度加成', '×' + goldExpMul().toFixed(2) + '（Lv.' + expLv + '）');
     html +=
@@ -7465,8 +7471,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.33.18';
+  const NOTICE_VER = '1.33.19';
   const NOTICE_HTML = [
+    '<h4>v' + NOTICE_VER + ' 星章全部按合计算 · 身份不再只认当前星球</h4><ul><li>修了「星球里明明有 20 枚星章，身份却只说有 4 枚」：身份判定和「下一站」进度条以前只看<b>当前这颗星球</b>的余量，进度条那处还错取成了小游戏星章，所以两个数字对不上</li><li>现在身份判定、「还差什么」提示、下一站进度条、顶部星章、天赋树、星章商店、金曜星祭坛全部按<b>所有星球合计</b>算；买东西也从合计里扣，先扣当前星球，不够自动用别的星球的零头</li><li>每颗星球自己的余额没变，星系总览里仍能看到每颗星的明细</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星章合起来花 · 日冕耀斑能放了 · 新星章图标</h4><ul><li>天赋树、星章商店、金曜星祭坛、星球药水商店现在都按<b>所有星球的星章合计</b>扣钱：以前各存各的、必须凑够某一颗星球，散着攒也买不了；天赋面板顶部直接显示「可用星章」</li><li>修了太阳的<b>日冕耀斑</b>充能满了却点不动的问题：按钮建出来的时机晚于事件绑定，点击没接上；同时把「充满」判定放宽 1 点，充满后不会再被小数差一点卡住</li><li>星章换新图标了：金色六边棱章 + 青色水晶核心 + 暖色光晕，顶部、天赋树、星章商店、小游戏面板统一换成这个</li></ul>',
     '<h4>v' + NOTICE_VER + ' 更省电、更流畅</h4><ul><li>点星球的时候不再每一下都把整页重排一次：连点更跟手，手机也不容易发烫</li><li>顶部数字的字号只量一次就记住，之前每秒要重复排版几十次，小屏和低配机上最容易掉帧</li><li>星空背景和暗角缓存成一张图，每帧少画三块全屏渐变；真的掉帧时会自动把画布精度降一档，先保流畅</li><li>身份 / 成就这类慢变化的列表改成 0.4 秒刷一次，把省下的力气都留给点击和粒子效果</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星域共点奖励改版 · 星章商店 · 10 个特殊天赋</h4><ul><li>共点不再发星尘：<b>每天按名次发星章</b>，第 1 名 30、第 2 名 20、第 3 名 10；<b>前三名当天点击收益 +10%</b>，次日 0 点后第一次打开自动到账</li><li>新增 <b>🛒 星章商店</b>（星系总览里）：10 件<b>买断制永久加成</b>，不卖药水，价格按强度从 35 到 160 星章</li><li>天赋树新增 <b>10 个特殊天赋</b>，每个 100 星章：时空回响、暴击连锁、星尘银行、量子跃迁、命运骰子、共鸣永动、星章再生、宝箱磁铁、时间借贷、终焉凝视。<b>会员不送，只能自己攒</b></li><li>修了身份表的星章显示：需求后面直接标「当前 X」，进行中的身份会写清楚还差什么，不再出现「明明有星章却不升」的错觉</li></ul>',
