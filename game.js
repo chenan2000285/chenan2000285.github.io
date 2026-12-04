@@ -1634,7 +1634,7 @@
   const buffCritAdd = () => (state.buff === 'crit' ? 0.2 : 0);
   const buffCritMul = () => (state.buff === 'crit' ? 2 / 3 : 1);
 
-  /* ---- 每日天象（v1.33.11）----
+  /* ---- 每日天象（v1.33.12）----
      规则：按本地日期定，同一天所有人看到的是同一个，第二天 0 点自动换。
      只做乘区，不改任何基础公式；每条天象的净收益都是正的，
      带代价的只在「点击 ↔ 挂机」之间二选一，不会让人今天不想玩。 */
@@ -1740,13 +1740,13 @@
     { id: 'm3', icon: '⏳', name: '时之沙漏', desc: '离线收益 +50%', cost: 50 },
     { id: 'm4', icon: '🔷', name: '暴击棱镜', desc: '暴击率 +5%', cost: 45 },
     { id: 'm5', icon: '📡', name: '共振增幅器', desc: '共振层数效果 +25%', cost: 55 },
-    { id: 'm6', icon: '🧲', name: '宝箱磁铁', desc: '宝箱间隔减半、停留时间 +50%', cost: 60 },
+    { id: 'm6', icon: '🧭', name: '宝箱罗盘', desc: '宝箱间隔减半、停留时间 +50%', cost: 60 },
     { id: 'm7', icon: '🔥', name: '星章熔炉', desc: '每次领到星章额外 +1', cost: 70 },
     { id: 'm8', icon: '🛗', name: '太空电梯', desc: '全产出 +20%', cost: 90 },
     { id: 'm9', icon: '💎', name: '时间晶体', desc: '离线上限 12 小时 → 24 小时', cost: 100 },
     { id: 'm10', icon: '🌌', name: '永恒核心', desc: '全产出 ×1.35（可与前面叠加）', cost: 160 }
   ];
-  const shopOn = id => !!(state.medalShop && state.medalShop[id]);
+  const shopOn = id => !!(state && state.medalShop && state.medalShop[id]);
   function shopProdMul() {
     return (shopOn('m1') ? 1.1 : 1) * (shopOn('m8') ? 1.2 : 1) * (shopOn('m10') ? 1.35 : 1);
   }
@@ -1772,7 +1772,7 @@
     { id: 'x9', icon: '⏱️', name: '时间借贷', desc: '离线收益上限 12h → 48h，离线效率 +25%', cost: 100 },
     { id: 'x10', icon: '👁️', name: '终焉凝视', desc: '全产出 ×1.20，且不再触发爆仓类风险事件', cost: 100 }
   ];
-  const spOn = id => !!(state.talTree && state.talTree[id]);
+  const spOn = id => !!(state && state.talTree && state.talTree[id]);
   const spCost = () => 100;
   const spProdMul = () => (spOn('x10') ? 1.2 : 1);
   const spOffCapMs = () => (spOn('x9') ? 48 * 3600 * 1000 : 0);
@@ -5304,9 +5304,8 @@
     state.dust = 0;
     loadPlanet(state.world); // 装回目标星球自己的进度（没有就是全新的）
     if (carried > 0) {
+      // 带过去的只是「手上的钱」，不算新收入，所以不进 total（不抬榜分和身份）
       state.dust += carried;
-      state.total = Math.max(num(state.total), carried);
-      if (state.pdata[state.world]) state.pdata[state.world].total = state.total;
     }
     clickStamps.length = 0;
     pendingGain = 0;
@@ -7192,10 +7191,12 @@
     const box = gxEl('talList');
     if (!box) return;
     const onN = TAL_NODES.filter(n => talOn(n.id)).length;
+    const onSp0 = SPECIAL_TALS.filter(n => spOn(n.id)).length;
     const tp = tpNow();
     let html =
       '<div class="tal-sum">' +
-      '<span>已解锁 <b>' + onN + '/' + TAL_NODES.length + '</b></span>' +
+      '<span>普通 <b>' + onN + '/' + TAL_NODES.length + '</b></span>' +
+      '<span>特殊 <b>' + onSp0 + '/' + SPECIAL_TALS.length + '</b></span>' +
       '<span>本星球星章 <b>' + fmt(badgeStockOf(state.world)) + '</b></span>' +
       '<span>天赋点 <b>' + fmt(tp) + '</b></span>' +
       '</div>' +
@@ -7470,9 +7471,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.33.11';
+  const NOTICE_VER = '1.33.12';
   const NOTICE_HTML = [
-    '<h4>v' + NOTICE_VER + ' 星域共点补上每日奖励</h4><ul><li>每次点击发 <b>120 星尘</b>，每天最多计 300 次（封顶 3.6 万）；点击本身还是<b>不限次数</b>，只是发奖按 300 次算</li><li>每天按点击贡献排名，<b>前三名额外 ×2 / ×1.5 / ×1.2</b>；次日 0 点后第一次打开面板自动结算</li><li>奖励走云端「待发放」，下次同步存档时自动进账，不会丢</li><li>被判定连续 30 秒规律连点的账号，当天不参与发奖（当天也不能再点）</li></ul>',
+    '<h4>v' + NOTICE_VER + ' 星域共点奖励改版 · 星章商店 · 10 个特殊天赋</h4><ul><li>共点不再发星尘：<b>每天按名次发星章</b>，第 1 名 30、第 2 名 20、第 3 名 10；<b>前三名当天点击收益 +10%</b>，次日 0 点后第一次打开自动到账</li><li>新增 <b>🛒 星章商店</b>（星系总览里）：10 件<b>买断制永久加成</b>，不卖药水，价格按强度从 35 到 160 星章</li><li>天赋树新增 <b>10 个特殊天赋</b>，每个 100 星章：时空回响、暴击连锁、星尘银行、量子跃迁、命运骰子、共鸣永动、星章再生、宝箱磁铁、时间借贷、终焉凝视。<b>会员不送，只能自己攒</b></li><li>修了身份表的星章显示：需求后面直接标「当前 X」，进行中的身份会写清楚还差什么，不再出现「明明有星章却不升」的错觉</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星域共点：全服一起点炫彩星球</h4><ul><li>原来的 <b>⚔️ 星域共讨</b> 换成了 <b>🌌 星域共点</b>：不再打虫子，改成一起点一颗不断变色的炫彩星球，界面和连击音效都做成了炫彩风</li><li><b>不限次数、不用冷却</b>，想点多快就点多快；<b>全服总点击数</b>实时累计，每天 0 点清零重来</li><li>原来的击破星尘奖励随之取消——这是每天一起热闹一下的集体仪式；贡献榜还在，能看到今天谁点得最多</li><li>反连点器：<b>连续 30 秒又快又规律</b>的点击会被判成机器操作，当天不能再点；正常手点完全不受影响</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星域共讨：全服一起打 BOSS</h4><ul><li>星系总览（🌌）下面多了一个 <b>⚔️ 星域共讨</b>：每天 0 点刷新一只世界 BOSS，全服一起打，血条是共享的</li><li>每人<b>每天 8 次出击、间隔 45 秒</b>；伤害不是随便填的，服务器按你的榜分算（榜分越高打得越重），所以改动本地没用</li><li>打死后按贡献发星尘：<b>你自己榜分的 1%</b>，前三名 ×3 / ×2 / ×1.5，保底 5000。奖励走云端待发放，下次同步存档时自动进账，不会丢</li><li>没登录也能看血量和贡献榜，登录后才能出手；贡献榜是当天的全服排行</li><li>数值会随人数调：人少的时候血条推得慢，如果觉得太难打，群里说一声</li></ul>',
     '<h4>v' + NOTICE_VER + ' 每天换一个天象</h4><ul><li>顶上多了一个<b>「🌠 今日天象」</b>：每天 0 点换一次，全服当天看到的是同一个，点开能看到今天是什么效果</li><li>现在有 10 种：星雨倾泻（点击 ×1.5）、静潮星海（自动 ×1.3）、双子星辉 / 晶簇盛放（全产出 ×1.12 / ×1.15）、裂空雷暴（暴击率 +12%）、长夜无光（离线 +25%），还有流火疾行、深空回响、星尘湍流、静默星域四种「偏科」的</li><li>10 天正好轮完一轮，不会连着两天一样；带 ×0.85 那种是当天的代价，<b>净收益都是正的</b>，不至于今天不想玩</li><li>天象只乘产出、点击、暴击率和离线收益，<b>不动存档、排行榜和已有身份</b>，谁也不会因为今天的天象吃亏</li><li>星系页（🌌）里也有一条横条显示今天的天象，点开是同一份说明</li></ul>',
