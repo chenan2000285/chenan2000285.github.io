@@ -285,10 +285,10 @@
       '<div class="bc-stats">' +
       '<div><span>我的点击</span><b id="bcMine">0</b></div>' +
       '<div><span>我的排名</span><b id="bcRank">—</b></div>' +
-      '<div><span>今日奖励</span><b id="bcReward">0</b></div>' +
+      '<div><span>预计星章</span><b id="bcReward">0</b></div>' +
       '</div>' +
       '<div class="bc-board"><b>今日贡献榜</b><ol id="bcBoard"><li class="bc-empty">还没有人点，当第一个吧。</li></ol></div>' +
-      '<p class="bc-note" id="bcNote">每次点击 <b>120 星尘</b>，每天最多计 300 次；前三名再 ×2 / ×1.5 / ×1.2，次日打开自动进账</p>' +
+      '<p class="bc-note" id="bcNote">不限次数随便点；每天结算前三名发<b>星章</b>：30 / 20 / 10，前三名当天点击收益 +10%</p>' +
       '</div>';
 
     scene = $('bcScene');
@@ -432,12 +432,11 @@
     }
   }
 
+  // 每天按名次发星章：第 1 名 30、第 2 名 20、第 3 名 10，前三名当天点击收益 +10%
+  const MEDAL_PRIZE = [30, 20, 10];
   function rewardOf(mine, rk) {
-    const per = (st && st.per_click) || 120;
-    const cap = (st && st.cap) || 300;
-    if (banned) return 0;
-    const mult = rk === 1 ? 2 : rk === 2 ? 1.5 : rk === 3 ? 1.2 : 1;
-    return Math.round(Math.min(mine, cap) * per * mult);
+    if (banned || !(rk >= 1 && rk <= 3)) return 0;
+    return MEDAL_PRIZE[rk - 1];
   }
 
   function paintNumbers(pop) {
@@ -458,7 +457,7 @@
     if (m) m.textContent = fmt(shownMine);
     if (p) p.textContent = players + ' 人参与';
     if (r) r.textContent = rank > 0 ? '第 ' + rank + ' 名' : '—';
-    if (w) w.textContent = fmt(rewardOf(shownMine, rank));
+    if (w) w.textContent = rewardOf(shownMine, rank) > 0 ? '⭐ ' + rewardOf(shownMine, rank) : '—';
   }
 
   function paintBoard() {
@@ -502,7 +501,7 @@
     if (note) {
       note.innerHTML = banned
         ? '⚠️ <b>今天已被限制</b>：检测到连续 30 秒规律快速连点，当天不参与发奖。明天 0 点解封。'
-        : '每次点击 <b>120 星尘</b>，每天最多计 300 次；前三名再 ×2 / ×1.5 / ×1.2，次日打开自动进账';
+        : '不限次数随便点；每天结算前三名发<b>星章</b>：30 / 20 / 10，前三名当天点击收益 +10%';
     }
   }
 

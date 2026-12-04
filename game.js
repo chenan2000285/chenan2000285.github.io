@@ -1256,8 +1256,14 @@
     badgeStock: {},
     // 天赋点：全局资源，签到、奖励发放。
     tp: 0,
-    // 天赋树已解锁节点 { 节点id: true }。
+    // 天赋树已解锁节点 { 节点id: true }（含 10 个特殊天赋 x1~x10）。
     talTree: {},
+    // 星章商店已买断的道具 { 道具id: true }
+    medalShop: {},
+    // 星域共点前三名的当天点击 +10% 生效日期（YYYY-M-D）
+    bcBuff: '',
+    // 特殊天赋的每日结算日期
+    spDay: '',
     // VIP 到期时间戳（毫秒），0 = 不是 VIP。
     vip: 0,
     // VIP 每日 30 星章的上次发放日期。
@@ -1427,7 +1433,9 @@
   };
   const badgeStockAdd = (wi, n) => {
     const k = String(wi);
-    const v = badgeStockOf(wi) + Math.max(0, Math.floor(num(n)));
+    const add = Math.max(0, Math.floor(num(n)));
+    // 星章熔炉（商店 m7）：每笔入账额外 +1
+    const v = badgeStockOf(wi) + (add > 0 ? add + shopBadgeBonus() : 0);
     state.badgeStock[k] = v;
     return v;
   };
@@ -1551,6 +1559,27 @@
     return true;
   }
 
+  // 身份「还差什么」：把未满足的条件列出来，免得玩家看到星章够了却不动，以为身份表坏了。
+  function rankMissing(i) {
+    const r = W().ranks[i];
+    if (!r) return [];
+    const out = [];
+    if (isU2()) {
+      if (u2Layer() < i + 1) out.push('坍缩 ' + (i + 1) + ' 层');
+      return out;
+    }
+    if (rankDust() < r.dust) out.push('星尘 ' + fmt(r.dust));
+    if (totalRep() < r.rep) out.push('声望 ' + fmt(r.rep));
+    const rn = (W().resoNeed || [])[i] || 0;
+    if (rn && state.reso < rn && state.resoBest < rn) out.push('共振 ' + rn + ' 层');
+    if (r.cap && capitalTop() < r.cap) out.push('市值 ' + fmt(r.cap));
+    if (r.pet && petTop() < r.pet) out.push('宠物战力 ' + fmt(r.pet));
+    // 星章：判定用「当前星球」的库存，所以提示也按当前星球算，两个数字对得上
+    if (r.badge && badgeStockOf(state.world) < r.badge)
+      out.push('星章 ' + r.badge + '（当前 ' + fmt(badgeStockOf(state.world)) + '）');
+    return out;
+  }
+
   function sumUp(kind) {
     let s = 0;
     const list = W().upgrades;
@@ -1565,7 +1594,7 @@
   // 基础天赋 4：共振产出 ×5
   const resoMult = () =>
     1 + RESO_STEP * Math.min(state.reso, RESO_MAX) * (talOn('b4') ? 1.5 : 1) *
-      (1 + satBest('reso')) * (talOn('d4') ? 1.6 : 1);
+      (1 + satBest('reso')) * (talOn('d4') ? 1.6 : 1) * shopResoMul();
 
   /* ---- 点击玩法：每星球开局三选一的流派 ---- */
   // 全都只改「乘区」，不改基础公式，所以任何一颗星球都能直接生效。
@@ -1605,7 +1634,7 @@
   const buffCritAdd = () => (state.buff === 'crit' ? 0.2 : 0);
   const buffCritMul = () => (state.buff === 'crit' ? 2 / 3 : 1);
 
-  /* ---- 每日天象（v1.33.06）----
+  /* ---- 每日天象（v1.33.11）----
      规则：按本地日期定，同一天所有人看到的是同一个，第二天 0 点自动换。
      只做乘区，不改任何基础公式；每条天象的净收益都是正的，
      带代价的只在「点击 ↔ 挂机」之间二选一，不会让人今天不想玩。 */
@@ -1672,7 +1701,7 @@
     extMul('click') *
     skyMul('click');
   const cpsClickPower = () => cps() * CLICK_CPS * buffClick();
-  const clickPower = () => baseClickPower() + cpsClickPower();
+  const clickPower = () => (baseClickPower() + cpsClickPower()) * bcClickMul() * shopClickMul();
 
   /* ---- 第二宇宙：法则 / 殖民 / 宇宙天赋 ----
      全部只做乘区，不改基础公式；第一宇宙 lawOf() 返回空，所有倍率都是 1。 */
@@ -1702,6 +1731,117 @@
   const talNode = id => TAL_NODES.find(n => n.id === id) || null;
   const talBaseMul = () =>
     (talOn('b1') ? 1.15 : 1) * (talOn('b2') ? 1.4 : 1) * (talOn('d1') ? 1.2 : 1);
+
+  /* ---- v1.34 星章商店：买断制永久加成，价格按强度分档 ----
+     全部只做乘区/加法，不改基础公式；没买时所有返回都是中性值。 */
+  const MEDAL_SHOP = [
+    { id: 'm1', icon: '💗', name: '星尘之心', desc: '全产出 +10%', cost: 40 },
+    { id: 'm2', icon: '⚙️', name: '点击引擎', desc: '点击收益 +25%', cost: 35 },
+    { id: 'm3', icon: '⏳', name: '时之沙漏', desc: '离线收益 +50%', cost: 50 },
+    { id: 'm4', icon: '🔷', name: '暴击棱镜', desc: '暴击率 +5%', cost: 45 },
+    { id: 'm5', icon: '📡', name: '共振增幅器', desc: '共振层数效果 +25%', cost: 55 },
+    { id: 'm6', icon: '🧲', name: '宝箱磁铁', desc: '宝箱间隔减半、停留时间 +50%', cost: 60 },
+    { id: 'm7', icon: '🔥', name: '星章熔炉', desc: '每次领到星章额外 +1', cost: 70 },
+    { id: 'm8', icon: '🛗', name: '太空电梯', desc: '全产出 +20%', cost: 90 },
+    { id: 'm9', icon: '💎', name: '时间晶体', desc: '离线上限 12 小时 → 24 小时', cost: 100 },
+    { id: 'm10', icon: '🌌', name: '永恒核心', desc: '全产出 ×1.35（可与前面叠加）', cost: 160 }
+  ];
+  const shopOn = id => !!(state.medalShop && state.medalShop[id]);
+  function shopProdMul() {
+    return (shopOn('m1') ? 1.1 : 1) * (shopOn('m8') ? 1.2 : 1) * (shopOn('m10') ? 1.35 : 1);
+  }
+  const shopClickMul = () => (shopOn('m2') ? 1.25 : 1);
+  const shopOffMul = () => (shopOn('m3') ? 1.5 : 1);
+  const shopCritAdd = () => (shopOn('m4') ? 0.05 : 0);
+  const shopResoMul = () => (shopOn('m5') ? 1.25 : 1);
+  const shopChestOn = () => shopOn('m6');
+  const shopBadgeBonus = () => (shopOn('m7') ? 1 : 0);
+  const shopOffCapMs = () => OFFLINE_CAP_MS + (shopOn('m9') ? 12 * 3600 * 1000 : 0);
+
+  /* ---- v1.34 特殊天赋：每个 100 星章，会员的「解锁全部天赋」不包含这 10 个 ----
+     全部是机制型效果，不是单纯加数字。 */
+  const SPECIAL_TALS = [
+    { id: 'x1', icon: '⏳', name: '时空回响', desc: '每 10 秒自动免费点一下星球（按当前点击力）', cost: 100 },
+    { id: 'x2', icon: '🌀', name: '暴击连锁', desc: '暴击后有 30% 概率再爆一次', cost: 100 },
+    { id: 'x3', icon: '🏦', name: '星尘银行', desc: '每秒额外获得「手头星尘 ×0.2%」的利息', cost: 100 },
+    { id: 'x4', icon: '🚀', name: '量子跃迁', desc: '跃迁到新星球时保留 30% 星尘', cost: 100 },
+    { id: 'x5', icon: '🎲', name: '命运骰子', desc: '买升级有 10% 概率完全免费', cost: 100 },
+    { id: 'x6', icon: '♾️', name: '共鸣永动', desc: '共振层数不再随时间衰减', cost: 100 },
+    { id: 'x7', icon: '🌱', name: '星章再生', desc: '每天首次进入自动 +5 星章', cost: 100 },
+    { id: 'x8', icon: '🧲', name: '宝箱磁铁', desc: '宝箱出现间隔减半、停留时间 +50%', cost: 100 },
+    { id: 'x9', icon: '⏱️', name: '时间借贷', desc: '离线收益上限 12h → 48h，离线效率 +25%', cost: 100 },
+    { id: 'x10', icon: '👁️', name: '终焉凝视', desc: '全产出 ×1.20，且不再触发爆仓类风险事件', cost: 100 }
+  ];
+  const spOn = id => !!(state.talTree && state.talTree[id]);
+  const spCost = () => 100;
+  const spProdMul = () => (spOn('x10') ? 1.2 : 1);
+  const spOffCapMs = () => (spOn('x9') ? 48 * 3600 * 1000 : 0);
+  const spOffRate = () => (spOn('x9') ? 1.25 : 1);
+  const bcBuffOn = () => {
+    const d = state.bcBuff;
+    if (typeof d !== 'string' || !d) return false;
+    // 本地日期串是 2026-12-4，服务器给的是 2026-12-04，统一按数字比
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(d);
+    if (!m) return false;
+    const x = new Date();
+    return (
+      Number(m[1]) === x.getFullYear() &&
+      Number(m[2]) === x.getMonth() + 1 &&
+      Number(m[3]) === x.getDate()
+    );
+  };
+  // 星域共点前三名的当天点击 +10%
+  const bcClickMul = () => (bcBuffOn() ? 1.1 : 1);
+
+  // 特殊天赋购买：不参与 VIP 全解锁，也不走普通天赋扣费规则
+  function buySpecialTal(id, wi) {
+    const n = SPECIAL_TALS.find(x => x.id === id);
+    if (!n || spOn(id)) return false;
+    let w = Number(wi);
+    if (!Number.isInteger(w)) {
+      w = state.world;
+      if (badgeStockOf(w) < n.cost) {
+        let best = state.world, bestN = badgeStockOf(state.world);
+        for (let i = 0; i <= mainTop(); i++) {
+          const b = badgeStockOf(i);
+          if (b > bestN) { bestN = b; best = i; }
+        }
+        if (bestN >= n.cost) w = best;
+      }
+    }
+    if (!badgeStockSpend(w, n.cost)) {
+      toast('星章不够（需要 ' + n.cost + ' 枚）', 2200);
+      return false;
+    }
+    state.talTree[id] = true;
+    save(); render();
+    return true;
+  }
+
+  function buyShopItem(id, wi) {
+    const n = MEDAL_SHOP.find(x => x.id === id);
+    if (!n || shopOn(id)) return false;
+    let w = Number(wi);
+    if (!Number.isInteger(w)) {
+      w = state.world;
+      if (badgeStockOf(w) < n.cost) {
+        let best = state.world, bestN = badgeStockOf(state.world);
+        for (let i = 0; i <= mainTop(); i++) {
+          const b = badgeStockOf(i);
+          if (b > bestN) { bestN = b; best = i; }
+        }
+        if (bestN >= n.cost) w = best;
+      }
+    }
+    if (!badgeStockSpend(w, n.cost)) {
+      toast('星章不够（需要 ' + n.cost + ' 枚）', 2200);
+      return false;
+    }
+    if (!state.medalShop || typeof state.medalShop !== 'object') state.medalShop = {};
+    state.medalShop[id] = true;
+    save(); render();
+    return true;
+  }
   function unlockTalent(id, wi) {
     const n = talNode(id);
     if (!n || talOn(id)) return false;
@@ -1834,6 +1974,28 @@
       2600
     );
   }
+  // 特殊天赋的每日结算：星章再生 +5、星尘银行 2% 利息
+  function spDaily() {
+    const today = dayStr();
+    if (state.spDay === today) return;
+    state.spDay = today;
+    const msg = [];
+    if (spOn('x7')) { badgeStockAdd(state.world, 5); msg.push('星章 +5'); }
+    if (spOn('x3')) {
+      const it = Math.floor((Number(state.dust) || 0) * 0.02);
+      if (it > 0) {
+        state.dust += it;
+        state.total += it;
+        if (state.pdata[state.world]) state.pdata[state.world].total = state.total;
+        msg.push('利息 +' + fmt(it));
+      }
+    }
+    if (msg.length) {
+      save();
+      toast('🌱 特殊天赋结算：' + msg.join(' · '), 2600);
+    }
+  }
+
   // VIP 会员签到：每天一次手动领取，和自动发放的每日星章分开
   function vipSignDone() {
     return !!(isVip() && state.vipSignDay === dayStr());
@@ -2598,7 +2760,9 @@
     goldSatMul() *
     goldProdMul() *
     extMul('cps') *
-    skyMul('cps');
+    skyMul('cps') *
+    shopProdMul() *
+    spProdMul();
 
   // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
   // 放在 cps() 的乘区末尾，和法则/天赋叠加，不会破坏第一宇宙任何公式。
@@ -2861,7 +3025,7 @@
 
   const critMulti = () => CRIT_MULTI * (talOn('s1') ? 3 : 1) * (talOn('d3') ? 1.5 : 1);
   const critChance = () => {
-    let c = sumUp('crit') + buffCritAdd() + satBest('crit') + skyAdd('crit');
+    let c = sumUp('crit') + buffCritAdd() + shopCritAdd() + satBest('crit') + skyAdd('crit');
     if (talOn('s1')) c *= 2; // 暴击率 +100%
     return Math.min(talOn('s1') ? 0.7 : CRIT_CAP, c);
   };
@@ -3377,6 +3541,9 @@
     // 不显式读就会每次刷新都退回默认值）。老存档没有这些字段时给默认值。
     state.badgeStock = (d.badgeStock && typeof d.badgeStock === 'object') ? Object.assign({}, d.badgeStock) : {};
     state.talTree = (d.talTree && typeof d.talTree === 'object') ? Object.assign({}, d.talTree) : {};
+    state.medalShop = (d.medalShop && typeof d.medalShop === 'object') ? Object.assign({}, d.medalShop) : {};
+    state.bcBuff = typeof d.bcBuff === 'string' ? d.bcBuff : '';
+    state.spDay = typeof d.spDay === 'string' ? d.spDay : '';
     state.tp = Math.max(0, Math.floor(num(d.tp)));
     state.vip = num(d.vip);
     state.vipDay = typeof d.vipDay === 'string' ? d.vipDay : '';
@@ -3463,9 +3630,11 @@
         state.resoLastAt = Date.now();
       }
       const idleRate = Math.min(1, 0.75 + state.idle.core * 0.01);
+      const offCap = Math.max(OFFLINE_CAP_MS, shopOffCapMs(), spOffCapMs());
       const gain =
-        ((cps() * Math.min(away, OFFLINE_CAP_MS)) / 1000) * idleRate * talentOfflineMul() *
-        (talOn('b3') ? 5 : 1) * (talOn('d5') ? 2 : 1) * (1 + satBest('offline')) * skyMul('offline');
+        ((cps() * Math.min(away, offCap)) / 1000) * idleRate * talentOfflineMul() *
+        (talOn('b3') ? 5 : 1) * (talOn('d5') ? 2 : 1) * (1 + satBest('offline')) * skyMul('offline') *
+        shopOffMul() * spOffRate();
       if (away > 60000 && gain >= 1) {
         state.dust += gain;
         state.total += gain;
@@ -3895,9 +4064,15 @@
       }
     }
     let crit = false;
+    let critChain = false;
     if (!isU2() && Math.random() < critChance()) {
       gain *= critMulti() * buffCritMul();
       crit = true;
+      // 特殊天赋「暴击连锁」：暴击后再有 30% 概率连爆一次
+      if (spOn('x2') && Math.random() < 0.3) {
+        gain *= critMulti() * buffCritMul();
+        critChain = true;
+      }
     }
 
     // 永恒回响：满层时这一击引爆，回响倍率叠在点击收益上
@@ -4304,7 +4479,7 @@
     node.style.left = Math.round(x) + 'px';
     node.style.top = Math.round(y) + 'px';
     const life = node.querySelector('s');
-    if (life) life.style.animationDuration = CHEST_LIFE + 'ms';
+    if (life) life.style.animationDuration = chestLifeMs() + 'ms';
     node.addEventListener('pointerdown', e => e.stopPropagation());
     node.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -4313,7 +4488,7 @@
     el.chestLayer.appendChild(node);
     chestNode = node;
     chestPos = { x: x, y: y };
-    chestUntil = now + CHEST_LIFE;
+    chestUntil = now + chestLifeMs();
     toast('🎁 ' + c.name + '出现了，9 秒内点它', 2200);
     try {
       if (window.DDFX) DDFX.sfx.world();
@@ -4374,6 +4549,14 @@
     }
   }
 
+  // 宝箱磁铁：商店 m6 与特殊天赋 x8 都生效（效果不叠加，只算一次）
+  function chestGapMul() {
+    return shopChestOn() || spOn('x8') ? 0.5 : 1;
+  }
+  function chestLifeMs() {
+    return shopChestOn() || spOn('x8') ? Math.round(CHEST_LIFE * 1.5) : CHEST_LIFE;
+  }
+
   function chestTick(now) {
     if (!chestNextAt) chestNextAt = now + 40000; // 进游戏先等 40 秒
     if (chestNode) {
@@ -4382,13 +4565,13 @@
         const gy = chestPos.y;
         removeChestNode();
         spawnFloatAt('⏳ 宝箱溜走了', false, gx, gy);
-        chestNextAt = now + CHEST_GAP_MIN + Math.random() * (CHEST_GAP_MAX - CHEST_GAP_MIN);
+        chestNextAt = now + (CHEST_GAP_MIN + Math.random() * (CHEST_GAP_MAX - CHEST_GAP_MIN)) * chestGapMul();
       }
       return;
     }
     if (now >= chestNextAt) {
       spawnChest(now);
-      chestNextAt = now + CHEST_GAP_MIN + Math.random() * (CHEST_GAP_MAX - CHEST_GAP_MIN);
+      chestNextAt = now + (CHEST_GAP_MIN + Math.random() * (CHEST_GAP_MAX - CHEST_GAP_MIN)) * chestGapMul();
     }
   }
 
@@ -4758,7 +4941,7 @@
         (W().resoNeed && W().resoNeed[i] ? ' · 共振 ' + W().resoNeed[i] + ' 层' : '') +
         (r.cap ? ' · 市值 ' + fmt(r.cap) : '') +
         (r.pet ? ' · 宠物 ' + fmt(r.pet) : '') +
-        (r.badge ? ' · 星章 ' + r.badge : '') +
+        (r.badge ? ' · 星章 ' + r.badge + '（当前 ' + fmt(badgeStockOf(state.world)) + '）' : '') +
         '</div>' +
         '</div>' +
         '<span class="rank-badge">未达成</span>';
@@ -4994,12 +5177,15 @@
     const level = state.levels[u.id] || 0;
     if (level >= u.max) return;
     const cost = costOf(u, level);
-    if (state.dust < cost) {
+    // 特殊天赋「命运骰子」：10% 概率免单
+    const freeRoll = spOn('x5') && Math.random() < 0.1;
+    if (!freeRoll && state.dust < cost) {
       toast('星尘还不够，再攒一下', 1200);
       return;
     }
 
-    state.dust -= cost;
+    if (freeRoll) toast('🎲 命运骰子：这次升级免单！', 2200);
+    else state.dust -= cost;
     state.levels[u.id] = level + 1;
     try {
       if (window.DDFX) DDFX.sfx.buy();
@@ -5113,8 +5299,15 @@
     state.world += 1;
     // maxWorld 只记主线星球（金曜星是卫星，没有序号）
     if (state.world <= MAIN_LAST) state.maxWorld = Math.max(num(state.maxWorld), state.world);
+    // 特殊天赋「量子跃迁」：跃迁时保留 30% 星尘带过去
+    const carried = spOn('x4') ? (Number(state.dust) || 0) * 0.3 : 0;
     state.dust = 0;
     loadPlanet(state.world); // 装回目标星球自己的进度（没有就是全新的）
+    if (carried > 0) {
+      state.dust += carried;
+      state.total = Math.max(num(state.total), carried);
+      if (state.pdata[state.world]) state.pdata[state.world].total = state.total;
+    }
     clickStamps.length = 0;
     pendingGain = 0;
     comboBreak();
@@ -5619,6 +5812,7 @@
   }
 
   function resoTick() {
+    if (spOn('x6')) return; // 共鸣永动：层数不再随时间衰减
     if (state.reso <= 0) return;
     if (Date.now() - (state.resoLastAt || 0) < RESO_DECAY_MS) return;
     state.reso -= 1;
@@ -6222,7 +6416,12 @@
       const now = i === state.rank;
       row.li.classList.toggle('done', done);
       row.li.classList.toggle('now', now);
-      setText(row.badge, done ? '已获得' : now ? '进行中' : '未达成');
+      let tag = done ? '已获得' : now ? '进行中' : '未达成';
+      if (now) {
+        const miss = rankMissing(i);
+        if (miss.length) tag = '还差 ' + miss.slice(0, 2).join(' · ') + (miss.length > 2 ? ' …' : '');
+      }
+      setText(row.badge, tag);
     });
 
     // 成就
@@ -6621,6 +6820,7 @@
   try {
     bindGalaxy();
     vipDaily();
+    spDaily();
     showGalaxy();
     setTimeout(maybeShowNotice, 1200);
   } catch (e) {}
@@ -6657,6 +6857,8 @@
   // 看起来就像「明明够了却不识别」。这里每 0.4 秒补一次，任何路径都不会漏。
   let checkAt = 0;
   let snapAt = 0;
+  let echoAt = 0; // 特殊天赋「时空回响」的下一次自动点击
+  let dailyAt = 0;
   function settleChecks() {
     checkRanks();
     checkAchs();
@@ -6732,10 +6934,28 @@
       stormTick(nowMs);
       chestTick(nowMs);
     }
+    // 特殊天赋「时空回响」：每 10 秒自动免费点一下（按当前点击力）
+    if (spOn('x1')) {
+      if (!echoAt) echoAt = nowMs + 10000;
+      if (nowMs >= echoAt) {
+        echoAt = nowMs + 10000;
+        const g = clickPower();
+        if (g > 0) {
+          state.dust += g;
+          state.total += g;
+          pendingGain += g;
+        }
+      }
+    }
     markBests();
     render();
 
     const tNow = performance.now();
+    // 跨天兜底：特殊天赋的每日结算（页面开着过 0 点也能触发）
+    if (tNow - dailyAt > 60000) {
+      dailyAt = tNow;
+      spDaily();
+    }
     // 当前星球的累计/钱包每秒写回自己的快照：
     // 星系页、排行页、导出上传都读 pdata，只在 save() 时刷会出现
     // 「本星球累计已经几万亿，外面还是几分钟前的数」这种对不上的情况。
@@ -6941,6 +7161,33 @@
   function openGxModal(id) { const m = gxEl(id); if (m) m.classList.remove('hidden'); }
   function closeGxModal(id) { const m = gxEl(id); if (m) m.classList.add('hidden'); }
 
+  function renderShopModal() {
+    const box = gxEl('shopList');
+    if (!box) return;
+    const owned = MEDAL_SHOP.filter(n => shopOn(n.id)).length;
+    let html =
+      '<div class="tal-sum">' +
+      '<span>已拥有 <b>' + owned + '/' + MEDAL_SHOP.length + '</b></span>' +
+      '<span>本星球星章 <b>' + fmt(badgeStockOf(state.world)) + '</b></span>' +
+      '<span>星章合计 <b>' + fmt(badgeStockTotal()) + '</b></span>' +
+      '</div>' +
+      '<p class="gx-tip">全部是<b>买断制永久加成</b>，不卖药水；价格按强度从小到大排。买的时候自动从星章够的那颗星球扣。</p>';
+    MEDAL_SHOP.forEach(n => {
+      const on = shopOn(n.id);
+      html +=
+        '<div class="tal-node shop' + (on ? ' on' : '') + '">' +
+        '<span class="tal-ico">' + n.icon + '</span>' +
+        '<div class="tal-body">' +
+        '<span class="tal-name">' + n.name + '</span>' +
+        '<span class="tal-desc">' + n.desc + '</span>' +
+        '<span class="tal-cost">' + (on ? '已拥有 · 永久生效' : '星章 ' + n.cost) + '</span>' +
+        '</div>' +
+        (on ? '' : '<button type="button" data-shop="' + n.id + '">💠 ' + n.cost + '</button>') +
+        '</div>';
+    });
+    box.innerHTML = html;
+  }
+
   function renderTalentModal() {
     const box = gxEl('talList');
     if (!box) return;
@@ -6975,6 +7222,23 @@
           (on ? '' : '<button type="button" data-unlock="' + n.id + '">⭐ ' + n.badge + '</button>') +
           '</div>';
       });
+    });
+    // 特殊天赋：每个 100 星章，VIP 的「全部解锁」不包含它们
+    const onSp = SPECIAL_TALS.filter(n => spOn(n.id)).length;
+    html += '<div class="tal-group">🌀 特殊天赋 <em>(' + onSp + '/' + SPECIAL_TALS.length + ')</em></div>';
+    html += '<p class="gx-tip">每个 100 星章。会员的「解锁全部天赋」不包含这 10 个，只能自己攒星章买。效果全部是机制型的。</p>';
+    SPECIAL_TALS.forEach(n => {
+      const on = spOn(n.id);
+      html +=
+        '<div class="tal-node sp' + (on ? ' on' : '') + '">' +
+        '<span class="tal-ico">' + n.icon + '</span>' +
+        '<div class="tal-body">' +
+        '<span class="tal-name">' + n.name + '</span>' +
+        '<span class="tal-desc">' + n.desc + '</span>' +
+        '<span class="tal-cost">' + (on ? '已解锁 · 永久生效' : '星章 ' + n.cost + ' · 永久生效') + '</span>' +
+        '</div>' +
+        (on ? '' : '<button type="button" data-sptal="' + n.id + '">⭐ ' + n.cost + '</button>') +
+        '</div>';
     });
     box.innerHTML = html;
   }
@@ -7206,7 +7470,7 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.33.06';
+  const NOTICE_VER = '1.33.11';
   const NOTICE_HTML = [
     '<h4>v' + NOTICE_VER + ' 星域共点补上每日奖励</h4><ul><li>每次点击发 <b>120 星尘</b>，每天最多计 300 次（封顶 3.6 万）；点击本身还是<b>不限次数</b>，只是发奖按 300 次算</li><li>每天按点击贡献排名，<b>前三名额外 ×2 / ×1.5 / ×1.2</b>；次日 0 点后第一次打开面板自动结算</li><li>奖励走云端「待发放」，下次同步存档时自动进账，不会丢</li><li>被判定连续 30 秒规律连点的账号，当天不参与发奖（当天也不能再点）</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星域共点：全服一起点炫彩星球</h4><ul><li>原来的 <b>⚔️ 星域共讨</b> 换成了 <b>🌌 星域共点</b>：不再打虫子，改成一起点一颗不断变色的炫彩星球，界面和连击音效都做成了炫彩风</li><li><b>不限次数、不用冷却</b>，想点多快就点多快；<b>全服总点击数</b>实时累计，每天 0 点清零重来</li><li>原来的击破星尘奖励随之取消——这是每天一起热闹一下的集体仪式；贡献榜还在，能看到今天谁点得最多</li><li>反连点器：<b>连续 30 秒又快又规律</b>的点击会被判成机器操作，当天不能再点；正常手点完全不受影响</li></ul>',
@@ -7292,6 +7556,7 @@
     if (name === 'rank') { showLeader(); return; }
     if (name === 'preview') { hideGalaxy(); openPreview(state.world); return; }
     if (name === 'talent') { renderTalentModal(); openGxModal('talModal'); return; }
+    if (name === 'shop') { renderShopModal(); openGxModal('shopModal'); return; }
     if (name === 'stats') { renderStatModal(); openGxModal('statModal'); return; }
     if (name === 'signin') { renderSignModal(); openGxModal('signModal'); return; }
     if (name === 'vip') { renderVipModal(); openGxModal('vipModal'); return; }
@@ -7425,6 +7690,22 @@
         }
         const conv = e.target.closest('[data-convtp]');
         if (conv) { convertTp(); return; }
+        const spBtn = e.target.closest('[data-sptal]');
+        if (spBtn) {
+          const id = spBtn.dataset.sptal;
+          let w = state.world;
+          if (badgeStockOf(w) < spCost()) {
+            let best = -1, bestN = -1;
+            for (let i = 0; i <= mainTop(); i++) {
+              const b = badgeStockOf(i);
+              if (b > bestN) { bestN = b; best = i; }
+            }
+            if (bestN < spCost()) { toast('星章不够，需要 100 枚', 2400); return; }
+            w = best;
+          }
+          if (buySpecialTal(id, w)) { renderTalentModal(); renderGalaxy(); }
+          return;
+        }
         const un = e.target.closest('[data-unlock]');
         if (un) {
           const id = un.dataset.unlock;
@@ -7447,6 +7728,27 @@
           }
           doTalentUnlock(id, w);
         }
+      });
+    }
+    const shopList = gxEl('shopList');
+    if (shopList) {
+      shopList.addEventListener('click', e => {
+        const b = e.target.closest('[data-shop]');
+        if (!b) return;
+        const id = b.dataset.shop;
+        const n = MEDAL_SHOP.find(x => x.id === id);
+        if (!n) return;
+        let w = state.world;
+        if (badgeStockOf(w) < n.cost) {
+          let best = -1, bestN = -1;
+          for (let i = 0; i <= mainTop(); i++) {
+            const bb = badgeStockOf(i);
+            if (bb > bestN) { bestN = bb; best = i; }
+          }
+          if (bestN < n.cost) { toast('星章不够，需要 ' + n.cost + ' 枚', 2400); return; }
+          w = best;
+        }
+        if (buyShopItem(id, w)) { renderShopModal(); renderGalaxy(); }
       });
     }
     const signBtn = gxEl('signBtn');
@@ -7685,6 +7987,22 @@
         save();
       } catch (e) {}
       return true;
+    },
+    // 星域共点名次奖励到账：星章直接进当前星球的库存
+    medals: function (n) {
+      n = Math.floor(Number(n) || 0);
+      if (!(n > 0)) return;
+      if (!state.medalShop) state.medalShop = {};
+      badgeStockAdd(state.world, n);
+      try { save(); } catch (e) {}
+      render();
+    },
+    // 共点前三名的当天点击 +10%（服务端给日期，页面开着也立即生效）
+    setBcBuff: function (d) {
+      if (typeof d !== 'string' || !d) return;
+      state.bcBuff = d;
+      try { save(); } catch (e) {}
+      render();
     },
     // 站长补发的星尘：钱包 + 累计 + 当前星球快照一起加
     credit: function (n) {

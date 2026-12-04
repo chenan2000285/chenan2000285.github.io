@@ -647,6 +647,10 @@
       window.DD.importData(sv);
       had = true;
     }
+    // 星域共点名次奖励：服务器把星章写进了这份存档，这里顺手提示一下
+    if (Number(res.medals) > 0) {
+      toast('⭐ 星域共点名次奖励到账：星章 +' + res.medals);
+    }
     // 服务器可能把星球解锁得更多（管理员操作），拉档后统一应用一次
     applyServer(res);
     return { ok: true, had: had };
@@ -688,6 +692,12 @@
           window.DD.credit(Number(res.granted));
           toast('☁️ 站长给你加了 ' + fmt(res.granted));
         }
+        // 星域共点名次奖：服务器在收档时把星章补进去了，这里同步补到本机内存
+        if (Number(res.medals) > 0 && window.DD && window.DD.medals) {
+          window.DD.medals(Number(res.medals));
+          toast('⭐ 星域共点名次奖励到账：星章 +' + res.medals);
+        }
+        if (res.buff && window.DD && window.DD.setBcBuff) window.DD.setBcBuff(res.buff);
         // 后端顺手解锁了星球（管理员操作）：本机直接跳过去，不用等下次重新拉档
         applyServer(res);
         status('已上传整份存档' + (res.bytes ? ' · ' + fmt(res.bytes) + ' 字节' : ''), 'ok');

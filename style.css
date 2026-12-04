@@ -4491,6 +4491,21 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
   color: #ffd88a; font-size: 12px; font-weight: 600;
 }
 
+/* v1.34 特殊天赋：紫色调，和普通天赋区分开 */
+.tal-node.sp { border-color: rgba(178, 130, 255, .38); background: rgba(140, 90, 255, .07); }
+.tal-node.sp .tal-ico { filter: drop-shadow(0 0 6px rgba(178, 130, 255, .55)); }
+.tal-node.sp .tal-cost { color: #c9a6ff; }
+.tal-node.sp.on { border-color: rgba(200, 160, 255, .7); background: rgba(140, 90, 255, .16); }
+.tal-node.sp button { border-color: rgba(178, 130, 255, .5); color: #d9c4ff; }
+
+/* v1.34 星章商店：青色调 */
+.tal-node.shop { border-color: rgba(90, 210, 230, .35); background: rgba(60, 190, 220, .06); }
+.tal-node.shop .tal-ico { filter: drop-shadow(0 0 6px rgba(90, 210, 230, .5)); }
+.tal-node.shop .tal-cost { color: #8fe3f3; }
+.tal-node.shop.on { border-color: rgba(90, 210, 230, .7); background: rgba(60, 190, 220, .16); }
+.tal-node.shop button { border-color: rgba(90, 210, 230, .5); color: #b6f0fb; }
+.tal-group em { font-style: normal; color: #c9a6ff; opacity: .9; }
+
 .ex-shop-card {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
   border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px;
