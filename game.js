@@ -584,6 +584,42 @@
   const MAIN_LAST = 12;  // 第一宇宙主线最后一颗：幽灵星
   const isUni2 = wi => wi >= UNI2_FIRST;
 
+  /* ===================== 第二宇宙：两颗星洞 =====================
+     轮回之后才会开启。它们不是「换色的星球」，而是两个能吃下整个宇宙的星洞：
+       噬星深渊  毕业要求累计星尘 1000 京
+       双生虫洞  毕业要求累计星尘 10 万京（= 1e21）
+     星洞的进度不再靠「身份门槛」一条线硬熬，而是在原来的点击/升级之上，
+     多了一套「引力共振 + 奇点爆发」的主动玩法（见 20. 星洞核心）：
+       点亮的引力节点 → 命中给质量、攒能量、叠共振
+       能量满 → 奇点爆发，15 秒内全产出 ×6
+       双生虫洞额外有「同步率」：交替命中左右节点才能维持 ×2 产出
+     =============================================================== */
+  const HOLE_FIRST = 13;
+  const HOLE_LAST = 14;
+  const isHole = wi => wi >= HOLE_FIRST;
+  const HOLE_META = [
+    {
+      name: '噬星深渊',
+      emoji: '🕳️',
+      c1: '#ffb45a',
+      c2: '#130420',
+      target: 1e19, // 1000 京
+      gainDiv: 140000,
+      desc: '吸积盘永不停转，落进去的光再也出不来。'
+    },
+    {
+      name: '双生虫洞',
+      emoji: '🌀',
+      c1: '#8ff2ff',
+      c2: '#0a0420',
+      target: 1e21, // 10 万京
+      gainDiv: 160000,
+      desc: '两个视界彼此吞噬，只有保持同步才能撕开出口。'
+    }
+  ];
+  // 身份门槛占毕业目标的比例：9 个身份从 0.18% 一路涨到 100%
+  const HOLE_PCT = [0.00182, 0.004, 0.0088, 0.01936, 0.04259, 0.0937, 0.20614, 0.45351, 1];
+
   /* 金曜星是 VIP 的「卫星」，不是第 11 颗星球：
      它不占星球序号、不改主线进度，只给整个星系一层 ×GOLD_SAT_RATE 的收益，
      再挂一座用金曜星星章升级的祭坛（见 goldProdMul / goldExpMul）。
@@ -1040,7 +1076,112 @@
     };
   }
 
-  let WORLDS = WORLD_META.map(buildWorld);
+  /* ---- 第二宇宙：两颗星洞的身份 / 升级 / 奇观名字 ---- */
+  const HOLE_RANK_SETS = [
+    [
+      { name: '坠落者', icon: '🌑' }, { name: '吸积员', icon: '🌀' },
+      { name: '视界测绘师', icon: '📐' }, { name: '光子环匠', icon: '⭕' },
+      { name: '潮汐撕裂者', icon: '🌊' }, { name: '深渊领主', icon: '🔱' },
+      { name: '引力暴君', icon: '🪐' }, { name: '无光圣者', icon: '🕯️' },
+      { name: '噬星之主', icon: '♾️' }
+    ],
+    [
+      { name: '投递员', icon: '📮' }, { name: '隧道工', icon: '⛏️' },
+      { name: '双生观测者', icon: '👀' }, { name: '虫洞领航员', icon: '🧭' },
+      { name: '时空缝合师', icon: '🧵' }, { name: '对撞官', icon: '⚛️' },
+      { name: '双环执政官', icon: '🏛️' }, { name: '维度领主', icon: '👑' },
+      { name: '双生之主', icon: '♾️' }
+    ]
+  ];
+  // 与 UP_TIERS 的 kind 顺序一一对应：点击 / 产出 / 暴击 / 产出 / 产出 / 全产 / 产出 / 全产 / 产出 / 产出
+  const HOLE_UP_NAMES = [
+    ['深渊指尖', '引力无人机', '潮汐暴击', '吸积阵列', '光子环', '深渊透镜', '吞噬引擎', '奇点矩阵', '事件视界', '噬星奇点'],
+    ['虫洞指尖', '隧道无人机', '对撞暴击', '双生阵列', '时空缝合', '虫洞透镜', '维度引擎', '双环矩阵', '奇点对撞', '双生奇点']
+  ];
+  const HOLE_ASSET_SETS = [
+    [
+      { name: '吸积滑板', icon: '🛹' }, { name: '光子跑车', icon: '🏎️' },
+      { name: '视界公寓', icon: '🏢' }, { name: '深渊游艇', icon: '⛵' },
+      { name: '潮汐别墅', icon: '🏡' }, { name: '无光要塞', icon: '🏰' },
+      { name: '噬星方舟', icon: '🌌' }
+    ],
+    [
+      { name: '虫洞滑板', icon: '🛹' }, { name: '双生跑车', icon: '🚘' },
+      { name: '隧道公寓', icon: '🏢' }, { name: '维度游轮', icon: '🚢' },
+      { name: '对撞庄园', icon: '🏡' }, { name: '双环城堡', icon: '🏰' },
+      { name: '双生方舟', icon: '🌀' }
+    ]
+  ];
+
+  function makeHoleAchs(wi, gain, target) {
+    const base = 5 * Math.pow(10, wi);
+    return [
+      { id: 'start', name: '坠入', desc: '第一次点星洞', reward: 50 * base, ok: () => state.wclicks > 0 },
+      { id: 'chain', name: '共振入坑', desc: '达成 30 连击', reward: 120 * base, ok: () => state.comboBest >= 30 },
+      { id: 'hit', name: '引力猎手', desc: '命中引力节点 50 次', reward: 200 * base, ok: () => num(state.hole && state.hole.hits) >= 50 },
+      { id: 'burst', name: '奇点引爆', desc: '释放 5 次奇点爆发', reward: 300 * base, ok: () => num(state.hole && state.hole.bursts) >= 5 },
+      { id: 'half', name: '吞下一半', desc: '累计吞噬达到 ' + fmt(target * 0.5), reward: 800 * base, ok: () => holeTotalOf(wi) >= target * 0.5 },
+      { id: 'done', name: '星洞毕业', desc: '拿满本星洞全部身份', reward: 5000 * base, ok: () => state.worldDone }
+    ];
+  }
+
+  // 星洞：身份只看累计质量（星尘），9 个身份一路推到毕业目标
+  function buildHole(meta, wi) {
+    const h = wi - HOLE_FIRST;
+    const target = meta.target;
+    const need0 = Math.round(target * HOLE_PCT[0]);
+    const gain = need0 / meta.gainDiv;
+    const ranks = HOLE_RANK_SETS[h].map((r, i) => ({
+      name: r.name,
+      icon: r.icon,
+      dust: Math.round(target * HOLE_PCT[i]),
+      rep: 0,
+      cap: 0,
+      pet: 0,
+      badge: 0,
+      pow: 0
+    }));
+    const upgrades = UP_TIERS.map((t, k) => ({
+      id: 'u' + k,
+      name: HOLE_UP_NAMES[h][k],
+      desc: k === 1 ? '每秒 +' + t.amount + ' 质量 · 每级多 1 架引力无人机' : upDesc(t, gain),
+      base: Math.round(t.base * need0),
+      growth: t.growth,
+      max: t.max,
+      kind: t.kind,
+      amount: t.amount
+    }));
+    const assets = HOLE_ASSET_SETS[h].map((a, k) => ({
+      id: 'a' + k,
+      name: a.name,
+      icon: a.icon,
+      base: Math.max(1, Math.round(target * ASSET_COST_SHARE[k])),
+      growth: 1,
+      max: ASSET_MAX,
+      rep: 10 * (k + 1)
+    }));
+    return {
+      name: meta.name,
+      emoji: meta.emoji,
+      law: '',
+      uni2: true,
+      hole: true,
+      gain: gain,
+      need0: need0,
+      target: target,
+      desc: meta.desc,
+      gate: 0,
+      resoNeed: new Array(9).fill(0),
+      ranks: ranks,
+      upgrades: upgrades,
+      assets: assets,
+      achs: makeHoleAchs(wi, gain, target)
+    };
+  }
+
+  let WORLDS = WORLD_META.map(buildWorld).concat(
+    HOLE_META.map((m, k) => buildHole(m, k + HOLE_FIRST))
+  );
 
   // 全局成就：跨星球只解锁一次
   const GLOBAL_ACHS = [
@@ -1302,6 +1443,16 @@
     // dm/am 跟着星球走，跃迁时清空；frag 只做展示，不参与数值。
     loom: { dm: 0, am: 0, frag: 0, born: 0, peak: 0 },
     cleared2: false, // 第二宇宙是否通关
+    // ===== 轮回：轮回一次，点击力 ×100（乘算叠加）；第二宇宙的星洞也随之开启 =====
+    rebirth: { n: 0, at: 0, best: 0 },
+    // 当前星洞的主动玩法状态（切换星球时按 pdata 各存一份）
+    hole: { energy: 0, combo: 0, comboT: 0, burstUntil: 0, sync: 0, lastNode: -1, hits: 0, bursts: 0, syncAt: 0 },
+    // 从星洞回第一宇宙时，回到之前停留的那颗星球
+    uni1World: 0,
+    // 已开启的星洞数量：0 = 未开启（要轮回），1 = 噬星深渊，2 = 双生虫洞
+    holeOpen: 0,
+    // 每个星洞累计吞下的质量（毕业只看它，不看第一宇宙的 state.total）
+    holeTotal: {},
     // 每颗星球的独立进度：{ 星球序号: { levels, assets, rank, total, ... } }
     // 跃迁时把旧星球存进来、从新星球取出来，任何两个星球都不共用一份数据。
     pdata: {}
@@ -1339,6 +1490,23 @@
     mechName: $('mechName'),
     mechFill: $('mechFill'),
     mechVal: $('mechVal'),
+    // 星洞核心：引力节点 / 爆发 / 轮回 / 宇宙入口
+    hole: $('hole'),
+    holeTitle: $('holeTitle'),
+    holePower: $('holePower'),
+    holeFill: $('holeFill'),
+    holeNodes: Array.from(document.querySelectorAll('.hole-node')),
+    holeBurst: $('holeBurst'),
+    holeCombo: $('holeCombo'),
+    holeSync: $('holeSync'),
+    holeTip: $('holeTip'),
+    holeBack: $('holeBack'),
+    rebirthBox: $('rebirthBox'),
+    rebirthBtn: $('rebirthBtn'),
+    rebirthTip: $('rebirthTip'),
+    holeEnterBox: $('holeEnterBox'),
+    holeEnter: $('holeEnter'),
+    holeEnterTip: $('holeEnterTip'),
     ambient: $('ambient'),
     shop: $('shop'),
     assets: $('assets'),
@@ -1727,13 +1895,350 @@
     (1 + satBest('click')) *
     goldSatMul() *
     extMul('click') *
-    skyMul('click');
+    skyMul('click') *
+    rebirthClickMul() *
+    holeClickMul();
   const cpsClickPower = () => cps() * CLICK_CPS * buffClick();
   const clickPower = () => (baseClickPower() + cpsClickPower()) * bcClickMul() * shopClickMul();
 
   /* ---- 第二宇宙：法则 / 殖民 / 宇宙天赋 ----
-     全部只做乘区，不改基础公式；第一宇宙 lawOf() 返回空，所有倍率都是 1。 */
-  const isU2 = () => state.world >= UNI2_FIRST;
+     旧版第二宇宙（坍缩核心 / 法则 / 宇宙织机）已经整段关闭，
+     13 号以后现在是「星洞」，走全新的 hole 系统；lawOf() 一律为空。 */
+  // 旧版第二宇宙（六法则星球）已整体关闭；现在的第二宇宙就是两颗星洞，
+  // 所以星洞世界要走第二宇宙那一整套「质量 / 坍缩 / 身份」逻辑。
+  const isU2 = () => isHole(state.world);
+
+  /* ===================== 20. 星洞核心（第二宇宙主动玩法） =====================
+     三件事叠加，全部只做乘区，不影响第一宇宙：
+       引力共振  节点命中叠 combo（0~9），每层 +7% 全产出
+       奇点爆发  能量满 100 手动放，15 秒全产出 ×6、点击 ×6
+       双生同步  只有双生虫洞有：交替命中节点涨同步（最高 +100%），重复命中掉同步
+     星洞毕业目标：噬星深渊 1000 京，双生虫洞 10 万京。 */
+  function holeState() {
+    if (!state.hole || typeof state.hole !== 'object') {
+      state.hole = { energy: 0, combo: 0, comboT: 0, burstUntil: 0, sync: 0, lastNode: -1, hits: 0, bursts: 0, syncAt: 0 };
+    }
+    const h = state.hole;
+    h.energy = clamp(num(h.energy), 0, 100);
+    h.combo = clamp(Math.floor(num(h.combo)), 0, 9);
+    h.burstUntil = num(h.burstUntil);
+    h.sync = clamp(num(h.sync), 0, 100);
+    h.lastNode = Math.floor(num(h.lastNode));
+    h.hits = Math.max(0, Math.floor(num(h.hits)));
+    h.bursts = Math.max(0, Math.floor(num(h.bursts)));
+    return h;
+  }
+  const holeBurstOn = () => Date.now() < holeState().burstUntil;
+  // 轮回点击倍率：每轮回一次点击力 ×100（乘算叠加），上限 ×1e12 免得溢出
+  const rebirthClickMul = () =>
+    Math.pow(100, clamp(Math.floor(num(state.rebirth && state.rebirth.n)), 0, 6));
+  // 星洞全产出乘区：共振 / 爆发 / 双生同步 / 奇观资产
+  function holeMul() {
+    if (!isHole(state.world)) return 1;
+    const h = holeState();
+    let m = 1 + 0.07 * h.combo;
+    if (holeBurstOn()) m *= 6;
+    if (state.world === HOLE_LAST) m *= 1 + h.sync / 100;
+    let a = 0;
+    const assets = state.assets || {};
+    for (const k in assets) a += num(assets[k]);
+    m *= 1 + Math.min(1, 0.02 * a);
+    return m;
+  }
+  const holeClickMul = () => (isHole(state.world) && holeBurstOn() ? 6 : 1);
+
+  /* ===================== 21. 星洞玩法 / 轮回 =====================
+     星洞不是「换张皮的星球」：除了点击与挂机，还有一套主动操作：
+       引力节点  三个节点，命中一次 = 9 秒自动质量，同时攒能量、叠共振
+       奇点爆发  能量满 100 手动放：15 秒内全产出 ×6、点击 ×6
+       双生同步  双生虫洞专属：交替命中左右节点维持同步，重复命中掉同步
+       轮回      第一宇宙通关后可选：点击力 ×100（乘算叠加），并开启星洞
+     =============================================================== */
+  const HOLE_HIT_TAU = 9; // 命中一次 = 9 秒自动质量
+  const HOLE_HIT_ENERGY = 9; // 每次命中攒的能量
+  const HOLE_BURST_MS = 15000;
+  const HOLE_COMBO_TTL = 5200; // 5.2 秒没命中，共振掉一层
+
+  const holeTotalOf = wi => num(state.holeTotal && state.holeTotal[wi]);
+  function holeAddTotal(wi, mass) {
+    if (!state.holeTotal || typeof state.holeTotal !== 'object') state.holeTotal = {};
+    state.holeTotal[wi] = holeTotalOf(wi) + mass;
+    return state.holeTotal[wi];
+  }
+
+  // 星洞毕业：13 吞满 1000 京 → 开启双生虫洞；14 吞满 10 万京 → 第二宇宙通关
+  function checkHoleDone() {
+    if (!isHole(state.world)) return;
+    const tot = holeTotalOf(state.world);
+    if (tot < W().target) return;
+    if (state.world === HOLE_FIRST) {
+      if (num(state.holeOpen) < 2) {
+        state.holeOpen = 2;
+        save();
+        spawnConfetti(90);
+        try {
+          if (window.DDFX) {
+            DDFX.sfx.holeBurst();
+            DDFX.ring(innerWidth / 2, innerHeight / 2, '#8ff2ff');
+          }
+        } catch (_) {}
+        toast('🕳️ 噬星深渊吞下 1000 京！「双生虫洞」已开启', 4200);
+      }
+    } else if (state.world === HOLE_LAST) {
+      if (!state.cleared2) {
+        state.cleared2 = true;
+        save();
+        spawnConfetti(140);
+        try {
+          if (window.DDFX) {
+            DDFX.sfx.holeBurst();
+            DDFX.ring(innerWidth / 2, innerHeight / 2, '#ffd24a');
+          }
+        } catch (_) {}
+        toast('🌌 双生虫洞吞下 10 万京 —— 第二宇宙通关！', 4600);
+      }
+    }
+  }
+
+  // 命中一个引力节点
+  function holeHit(i) {
+    if (!isHole(state.world)) return;
+    const h = holeState();
+    const now = Date.now();
+    const boost = holeBurstOn() ? 6 : 1;
+    const g = u2Rate() * HOLE_HIT_TAU * boost;
+    u2Grow(g);
+    holeAddTotal(state.world, g);
+    h.hits += 1;
+    h.combo = Math.min(9, h.combo + 1);
+    h.comboT = now;
+    h.energy = Math.min(100, h.energy + HOLE_HIT_ENERGY);
+    if (state.world === HOLE_LAST) {
+      // 双生：交替命中涨同步，重复点同一个掉同步
+      if (h.lastNode === i) h.sync = Math.max(0, h.sync - 12);
+      else h.sync = Math.min(100, h.sync + 15);
+    }
+    h.lastNode = i;
+    try {
+      const btn = el.holeNodes && el.holeNodes[i];
+      if (btn && window.DDFX) {
+        const r = btn.getBoundingClientRect();
+        DDFX.ring(r.left + r.width / 2, r.top + r.height / 2, state.world === HOLE_LAST ? '#8ff2ff' : '#ffb03a');
+      }
+      if (window.DDFX && DDFX.sfx && DDFX.sfx.holeHit) DDFX.sfx.holeHit(i, h.combo);
+    } catch (_) {}
+    checkHoleDone();
+    renderHole();
+  }
+
+  // 释放奇点爆发
+  function holeBurst() {
+    const h = holeState();
+    if (h.energy < 100 || holeBurstOn()) return;
+    h.energy = 0;
+    h.bursts += 1;
+    h.burstUntil = Date.now() + HOLE_BURST_MS;
+    h.combo = Math.min(9, h.combo + 2);
+    h.comboT = Date.now();
+    try {
+      if (window.DDFX) {
+        DDFX.sfx.holeBurst();
+        DDFX.ring(innerWidth / 2, innerHeight / 2, '#ffd24a');
+      }
+    } catch (_) {}
+    spawnConfetti(46);
+    toast('💥 奇点爆发！15 秒内全产出 ×6、点击 ×6', 3000);
+    renderHole();
+    save();
+  }
+
+  // 星洞面板：每 100ms 由 render() 驱动，值没变就不写 DOM
+  let _holeCache = '';
+  function renderHole() {
+    if (!el.hole) return;
+    const on = isHole(state.world);
+    el.hole.classList.toggle('hidden', !on);
+    if (!on) return;
+    const h = holeState();
+    const now = Date.now();
+    if (h.combo > 0 && now - h.comboT > HOLE_COMBO_TTL) {
+      h.combo -= 1;
+      h.comboT = now;
+    }
+    const w = W();
+    const tot = holeTotalOf(state.world);
+    const pct = clamp((tot / Math.max(1, w.target)) * 100, 0, 100);
+    const key =
+      state.world + '|' + Math.round(pct * 100) + '|' + h.combo + '|' + Math.round(h.energy) + '|' +
+      Math.round(h.sync) + '|' + (holeBurstOn() ? 1 : 0) + '|' + h.lastNode + '|' + fmt(tot);
+    if (key === _holeCache) return;
+    _holeCache = key;
+    setText(el.holeTitle, w.emoji + ' ' + w.name + ' · 星洞核心');
+    setText(el.holePower, fmt(tot) + ' / ' + fmt(w.target));
+    if (el.holeFill) el.holeFill.style.width = pct.toFixed(2) + '%';
+    setText(
+      el.holeCombo,
+      '共振 ' + h.combo + '/9 · 全产出 ×' + (1 + 0.07 * h.combo).toFixed(2) + (h.combo >= 9 ? ' MAX' : '')
+    );
+    if (el.holeSync)
+      setText(
+        el.holeSync,
+        state.world === HOLE_LAST ? '同步 ' + Math.round(h.sync) + '% · 产出 ×' + (1 + h.sync / 100).toFixed(2) : '同步 —'
+      );
+    if (el.holeBurst) {
+      const on2 = holeBurstOn();
+      const left = on2 ? Math.ceil((h.burstUntil - Date.now()) / 1000) : 0;
+      el.holeBurst.disabled = !on2 && h.energy < 100;
+      setText(el.holeBurst, on2 ? '💥 爆发中 ' + left + 's' : '奇点爆发 ' + Math.round(h.energy) + '%');
+      el.holeBurst.classList.toggle('hot', on2 || h.energy >= 100);
+    }
+    if (el.holeNodes) {
+      for (let i = 0; i < el.holeNodes.length; i++) el.holeNodes[i].classList.toggle('on', i === h.lastNode);
+    }
+    if (el.holeTip)
+      setText(
+        el.holeTip,
+        state.world === HOLE_LAST
+          ? '交替命中左右节点维持同步；重复点同一个会掉同步。'
+          : '点亮节点吃质量，命中攒能量；能量满 100 放奇点爆发。'
+      );
+  }
+
+  /* ---- 进入 / 离开星洞：复用 travel 的存读档流程 ---- */
+  function enterHole(wi) {
+    if (!(num(state.rebirth && state.rebirth.n) > 0)) {
+      toast('先在第一宇宙完成轮回，星洞才会开启');
+      return false;
+    }
+    if (wi > HOLE_FIRST && num(state.holeOpen) < 2) {
+      toast('先把噬星深渊吞到 1000 京，双生虫洞才会出现');
+      return false;
+    }
+    if (isHole(state.world)) {
+      stashPlanet();
+    } else {
+      if (state.auto && state.auto.rates) state.auto.rates[state.world] = cps();
+      stashPlanet();
+      state.uni1World = state.world;
+    }
+    state.world = wi;
+    state.maxWorld = Math.max(num(state.maxWorld), wi);
+    state.dust = 0;
+    loadPlanet(wi);
+    clickStamps.length = 0;
+    pendingGain = 0;
+    comboBreak();
+    applyWorld();
+    scene.setWorld(wi);
+    buildUpgrades();
+    buildAssets();
+    buildRanks();
+    buildAchs();
+    buildWorldCards();
+    save();
+    render();
+    doFlash();
+    try {
+      if (window.DDFX) DDFX.sfx.world();
+    } catch (_) {}
+    toast('🕳️ 落入「' + W().name + '」· 三个引力节点轮流点，攒满能量放奇点爆发', 3800);
+    return true;
+  }
+
+  function leaveHole() {
+    if (!isHole(state.world)) return;
+    const back = clamp(num(state.uni1World), 0, MAIN_LAST);
+    stashPlanet();
+    state.world = back;
+    state.dust = 0;
+    loadPlanet(back);
+    clickStamps.length = 0;
+    pendingGain = 0;
+    comboBreak();
+    applyWorld();
+    scene.setWorld(back);
+    buildUpgrades();
+    buildAssets();
+    buildRanks();
+    buildAchs();
+    buildWorldCards();
+    save();
+    render();
+    doFlash();
+    try {
+      if (window.DDFX) DDFX.sfx.world();
+    } catch (_) {}
+    toast('↩ 回到第一宇宙 · ' + W().name, 2400);
+  }
+
+  /* ---- 轮回：第一宇宙通关后可做，点击力乘算 ×100，并开启星洞 ---- */
+  function rebirthReady() {
+    return !!state.cleared && num(state.rebirth && state.rebirth.n) < 6;
+  }
+  function doRebirth() {
+    if (!state.cleared) return toast('先打通第一宇宙，再谈轮回');
+    const n = Math.floor(num(state.rebirth && state.rebirth.n));
+    if (n >= 6) return toast('轮回已达上限（×1e12 点击力）');
+    const ok = window.confirm(
+      '♻️ 轮回一次：\n\n' +
+        '· 重置第一宇宙全部进度（星球、身份、资产、星尘）\n' +
+        '· 点击力永久 ×100（当前 ×' + fmt(Math.pow(100, n)) + ' → ×' + fmt(Math.pow(100, n + 1)) + '）\n' +
+        '· 开启/深入星洞：噬星深渊 → 双生虫洞\n' +
+        '· 宠物、星章、成就、天赋、商店全部保留\n\n确定轮回？'
+    );
+    if (!ok) return;
+    state.rebirth = state.rebirth || { n: 0, at: 0, best: 0 };
+    state.rebirth.n = n + 1;
+    state.rebirth.at = Date.now();
+    state.rebirth.best = Math.max(num(state.rebirth.best), n + 1);
+    state.holeOpen = Math.max(num(state.holeOpen), 1);
+    // 重置第一宇宙
+    for (const k in state.pdata) delete state.pdata[k];
+    state.world = 0;
+    state.maxWorld = 0;
+    state.cleared = false;
+    state.uni1World = 0;
+    state.dust = 0;
+    state.total = 0;
+    state.levels = {};
+    state.assets = {};
+    state.rank = 0;
+    state.worldDone = false;
+    // 不能置 null：systems.js 的市值计算会直接读 stocks.hold，
+    // 轮回后一 render 就崩。改成给一份干净的空账户。
+    state.stocks = {
+      hold: {},
+      cost: {},
+      prices: {},
+      news: [],
+      newsAt: 0,
+      divAt: 0,
+      profit: 0,
+      tradeAt: 0,
+      capBest: {},
+      invest: {},
+      base: {}
+    };
+    state.auction = { day: '', list: [] };
+    state.boost = { droneUntil: 0, autoUntil: 0 };
+    loadPlanet(0);
+    applyWorld();
+    scene.setWorld(0);
+    buildUpgrades();
+    buildAssets();
+    buildRanks();
+    buildAchs();
+    buildWorldCards();
+    if (window.DDPets) try { DDPets.onWorldEnter(); } catch (e) {}
+    save();
+    render();
+    doFlash();
+    spawnConfetti(120);
+    try {
+      if (window.DDFX) DDFX.sfx.holeBurst();
+    } catch (_) {}
+    toast('♻️ 轮回完成！点击力 ×' + fmt(Math.pow(100, n + 1)) + '，星洞已开启', 4600);
+  }
   const lawId = () => (isU2() && W().law) || '';
   const tideMul = () =>
     0.35 + 0.775 * (1 + Math.sin((Date.now() / 1000) * ((Math.PI * 2) / 45)));
@@ -2578,6 +3083,7 @@
     if (!isU2() || !(mass > 0)) return 0;
     const U = u2State();
     U.mass += mass;
+    if (isHole(state.world)) holeAddTotal(state.world, mass);
     let collapsed = 0;
     let guard = 0;
     while (U.layers < W().ranks.length && U.mass >= u2NeedMass() && guard++ < 40) {
@@ -2754,7 +3260,8 @@
     extMul('cps') *
     skyMul('cps') *
     shopProdMul() *
-    spProdMul();
+    spProdMul() *
+    holeMul();
 
   // 第二宇宙专属：奇点升级是乘算（×1.04^n），第一宇宙恒为 1。
   // 放在 cps() 的乘区末尾，和法则/天赋叠加，不会破坏第一宇宙任何公式。
@@ -3241,7 +3748,9 @@
       echo: num(state.echo),
       mech: Object.assign({ heat: 0, over: 0, cry: 0, cryBurst: 0, voidPool: 0, weak: 0 }, state.mech || {}),
       // 第二宇宙的坍缩核心（质量池 / 已坍缩层数）也按星球各存一份
-      u2: state.u2 ? Object.assign({}, state.u2) : null
+      u2: state.u2 ? Object.assign({}, state.u2) : null,
+      // 星洞主动玩法（能量 / 共振 / 同步）也按星球各存一份
+      hole: state.hole ? Object.assign({}, state.hole) : null
     };
   }
 
@@ -3281,6 +3790,8 @@
     }
     // 坍缩核心是每颗星球自己的进度，换星球从头开始
     state.u2 = { mass: 0, layers: 0, peak: 0 };
+    // 星洞玩法也是每颗星球自己的进度
+    state.hole = { energy: 0, combo: 0, comboT: 0, burstUntil: 0, sync: 0, lastNode: -1, hits: 0, bursts: 0, syncAt: 0 };
     const p = state.pdata && state.pdata[wi];
     if (!p) {
       // 新星球的启动星尘：刚好够买前几级，不至于开局干点几百下
@@ -3332,6 +3843,12 @@
         peak: Math.max(0, num(p.u2.peak) || 0)
       };
     }
+    if (p.hole && typeof p.hole === 'object') {
+      state.hole = Object.assign(
+        { energy: 0, combo: 0, comboT: 0, burstUntil: 0, sync: 0, lastNode: -1, hits: 0, bursts: 0, syncAt: 0 },
+        p.hole
+      );
+    }
   }
 
   // 只保留已解锁的星球；未解锁的空数据不算有效存档
@@ -3340,6 +3857,12 @@
     const top = Math.max(num(state.world), num(state.maxWorld));
     for (let i = 0; i <= top && i < WORLDS.length; i++) {
       if (state.pdata && state.pdata[i]) keep[i] = state.pdata[i];
+    }
+    // 星洞进度（第 13/14 颗）不受主线 top 限制，轮回后一直保留
+    if (num(state.rebirth && state.rebirth.n) > 0) {
+      for (let i = HOLE_FIRST; i < WORLDS.length; i++) {
+        if (state.pdata && state.pdata[i]) keep[i] = state.pdata[i];
+      }
     }
     state.pdata = keep;
   }
@@ -3384,6 +3907,14 @@
     if (!oldVer && wi > 7) wi = 7;
     state = Object.assign(base, {
       cleared2: !!d.cleared2,
+      rebirth: Object.assign({ n: 0, at: 0, best: 0 }, d.rebirth || {}),
+      holeOpen: clamp(num(d.holeOpen), 0, 2),
+      holeTotal: Object.assign({}, d.holeTotal || {}),
+      hole: Object.assign(
+        { energy: 0, combo: 0, comboT: 0, burstUntil: 0, sync: 0, lastNode: -1, hits: 0, bursts: 0, syncAt: 0 },
+        d.hole || {}
+      ),
+      uni1World: clamp(num(d.uni1World), 0, MAIN_LAST),
       // 金曜星祭坛：老存档没有就按 0 级起步，不影响主线任何数值
       gold: Object.assign({ pet: 0, prod: 0, exp: 0 }, d.gold || {}),
       shard: num(d.shard),
@@ -4291,6 +4822,12 @@
   function offerBuff() {
     if (!el.buffModal || !el.buffList) return;
     if (buffOf()) return;
+    // 星洞没有「自动产出」这条线，三选一对它意义不大：直接给点石成金，
+    // 免得每次落进星洞都先弹一次流派。
+    if (isHole(state.world)) {
+      state.buff = 'gold';
+      return;
+    }
     el.buffTitle.textContent = '「' + W().name + '」的流派';
     el.buffList.innerHTML = BUFFS.map(function (b) {
       return (
@@ -4798,11 +5335,13 @@
 
   function renderCollapse() {
     if (!el.loom) return;
-    const show = isU2();
-    if (show !== lastU2Skin) {
-      lastU2Skin = show;
+    const u2 = isU2();
+    if (u2 !== lastU2Skin) {
+      lastU2Skin = u2;
       applyU2Skin();
     }
+    // 星洞用「星洞核心」面板显示质量与坍缩进度，避免两块面板重复
+    const show = u2 && !isHole(state.world);
     el.loom.classList.toggle('hidden', !show);
     if (!show) return;
     if (!collapseFillEl) buildCollapse();
@@ -6254,6 +6793,8 @@
     applyLocksOnce();
     syncDrones();
     renderCollapse();
+    renderHole();
+    checkHoleDone();
     if (panels.play && panels.play.classList.contains('active') && Date.now() - lastUniRender > 800) {
       lastUniRender = Date.now();
       renderUni();
@@ -6265,7 +6806,7 @@
     setText(el.dust, fmt(state.dust));
     fitTopNum(el.dust);
     const cpsNow = cps();
-    setText(el.cps, cpsNow > 0 ? '+' + fmt(cpsNow) : '0');
+    setText(el.cps, isHole(state.world) ? '+' + fmt(u2Rate()) : cpsNow > 0 ? '+' + fmt(cpsNow) : '0');
     fitTopNum(el.cps);
     setText(el.rep, fmt(rep));
     renderMech();
@@ -6280,7 +6821,14 @@
     setText(el.worldName, world.name);
     setText(
       el.worldSub,
-      isU2()
+      isHole(state.world)
+        ? '第二宇宙 · 第 ' +
+          (state.world - HOLE_FIRST + 1) +
+          '/2 座星洞 · 已坍缩 ' +
+          u2Layer() +
+          ' 层 · 吞噬 ' +
+          fmt(holeTotalOf(state.world))
+        : isU2()
         ? '第 ' +
             (state.world + 1) +
             ' 颗 · 已坍缩 ' +
@@ -6446,7 +6994,7 @@
 
     // 跃迁入口：只走主线星球，金曜星是卫星不进这里
     const nextWorld = WORLDS[state.world + 1];
-    const canTravel = state.worldDone && !!nextWorld;
+    const canTravel = state.worldDone && !!nextWorld && !isHole(state.world);
     el.travelBox.classList.toggle('hidden', !canTravel);
     if (canTravel) {
       el.travel.disabled = false;
@@ -6463,6 +7011,35 @@
             ' 星尘就能跃迁到' +
             nextWorld.name +
             '。';
+    }
+
+    // 星洞入口：轮回过一次之后，第一宇宙任意星球都能从这里进洞
+    const canHole = !isHole(state.world) && num(state.rebirth && state.rebirth.n) > 0;
+    if (el.holeEnterBox) el.holeEnterBox.classList.toggle('hidden', !canHole);
+    if (canHole && el.holeEnter) {
+      const t13 = WORLDS[HOLE_FIRST];
+      const t14 = WORLDS[HOLE_LAST];
+      const open2 = num(state.holeOpen) >= 2;
+      const tgt = open2 && holeTotalOf(HOLE_FIRST) >= t13.target ? t14 : t13;
+      el.holeEnter.disabled = false;
+      el.holeEnter.textContent = '🕳️ 进入第二宇宙 · ' + tgt.name;
+      if (el.holeEnterTip)
+        el.holeEnterTip.textContent = open2
+          ? '已吞下的质量永久保留；两个星洞都吃满就算通关第二宇宙。'
+          : '噬星深渊吃满 ' + fmt(t13.target) + ' 质量后，双生虫洞才会出现。';
+    }
+
+    // 轮回入口：第一宇宙通关后出现
+    if (el.rebirthBox) {
+      const rb = rebirthReady();
+      el.rebirthBox.classList.toggle('hidden', !rb);
+      if (rb) {
+        const n = Math.floor(num(state.rebirth.n));
+        if (el.rebirthBtn) el.rebirthBtn.textContent = '♻️ 轮回 · 下一次点击力 ×' + fmt(Math.pow(100, n + 1));
+        if (el.rebirthTip)
+          el.rebirthTip.textContent =
+            '轮回重置第一宇宙，但点击力永久 ×100（最多叠 ' + (6 - n) + ' 次），并开启星洞。宠物、星章、成就、天赋全部保留。';
+      }
     }
 
     renderGoldBox();
@@ -6699,6 +7276,21 @@
     openPreview(state.world + 1);
   });
 
+  /* 星洞：引力节点 / 奇点爆发 / 回第一宇宙 / 轮回 */
+  if (el.holeNodes) {
+    el.holeNodes.forEach((btn, i) => btn.addEventListener('click', () => holeHit(i)));
+  }
+  if (el.holeBurst) el.holeBurst.addEventListener('click', holeBurst);
+  if (el.holeBack) el.holeBack.addEventListener('click', leaveHole);
+  if (el.holeEnter) {
+    el.holeEnter.addEventListener('click', () => {
+      const open2 = num(state.holeOpen) >= 2;
+      const tgt = open2 && holeTotalOf(HOLE_FIRST) >= WORLDS[HOLE_FIRST].target ? HOLE_LAST : HOLE_FIRST;
+      enterHole(tgt);
+    });
+  }
+  if (el.rebirthBtn) el.rebirthBtn.addEventListener('click', doRebirth);
+
   el.reset.addEventListener('click', () => {
     if (!confirm('清空所有进度、回到第一颗星球，确定吗？')) return;
     try {
@@ -6796,6 +7388,9 @@
 
   /* ---- 起步 ---- */
   load();
+  // 存档可能停在星洞或后面的星球：读档后必须把场景也切过去，
+  // 否则刷新页面会拿默认的第 1 颗星球去画，数字和画面对不上。
+  scene.setWorld(state.world);
 
   applyWorld();
   buildUpgrades();
@@ -7829,6 +8424,14 @@
     switchTab: switchTab,
     // 第二宇宙
     laws: LAWS,
+    // 星洞 / 轮回（调试与外部入口共用）
+    enterHole: enterHole,
+    leaveHole: leaveHole,
+    holeHit: holeHit,
+    holeBurst: holeBurst,
+    holeTotalOf: holeTotalOf,
+    doRebirth: doRebirth,
+    rebirthReady: rebirthReady,
     enterUni2: enterUni2,
     switchUni: switchUni,
     upgradeColony: upgradeColony,

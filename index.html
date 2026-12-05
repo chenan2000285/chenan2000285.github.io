@@ -188,6 +188,28 @@
         </div>
       </section>
 
+      <section class="hole hidden" id="hole">
+        <div class="hole-head">
+          <span class="hole-title" id="holeTitle">🕳️ 星洞核心</span>
+          <span class="hole-power" id="holePower">0 / 0</span>
+        </div>
+        <div class="hole-bar"><i id="holeFill"></i></div>
+        <div class="hole-nodes">
+          <button class="hole-node" data-node="0" type="button" aria-label="引力节点 1"><span>◐</span></button>
+          <button class="hole-node" data-node="1" type="button" aria-label="引力节点 2"><span>◑</span></button>
+          <button class="hole-node" data-node="2" type="button" aria-label="引力节点 3"><span>◒</span></button>
+        </div>
+        <div class="hole-row">
+          <button class="hole-burst" id="holeBurst" type="button" disabled>奇点爆发 0%</button>
+          <button class="hole-back" id="holeBack" type="button">↩ 回第一宇宙</button>
+        </div>
+        <div class="hole-foot">
+          <span id="holeCombo">共振 0</span>
+          <span id="holeSync">同步 —</span>
+        </div>
+        <p class="hole-tip" id="holeTip">点亮的引力节点会给质量；命中攒能量，能量满放奇点爆发。</p>
+      </section>
+
       <section class="loom collapse hidden" id="loom">
         <div class="loom-head">
           <span class="loom-title">🌌 坍缩核心</span>
@@ -247,6 +269,16 @@
           每晋一级：星尘 ×2 · 点击力 ×1.75 · 自动产出 +42%。身份只升不降，门槛会按本星球的曲线递增。
         </p>
         <ul id="ranks" class="rank-list"></ul>
+
+        <div id="rebirthBox" class="rebirth-box hidden">
+          <button id="rebirthBtn" class="rebirth-btn" type="button">♻️ 轮回 · 重置进度</button>
+          <p class="panel-tip" id="rebirthTip"></p>
+        </div>
+
+        <div id="holeEnterBox" class="travel-box hidden">
+          <button id="holeEnter" class="travel" type="button">🕳️ 进入第二宇宙 · 噬星深渊</button>
+          <p class="panel-tip" id="holeEnterTip"></p>
+        </div>
 
         <div id="travelBox" class="travel-box hidden">
           <button id="travel" class="travel" type="button">🔭 预览下一颗星球</button>

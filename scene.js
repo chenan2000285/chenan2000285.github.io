@@ -1136,8 +1136,10 @@
     this.drawSky(pal);
 
     this.drawStars();
-    this.drawCelestial();
-    if (this.world >= 8) this.drawAnomaly();
+    // 星洞没有日月：天幕本身就被吸积盘照亮
+    if (this.world < 13) this.drawCelestial();
+    if (this.world >= 13) this.drawHole();
+    else if (this.world >= 8) this.drawAnomaly();
     else this.drawPlanet();
     this.drawDrones();
     this.drawPets();
@@ -1292,6 +1294,289 @@
     ctx.stroke();
     ctx.restore();
     ctx.globalAlpha = 1;
+  };
+
+  /* ===================== 第二宇宙：两颗星洞（world 13 / 14） =====================
+     它们不走 drawAnomaly 的「换色天体」老路，而是两颗真正的引力怪物：
+       13 噬星深渊 —— 事件视界 / 七层吸积盘 / 多普勒增亮的光子环 / 极向喷流 / 落入的光
+       14 双生虫洞 —— 两个互相绕转的视界 / 旋转喉管 / 双向粒子流 / 同步双环
+     几何中心仍是 cx / cy / r：点击判定、无人机、宠物站位全部不用改。 */
+  var HOLE_PAL = {
+    13: {
+      accent: '#ffb03a',
+      hot: '#fff7dc',
+      mid: '#ff8c1e',
+      deep: '#2a0700',
+      glow: 'rgba(255,150,45,',
+      planet: { base: '#1a0600', light: '#ffd9a0', dark: '#000000', blotch: '#ff8c1e', blotch2: '#ffd24a' },
+      ring: { color: '#ffb03a', tilt: 0.2 },
+      sky: [
+        { h: 0, top: '#0d0502', bot: '#030101' },
+        { h: 6, top: '#1a0a04', bot: '#070201' },
+        { h: 9, top: '#40200a', bot: '#120601' },
+        { h: 14, top: '#4a240c', bot: '#160702' },
+        { h: 19, top: '#2a1006', bot: '#0a0301' },
+        { h: 24, top: '#0d0502', bot: '#030101' }
+      ]
+    },
+    14: {
+      accent: '#8ff2ff',
+      hot: '#eaffff',
+      mid: '#4fd4ff',
+      deep: '#0a0420',
+      glow: 'rgba(120,220,255,',
+      planet: { base: '#05021a', light: '#d8ffff', dark: '#000000', blotch: '#4fd4ff', blotch2: '#a98bff' },
+      ring: { color: '#8ff2ff', tilt: -0.3 },
+      sky: [
+        { h: 0, top: '#050316', bot: '#020109' },
+        { h: 6, top: '#0a0524', bot: '#040210' },
+        { h: 9, top: '#140a3a', bot: '#070216' },
+        { h: 14, top: '#170c42', bot: '#08021a' },
+        { h: 19, top: '#0b0526', bot: '#040211' },
+        { h: 24, top: '#050316', bot: '#020109' }
+      ]
+    }
+  };
+  // 覆盖调色板：13 原先留给旧「殖民星」，现在归噬星深渊；14 补上
+  PALETTES[13] = HOLE_PAL[13];
+  PALETTES[14] = HOLE_PAL[14];
+
+  PlanetScene.prototype.drawHole = function () {
+    var ctx = this.ctx,
+      r = this.r,
+      t = this.t,
+      kick = this.kick || 0,
+      dl = this.time.daylight;
+    var P = PALETTES[this.world] || HOLE_PAL[13];
+    var sh = kick > 0 && !this.reduced ? Math.sin(t * 80) * r * 0.025 * kick : 0;
+    var cx = this.cx + sh,
+      cy = this.cy;
+    var two = this.world === 14;
+
+    ctx.save();
+
+    /* 外层辉光：整颗天体的存在感，特效拉满靠它先垫底 */
+    var halo = ctx.createRadialGradient(cx, cy, r * 0.28, cx, cy, r * 2.25);
+    halo.addColorStop(0, P.glow + (0.4 + 0.2 * dl) + ')');
+    halo.addColorStop(0.4, P.glow + (0.16 + 0.1 * dl) + ')');
+    halo.addColorStop(1, P.glow + '0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 2.6, 0, TAU);
+    ctx.fill();
+
+    if (!two) {
+      /* ---------------- 13 噬星深渊 ---------------- */
+      // 极向喷流：从两极喷出的相对论射流
+      ctx.save();
+      ctx.translate(cx, cy);
+      for (var sg = -1; sg <= 1; sg += 2) {
+        var jg = ctx.createLinearGradient(0, 0, 0, sg * r * 2.1);
+        jg.addColorStop(0, P.glow + (0.5 + 0.25 * dl) + ')');
+        jg.addColorStop(0.45, P.glow + '0.14)');
+        jg.addColorStop(1, P.glow + '0)');
+        ctx.fillStyle = jg;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.05, 0);
+        ctx.lineTo(r * 0.05, 0);
+        ctx.lineTo(r * 0.4, sg * r * 2.5);
+        ctx.lineTo(-r * 0.4, sg * r * 2.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 吸积盘主体：内圈接近圆形、外圈越压越扁，像一张斜着看的盘
+      for (var lay = 0; lay < 3; lay++) {
+        var rad = r * (0.64 + lay * 0.56);
+        var ys = 0.74 - lay * 0.22;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.3 + t * 0.05);
+        ctx.scale(1, ys);
+        var dg2 = ctx.createRadialGradient(0, 0, rad * 0.42, 0, 0, rad);
+        dg2.addColorStop(0, 'rgba(0,0,0,0)');
+        dg2.addColorStop(0.4, rgba(P.deep, 0.18 + 0.18 * dl));
+        dg2.addColorStop(0.68, rgba(P.mid, 0.38 + 0.3 * dl));
+        dg2.addColorStop(0.87, rgba(P.hot, 0.5 + 0.34 * dl));
+        dg2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = dg2;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 盘上的流纹：两层极细亮弧反向转，模拟物质高速绕转
+      for (var flow = 0; flow < 2; flow++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(t * (flow ? -0.9 : 0.7));
+        ctx.scale(1, 0.3);
+        ctx.strokeStyle = rgba(flow ? P.hot : P.mid, 0.35 + 0.25 * dl);
+        ctx.lineWidth = Math.max(1, r * 0.014);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (0.95 + flow * 0.28), 0.35, 2.2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 多普勒增亮：靠近观察者的一侧更亮；不用大 shadowBlur，免得糊成白团
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.62);
+      ctx.scale(1, 0.3);
+      var dg = ctx.createLinearGradient(-r, 0, r, 0);
+      dg.addColorStop(0, rgba(P.mid, 0.1));
+      dg.addColorStop(0.72, rgba(P.hot, 0.85));
+      dg.addColorStop(1, rgba(P.hot, 0.25));
+      ctx.strokeStyle = dg;
+      ctx.lineWidth = r * 0.05;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.78, -0.6, 0.66);
+      ctx.stroke();
+      ctx.restore();
+
+      // 引力透镜亮边 + 事件视界
+      var ev = r * 0.47;
+      var rim = ctx.createRadialGradient(cx, cy, ev * 0.9, cx, cy, ev * 1.16);
+      rim.addColorStop(0, rgba(P.hot, 0.92));
+      rim.addColorStop(0.55, rgba(P.mid, 0.58));
+      rim.addColorStop(1, P.glow + '0)');
+      ctx.fillStyle = rim;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ev * 1.16, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(cx, cy, ev, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = rgba(P.hot, 0.45 + 0.2 * dl);
+      ctx.lineWidth = Math.max(1, r * 0.009);
+      ctx.beginPath();
+      ctx.arc(cx, cy, ev * 1.015, 0, TAU);
+      ctx.stroke();
+
+      // 螺旋落入的光：一圈圈被撕碎、加速、消失
+      var pts = this._holePts;
+      if (!pts) {
+        pts = this._holePts = [];
+        var rng = mulberry32(9137);
+        for (var i = 0; i < 48; i++) {
+          pts.push({
+            a0: rng() * TAU,
+            d0: 0.4 + rng() * 0.55,
+            sp: 0.45 + rng() * 1.15,
+            sz: 0.8 + rng() * 1.5,
+            ph: rng() * TAU
+          });
+        }
+      }
+      for (var j = 0; j < pts.length; j++) {
+        var q = pts[j];
+        var prog = (t * 0.3 * q.sp + q.ph) % 1;
+        var rad = r * (1.45 - 1.02 * prog);
+        var an = q.a0 + prog * 5.4 + t * 0.22;
+        var px = cx + Math.cos(an) * rad;
+        var py = cy + Math.sin(an) * rad * 0.55;
+        var al = Math.sin(prog * Math.PI) * 0.9;
+        ctx.fillStyle = rgba(q.sz > 1.6 ? P.hot : P.mid, al);
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(0.6, q.sz * (r / 220)), 0, TAU);
+        ctx.fill();
+      }
+    } else {
+      /* ---------------- 14 双生虫洞 ---------------- */
+      var ang2 = t * 0.26;
+      var sep = r * 0.6;
+      var ax = cx - Math.cos(ang2) * sep;
+      var ay = cy - Math.sin(ang2) * sep * 0.26;
+      var bx = cx + Math.cos(ang2) * sep;
+      var by = cy + Math.sin(ang2) * sep * 0.26;
+      var hr = r * 0.33;
+
+      // 喉管：两洞之间被撕开的时空通道
+      for (var k = 0; k < 4; k++) {
+        ctx.save();
+        ctx.strokeStyle = rgba(k % 2 ? P.hot : P.accent, 0.42 - k * 0.06);
+        ctx.lineWidth = r * (0.26 - k * 0.052);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        var mx = (ax + bx) / 2,
+          my = (ay + by) / 2 - r * 0.14;
+        ctx.quadraticCurveTo(mx, my + Math.sin(t * 1.4 + k * 0.8) * r * 0.09, bx, by);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 双向粒子流：在喉管里对撞、回弹
+      for (var i2 = 0; i2 < 34; i2++) {
+        var pr = (t * 0.55 + i2 / 34) % 1;
+        var d2 = i2 % 2 ? pr : 1 - pr;
+        var px2 = ax + (bx - ax) * d2;
+        var py2 = ay + (by - ay) * d2 - Math.sin(d2 * Math.PI) * r * 0.17;
+        ctx.fillStyle = rgba(i2 % 2 ? P.hot : P.accent, 0.72);
+        ctx.beginPath();
+        ctx.arc(px2, py2, Math.max(0.8, r * 0.013), 0, TAU);
+        ctx.fill();
+      }
+
+      // 两个视界：各带一圈反向旋转的吸积环
+      function drawEye(hx, hy, rot, col) {
+        var rg = ctx.createRadialGradient(hx, hy, hr * 0.88, hx, hy, hr * 1.42);
+        rg.addColorStop(0, rgba(col, 0.95));
+        rg.addColorStop(0.5, rgba(col, 0.4));
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(hx, hy, hr * 1.42, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.arc(hx, hy, hr, 0, TAU);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(rot);
+        ctx.scale(1, 0.4);
+        ctx.strokeStyle = rgba(col, 0.7 + 0.25 * dl);
+        ctx.lineWidth = Math.max(1.5, r * 0.02);
+        ctx.setLineDash([r * 0.26, r * 0.11]);
+        ctx.lineDashOffset = -rot * r * 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, hr * 1.2, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawEye(ax, ay, t * 0.95, P.hot);
+      drawEye(bx, by, -t * 0.95, P.accent);
+
+      // 同步双环：外圈反向旋转，脉冲同频
+      for (var e = 0; e < 2; e++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(t * (e ? -0.3 : 0.3));
+        ctx.strokeStyle = rgba(e ? P.accent : P.hot, 0.16 + 0.12 * dl);
+        ctx.lineWidth = Math.max(1, r * 0.008);
+        ctx.setLineDash([r * 0.3, r * 0.18]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * (1.18 + e * 0.16), r * (0.46 + e * 0.06), 0, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // 同步率脉冲：两个视界之间的能量桥
+      var pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+      ctx.strokeStyle = rgba(P.hot, 0.2 + 0.4 * pulse);
+      ctx.lineWidth = Math.max(1, r * 0.01);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   };
 
   /* ---------- 第二宇宙：六种宇宙异象 ----------

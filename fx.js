@@ -83,7 +83,9 @@
     { type: 'triangle', base: 470, bright: 2.2, decay: 0.46, cut: 6000 }, // 10 潮汐 · 水鸣
     { type: 'square', base: 620, bright: 2.6, decay: 0.22, cut: 7600 }, // 11 镜像 · 冷反射
     { type: 'sine', base: 1040, bright: 2.0, decay: 0.5, cut: 9200 }, // 12 逆熵 · 冰铃
-    { type: 'triangle', base: 330, bright: 1.7, decay: 0.4, cut: 4600 } // 13 殖民 · 反应堆
+    { type: 'triangle', base: 330, bright: 1.7, decay: 0.4, cut: 4600 }, // 13 殖民 · 反应堆
+    { type: 'sawtooth', base: 54, bright: 1.22, decay: 0.9, cut: 1150 }, // 13 噬星深渊 · 视界低鸣
+    { type: 'triangle', base: 900, bright: 2.9, decay: 0.4, cut: 9400 } // 14 双生虫洞 · 玻璃回旋
   ];
   function toneOf(w) {
     return TONE[w] || TONE[0];
@@ -278,6 +280,30 @@
     },
     resoDecay: function () {
       blip({ type: 'triangle', f: 420, f2: 230, dur: 0.3, gain: 0.08 });
+    },
+    // 星洞：引力节点命中（音高跟着节点与共振层数走，越点越亮）
+    holeHit: function (i, combo) {
+      var base = 150 + (i || 0) * 46 + Math.min(combo || 0, 9) * 17;
+      blip({ type: 'sine', f: base, f2: base * 2.35, dur: 0.26, gain: 0.14, cut: 5400 });
+      noise({ dur: 0.12, f: 820, f2: 2600, gain: 0.05 });
+    },
+    // 奇点爆发：低频下潜 + 噪声扫频 + 五度堆叠，戴耳机很有排面
+    holeBurst: function () {
+      noise({ dur: 1.15, f: 220, f2: 5200, gain: 0.16, type: 'lowpass' });
+      blip({ type: 'sine', f: 62, f2: 27, dur: 1.5, gain: 0.24, cut: 900 });
+      blip({ type: 'sawtooth', f: 110, f2: 880, dur: 0.9, gain: 0.1, cut: 2600 });
+      [0, 7, 12, 19, 24].forEach(function (n, k) {
+        setTimeout(function () {
+          blip({
+            type: 'triangle',
+            f: 220 * Math.pow(2, n / 12),
+            f2: 330 * Math.pow(2, n / 12),
+            dur: 0.95,
+            gain: 0.09,
+            cut: 7200
+          });
+        }, k * 42);
+      });
     },
     ambience: ambience,
     ambienceOff: ambienceOff

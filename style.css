@@ -5143,3 +5143,269 @@ body[data-reso='8'] #stage { animation: resoPulse 2.6s ease-in-out infinite; }
   align-items: center;
   gap: 0.1em;
 }
+
+/* ============================================================
+   第二宇宙：两颗星洞（13 噬星深渊 / 14 双生虫洞）
+   面板直接长在星球舞台下面，配色跟着当前星洞走：
+   深渊是吸积盘的橙金，虫洞是视界的冰青 + 紫。
+   ============================================================ */
+body[data-world='13'] {
+  --hole-a: #ffb03a;
+  --hole-b: #fff3c8;
+  --hole-c: #7a2a00;
+  --hole-glow: rgba(255, 150, 45, 0.55);
+}
+body[data-world='14'] {
+  --hole-a: #8ff2ff;
+  --hole-b: #e6fdff;
+  --hole-c: #1d0b45;
+  --hole-glow: rgba(120, 220, 255, 0.55);
+}
+
+.hole {
+  position: relative;
+  border-radius: 16px;
+  padding: 11px 12px 12px;
+  border: 1px solid var(--hole-a);
+  background:
+    radial-gradient(circle at 50% -30%, var(--hole-glow), transparent 62%),
+    linear-gradient(180deg, rgba(10, 4, 2, 0.72), rgba(0, 0, 0, 0.55));
+  box-shadow:
+    0 10px 30px -18px var(--hole-glow),
+    inset 0 0 26px -12px var(--hole-a);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+.hole::before {
+  /* 吸积流光：一条缓慢移动的高光带 */
+  content: '';
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(105deg, transparent 42%, var(--hole-glow) 50%, transparent 58%);
+  opacity: 0.12;
+  animation: holeSweep 7s linear infinite;
+  pointer-events: none;
+}
+@keyframes holeSweep {
+  from {
+    transform: translateX(-40%) rotate(3deg);
+  }
+  to {
+    transform: translateX(40%) rotate(3deg);
+  }
+}
+.hole.hidden {
+  display: none;
+}
+.hole-head {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.hole-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--hole-b);
+  text-shadow: 0 0 14px var(--hole-glow);
+}
+.hole-power {
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  color: var(--hole-a);
+  font-variant-numeric: tabular-nums;
+}
+.hole-bar {
+  position: relative;
+  height: 11px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.hole-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--hole-c), var(--hole-a) 55%, var(--hole-b));
+  box-shadow: 0 0 14px var(--hole-glow);
+  transition: width 0.16s linear;
+  position: relative;
+}
+.hole-bar i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-100%);
+  animation: holeFlow 2.4s linear infinite;
+}
+@keyframes holeFlow {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.hole-nodes {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 6px 0 2px;
+}
+.hole-node {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 2px solid var(--hole-a);
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.3), rgba(0, 0, 0, 0.62) 70%);
+  color: var(--hole-b);
+  font-size: 23px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow:
+    0 0 20px -5px var(--hole-glow),
+    inset 0 0 16px -8px var(--hole-a);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.hole-node:active {
+  transform: scale(0.88);
+  box-shadow: 0 0 32px 2px var(--hole-glow);
+}
+.hole-node.on {
+  border-color: var(--hole-b);
+  box-shadow:
+    0 0 28px 3px var(--hole-glow),
+    inset 0 0 22px -4px var(--hole-b);
+  animation: holePulse 1.7s ease-in-out infinite;
+}
+@keyframes holePulse {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.45);
+  }
+}
+
+.hole-row {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.hole-burst {
+  flex: 1;
+  border: 1px solid var(--hole-a);
+  border-radius: 12px;
+  padding: 11px 8px;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--hole-b);
+  background: linear-gradient(180deg, var(--hole-c), rgba(0, 0, 0, 0.5));
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition:
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.hole-burst:disabled {
+  opacity: 0.55;
+  cursor: default;
+  filter: grayscale(0.5);
+}
+.hole-burst.hot {
+  box-shadow:
+    0 0 24px -2px var(--hole-glow),
+    inset 0 0 18px -6px var(--hole-b);
+  animation: holeBreath 1.15s ease-in-out infinite;
+}
+@keyframes holeBreath {
+  0%,
+  100% {
+    filter: brightness(1);
+    box-shadow: 0 0 16px -4px var(--hole-glow);
+  }
+  50% {
+    filter: brightness(1.55);
+    box-shadow: 0 0 34px 4px var(--hole-glow);
+  }
+}
+.hole-back {
+  border: 1px solid var(--hole-a);
+  border-radius: 12px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  color: var(--hole-b);
+  background: rgba(0, 0, 0, 0.34);
+  cursor: pointer;
+}
+.hole-foot {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--hole-a);
+  font-variant-numeric: tabular-nums;
+}
+.hole-tip {
+  position: relative;
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #bfae95;
+  opacity: 0.9;
+}
+
+/* ===== 轮回：第一宇宙通关后的重开按钮 ===== */
+.rebirth-box {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rebirth-box.hidden {
+  display: none;
+}
+.rebirth-btn {
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  padding: 13px 12px;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #2a1200;
+  background: linear-gradient(135deg, #ffe9a8 0%, #ffb03a 42%, #d2620a 100%);
+  box-shadow:
+    0 10px 26px -12px rgba(255, 150, 45, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rebirth-btn:active {
+  transform: scale(0.985);
+  filter: brightness(0.95);
+}
+
+/* 星洞里把普通跃迁按钮收起来，只保留星洞自己的操作 */
+body[data-world='13'] .travel-box,
+body[data-world='14'] .travel-box {
+  display: none;
+}
