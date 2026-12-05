@@ -7639,103 +7639,202 @@
     const done = p ? !!p.worldDone : i < mainTop();
     return done ? '已通关 · 自动收集中' : '已解锁 · 可进入';
   }
-  // v5：星系轨道。只放已经拥有的星球，各自按不同半径/速度公转；
-  // 点轨道上的星球直接进入（复用 galaxyView 的 [data-planet] 事件委托）。
-  function renderOrbits() {
-    const box = gxEl('gxRings');
-    if (!box) return;
-    const top = mainTop();
-    const map = gxEl('gxMap');
-    const mw = (map && map.clientWidth) || 360;
-    const mh = (map && map.clientHeight) || 420;
-    // 轨道半径跟着地图尺寸走：手机上也能完整看到最外圈，不会被裁掉
-    const maxR = Math.max(64, Math.min(mw, mh) / 2 - 34);
-    const n = top + 1;
-    let html = '';
-    for (let i = 0; i <= top; i++) {
-      const w = WORLDS[i];
-      if (!w) continue;
-      const r = n <= 1 ? maxR * 0.6 : 60 + (maxR - 60) * (i / (n - 1));
-      const size = Math.round(r * 2);
-      const dur = 24 + i * 6;
-      // 黄金角错开初始相位，打开星系时不会全部挤在 12 点方向
-      const delay = -(dur * ((i * 0.381966) % 1));
-      const cur = i === state.world;
-      const meta = WORLD_META[i] || {};
-      const ball = 22 + Math.round(12 * Math.min(1, r / maxR));
-      html +=
-        '<div class="gx-ring" style="--size:' + size + 'px;--dur:' + dur + 's;--delay:' + delay.toFixed(1) + 's">' +
-        '<button class="gx-orb' + (cur ? ' cur' : '') + (i % 2 ? ' up' : '') + '" type="button" data-planet="' + i + '" aria-label="进入' + w.name + '">' +
-        '<span class="gx-orb-ball" style="--c1:' + (meta.c1 || '#dbe6ff') + ';--c2:' + (meta.c2 || '#2b4166') +
-        ';width:' + ball + 'px;height:' + ball + 'px">' +
-        '<span class="gx-orb-emoji">' + w.emoji + '</span></span>' +
-        '<i>' + w.name + '</i>' + (cur ? '<em>当前</em>' : '') +
-        '</button></div>';
-    }
-    box.innerHTML = html;
-    const tip = gxEl('gxMapTip');
-    if (tip) tip.textContent = '已拥有 ' + (top + 1) + ' 颗星球 · 点星球进入';
+  /* ---- v1.35 星系总览：两个宇宙分开看，星球用球体画（不用 emoji） ---- */
+  var gxUniTab = 1; // 1 = 第一宇宙，2 = 第二宇宙
+  // 用函数声明：renderGalaxy 在启动阶段（这个 const 还没初始化前）就会被调用
+  function uni2Unlocked() {
+    return num(state.holeOpen) >= 1 || num(state.rebirth && state.rebirth.n) > 0;
   }
+  // 每颗星球的视觉类型：环行星 / 恒星 / 中子星 / 黑洞 / 金曜 / 终焉 / 星云 / 冰封 / 熔核 / 晶体 / 幽灵
+  // 写成函数：renderGalaxy 在启动阶段就会被调用，数组用 var 那时还没赋值
+  function orbTypeOf(i) {
+    return ['rock','rock','ringed','star','neutron','hole','gold','inf','neb','ice','melt','crystal','void'][i] || 'rock';
+  }
+
+  function orbHtml(i) {
+    const m = WORLD_META[i] || {};
+    const t = orbTypeOf(i);
+    const st = '--c1:' + (m.c1 || '#dbe6ff') + ';--c2:' + (m.c2 || '#2b4166');
+    return '<span class="pl-orb ' + t + '" style="' + st + '">' +
+      (t === 'ringed' ? '<span class="pl-ring"></span>' : '') +
+      (t === 'star' ? '<span class="pl-flare"></span>' : '') +
+      (t === 'neutron' ? '<span class="pl-beam"></span>' : '') +
+      (t === 'hole' ? '<span class="pl-disk"></span>' : '') +
+      '</span>';
+  }
+
+  // 卡片里的短状态：卡片窄，长句会被省略号吃掉
+  function planetStateShort(i) {
+    const cur = i === state.world;
+    const p = state.pdata && state.pdata[i];
+    const done = cur ? !!state.worldDone : !!(p && p.worldDone);
+    const reached = i <= mainTop();
+    const next = i === state.world + 1 && state.worldDone;
+    if (cur) return done ? '自动收集中' : '第 ' + (num(state.rank) + 1) + ' 阶 · 经营中';
+    if (next) return num(state.dust) >= W().gate ? '门槛已够' : '还差 ' + fmt(W().gate - num(state.dust));
+    if (!reached) return '未解锁';
+    return done ? '自动收集中' : '可进入';
+  }
+
+  function planetCardHtml(i) {
+    const w = WORLDS[i];
+    if (!w) return '';
+    const cur = i === state.world;
+    const p = state.pdata && state.pdata[i];
+    const done = cur ? !!state.worldDone : !!(p && p.worldDone);
+    const reached = i <= mainTop();
+    const next = i === state.world + 1 && state.worldDone;
+    const locked = !reached && !next;
+    const rankNow = cur ? num(state.rank) : num(p && p.rank);
+    const pct = done ? 100 : locked ? 0 : clamp(Math.round((rankNow / 8) * 100) || 0, 0, 100);
+    const tag = cur ? '当前' : done ? '通关' : locked ? '锁定' : next ? '跃迁' : '进入';
+    const cls = 'pl-card' + (cur ? ' cur' : '') + (done && !cur ? ' done' : '') +
+      (locked ? ' locked' : '') + (next ? ' next' : '');
+    return '<article class="' + cls + '" data-planet="' + i + '">' +
+      '<div class="pl-head">' + orbHtml(i) +
+        '<div class="pl-id"><b>' + w.name + '</b><span>' + planetStateShort(i) + '</span></div>' +
+        '<span class="pl-tag">' + tag + '</span>' +
+      '</div>' +
+      '<div class="pl-nums">' +
+        '<div><span>星尘</span><b>' + fmt(planetTotalOf(i)) + '</b></div>' +
+        '<div><span>星章</span><b>' + fmt(badgeStockOf(i)) + '</b></div>' +
+      '</div>' +
+      '<div class="pl-bar"><i style="width:' + pct + '%"></i></div>' +
+      '</article>';
+  }
+
+  function satCardHtml(e) {
+    const isGold = !!e.gold;
+    const sk = satSkillOf(e);
+    return '<article class="pl-card sat' + (isGold ? ' gold' : '') + '"' +
+      (isGold ? ' data-sat="gold"' : '') + '>' +
+      '<div class="pl-head"><span class="pl-orb ' + (isGold ? 'gold' : 'rock') + '" style="--c1:#ffe79a;--c2:#a97612"></span>' +
+      '<div class="pl-id"><b>' + (e.name || '卫星') + '</b><span>' +
+      (isGold ? 'VIP 卫星 · 全星系 ×' + GOLD_SAT_RATE : (sk ? sk.def.name + ' Lv.' + sk.lv : '技能待觉醒')) +
+      '</span></div><span class="pl-tag">卫星</span></div>' +
+      '<div class="pl-nums"><div><span>' + (isGold ? '祭坛星章' : '技能效果') + '</span><b>' +
+      (isGold ? fmt(badgeStockOf(GOLD_KEY)) : (sk ? sk.def.desc(sk.val) : '—')) + '</b></div></div>' +
+      '</article>';
+  }
+
+  function holeCardHtml(hi) {
+    const wi = HOLE_FIRST + hi;
+    const m = HOLE_META[hi];
+    const cur = state.world === wi;
+    const p = state.pdata && state.pdata[wi];
+    const done = !!(p && p.worldDone);
+    const locked = wi > HOLE_FIRST && num(state.holeOpen) < 2;
+    const mass = num(state.holeTotal && state.holeTotal[wi]);
+    const pct = clamp(Math.round((mass / m.target) * 100) || 0, 0, 100);
+    const st = locked ? '未开启 · 先吞满噬星深渊'
+      : done ? '已毕业'
+      : cur ? '吸积中'
+      : '可进入';
+    const cls = 'pl-card holecard' + (cur ? ' cur' : '') + (done ? ' done' : '') + (locked ? ' locked' : '');
+    return '<article class="' + cls + '" data-hole="' + wi + '">' +
+      '<div class="pl-head">' +
+        '<span class="pl-orb event" style="--c1:' + m.c1 + ';--c2:' + m.c2 + '"><span class="pl-disk"></span></span>' +
+        '<div class="pl-id"><b>' + m.name + '</b><span>' + st + '</span></div>' +
+        '<span class="pl-tag">星洞</span>' +
+      '</div>' +
+      '<div class="pl-nums">' +
+        '<div><span>已吞质量</span><b>' + fmt(mass) + '</b></div>' +
+        '<div><span>毕业线</span><b>' + fmt(m.target) + '</b></div>' +
+      '</div>' +
+      '<div class="pl-bar"><i style="width:' + pct + '%"></i></div>' +
+      '</article>';
+  }
+
+  // 第二宇宙封印时的门：把「先通关 → 再轮回」讲明白
+  function uniGateHtml() {
+    const n = Math.floor(num(state.rebirth && state.rebirth.n));
+    const cleared = !!state.cleared;
+    const line = (ok, txt) =>
+      '<li class="' + (ok ? 'ok' : 'cur') + '"><i>' + (ok ? '✓' : '·') + '</i>' + txt + '</li>';
+    return '<div class="gx-gate">' +
+      '<div class="gate-orb"><span></span></div>' +
+      '<h3>第二宇宙 · 封印中</h3>' +
+      '<p>两个星洞只吞得下<b>轮回过</b>的宇宙。先打通第一宇宙，再执行一次轮回。</p>' +
+      '<ul>' +
+        line(cleared, '打通第一宇宙全部 13 颗星球') +
+        line(cleared, '执行轮回：重置第一宇宙，点击力 ×100') +
+        line(cleared, '开启星洞：噬星深渊 → 双生虫洞') +
+      '</ul>' +
+      (cleared
+        ? '<button class="gate-btn" data-rebirth type="button">立即轮回 · 撕开宇宙边界</button>'
+        : '<button class="gate-btn ghost" data-goto="' + MAIN_LAST + '" type="button">去通关「幽灵星」</button>') +
+      (n > 0 ? '<p class="gate-note">已轮回 ' + n + ' 次（上限 6 次）</p>' : '') +
+      '</div>';
+  }
+
+  function stageUni1() {
+    let html = '<div class="gx-sec"><b>第一宇宙</b><i>主线 ' + (mainTop() + 1) + ' / 13 颗</i></div>' +
+      '<div class="pl-grid">';
+    for (let i = 0; i <= MAIN_LAST; i++) html += planetCardHtml(i);
+    const extra = Object.values(state.extraPlanets || {});
+    extra.forEach(e => { html += satCardHtml(e); });
+    html += '</div>';
+    html += '<button class="gx-divider" type="button" data-uni-tab="2">' +
+      '<span class="dv"></span><span class="dvt"><b>第二宇宙 · 星洞区</b><i>' +
+      (uni2Unlocked() ? '已开启，点这里进去' : '封印中 · 需在第一宇宙完成一次轮回') +
+      '</i></span><span class="dv"></span></button>';
+    return html;
+  }
+
+  function stageUni2() {
+    if (!uni2Unlocked()) return uniGateHtml();
+    const n = Math.floor(num(state.rebirth && state.rebirth.n));
+    let html = '<div class="gx-sec"><b>第二宇宙</b><i>已轮回 ' + n + ' 次 · 点击力 ×' + fmt(Math.pow(100, Math.min(6, n))) + '</i></div>' +
+      '<div class="pl-grid">';
+    html += holeCardHtml(0);
+    html += holeCardHtml(1);
+    html += '</div>';
+    html += '<button class="gx-divider" type="button" data-uni-tab="1">' +
+      '<span class="dv"></span><span class="dvt"><b>返回第一宇宙</b><i>星洞进度会留着，随时能来回切</i></span><span class="dv"></span></button>';
+    return html;
+  }
+
   function renderGalaxy() {
     const root = gxEl('galaxyView');
     if (!root) return;
+    if (gxUniTab !== 2) gxUniTab = 1; // 启动早期 var 还没赋值
     let who = '我的';
     try { who = localStorage.getItem('aiweb.clicker.name') || '我的'; } catch (e) {}
     const name = (state.galaxyName || '').trim();
     if (gxEl('gxName')) gxEl('gxName').textContent = name || (who + '星系');
-    // 副标题改成实时状态：现在在哪颗星球、一共解锁了几颗
+
+    const curW = WORLDS[state.world] || {};
+    const rn = Math.floor(num(state.rebirth && state.rebirth.n));
     if (gxEl('gxSub')) {
-      const curW = WORLDS[state.world] || {};
-      gxEl('gxSub').textContent = '当前 ' + (curW.emoji ? curW.emoji + ' ' : '') +
-        (curW.name || '星球') + ' · 共 ' + (mainTop() + 1) + ' 颗星球';
+      gxEl('gxSub').textContent = '当前 ' + (curW.name || '星球') +
+        ' · 第一宇宙 ' + (mainTop() + 1) + '/13' + (rn > 0 ? ' · 轮回 ' + rn + ' 次' : '');
     }
+    // 宇宙切换：明确分开，第二宇宙未开启时点不动
+    const box = gxEl('gxUni');
+    if (box) box.dataset.tab = String(gxUniTab);
+    const t1 = box && box.querySelector('[data-uni-tab="1"]');
+    const t2 = gxEl('gxUni2Tab');
+    if (t1) t1.classList.toggle('on', gxUniTab === 1);
+    if (t2) {
+      t2.classList.toggle('on', gxUniTab === 2);
+      t2.classList.toggle('locked', !uni2Unlocked());
+    }
+    const n2 = gxEl('gxUni2Note');
+    if (n2) n2.textContent = uni2Unlocked()
+      ? (isHole(state.world) ? '星洞 · 进行中' : '星洞 · 已开启')
+      : '未开启 · 需轮回';
+
     if (gxEl('gxDust')) gxEl('gxDust').textContent = fmt(state.dust);
     if (gxEl('gxCps')) gxEl('gxCps').textContent = '+' + fmt(cps());
     if (gxEl('gxBadge')) gxEl('gxBadge').textContent = fmt(badgeStockTotal());
     if (gxEl('gxTp')) gxEl('gxTp').textContent = fmt(tpNow());
-    const grid = gxEl('gxGrid');
-    if (!grid) return;
-    let html = '';
-    WORLDS.forEach((w, i) => {
-      const cur = i === state.world;
-      const p = state.pdata && state.pdata[i];
-      const done = i === state.world ? !!state.worldDone : !!(p && p.worldDone);
-      const locked = i > mainTop() && !(i === state.world + 1 && state.worldDone);
-      html +=
-        '<div class="gx-card' + (locked ? ' locked' : '') + (done ? ' done' : '') + (cur ? ' cur' : '') +
-        '" data-planet="' + i + '">' +
-        '<span class="gx-emoji">' + w.emoji + '</span>' +
-        '<span class="gx-pname">' + w.name + '</span>' +
-        '<span class="gx-pstate">' + planetStateLabel(i) + '</span>' +
-        '<span class="gx-pbadge">星章 ' + fmt(badgeStockOf(i)) + '</span>' +
-        '<span class="gx-ptotal">星尘 ' + fmt(planetTotalOf(i)) + '</span>' +
-        '</div>';
-    });
-    const extra = Object.values(state.extraPlanets || {});
-    extra.forEach(e => {
-      const sk = satSkillOf(e);
-      // 金曜星是 VIP 卫星：不占星球，点开是它的祭坛
-      const isGold = !!e.gold;
-      html +=
-        '<div class="gx-card done sat' + (isGold ? ' gold' : '') + '"' +
-        (isGold ? ' data-sat="gold"' : '') + '>' +
-        '<span class="gx-emoji">' + (e.emoji || '🪐') + '</span>' +
-        '<span class="gx-pname">' + e.name + '</span>' +
-        '<span class="gx-pstate">' +
-        (isGold
-          ? '卫星 · 全星系 ×' + GOLD_SAT_RATE + ' · 祭坛 Lv.' + (goldLv('prod') + goldLv('exp'))
-          : '卫星 · ' + (sk ? sk.def.name + ' Lv.' + sk.lv : '技能待觉醒')) +
-        '</span>' +
-        '<span class="gx-ptotal">' +
-        (isGold
-          ? '星章 ' + fmt(badgeStockOf(GOLD_KEY)) + ' · 点开祭坛'
-          : sk ? sk.def.desc(sk.val) : '—') +
-        '</span>' +
-        '</div>';
-    });
-    grid.innerHTML = html;
-    renderOrbits();
+
+    const stage = gxEl('gxStage');
+    if (!stage) return;
+    stage.innerHTML = gxUniTab === 2 ? stageUni2() : stageUni1();
   }
+  // resize 时重排（旧代码的入口名保留）
+  function renderOrbits() { renderGalaxy(); }
   function showGalaxy() {
     const root = gxEl('galaxyView');
     if (!root) return;
@@ -8066,8 +8165,9 @@
   /* ---- 更新公告：老玩家进游戏看两次，新用户不弹 ----
      版本号规则：一律三位「主.次.修」，如 2.0.01、2.0.02、2.1.0；
      发版只改这一处 NOTICE_VER 和顶部公告里的文字，别再用 v5.x 那种两位写法。 ---- */
-  const NOTICE_VER = '1.34.0';
+  const NOTICE_VER = '1.34.10';
   const NOTICE_HTML = [
+    '<h4>v' + NOTICE_VER + ' 星系总览重做 · 两个宇宙彻底分开</h4><ul><li>星系界面<b>整个重写</b>：不再用 emoji 贴纸和灰卡片，13 颗星球全部用 CSS 画成会发光的球体——土星套着环、太阳在呼吸、中子星射出极向光束、黑洞围着一圈吸积盘、晶体星是棱面球、幽灵星泛着冷光</li><li><b>第一宇宙和第二宇宙彻底分开</b>：顶上两个宇宙标签，第一宇宙只有 13 颗主线星球，第二宇宙只有两个星洞，各自单独一页，不再从头到尾连成一长串</li><li>第二宇宙写清了<b>怎么开</b>：未轮回时是一道封印门，按顺序列出「打通 13 颗 → 执行一次轮回 → 撕开边界」，按钮直接带你去通关，或当场轮回</li><li>每张星球卡带上进度条和状态标签：<b>当前 / 通关 / 跃迁 / 锁定</b>一眼分清，星尘和星章各占一行；星洞卡显示已吞质量和毕业线的进度</li><li>底部功能栏换成线性图标：排行榜、星球预览、天赋树、星章商店、统计、拍卖、星域共点、签到、VIP、玩家群</li></ul>',
     '<h4>v' + NOTICE_VER + ' 轮回与两颗星洞 · 点击力 ×100</h4><ul><li>第一宇宙通关后能<b>轮回</b>：重置第一宇宙，点击力永久 ×100，最多叠 6 次（×1e12）；宠物、星章、成就、天赋、商店全部保留</li><li>轮回会开启<b>第二宇宙</b>：🕳️ 噬星深渊（吞满 1000 京）→ 🌀 双生虫洞（吞满 10 万京），两颗都有自己的画面、天幕和音效</li><li>星洞里多了主动玩法：<b>三个引力节点</b>轮流点吃质量、叠共振、攒能量；能量满 100 放<b>奇点爆发</b>，15 秒全产出 ×6；双生虫洞还要<b>交替命中</b>维持同步率</li><li>噬星深渊是三层吸积盘 + 光子环 + 极向喷流；双生虫洞是两个互相绕转的视界 + 旋转喉管 + 双向粒子流；点击音、节点音、爆发音都是新做的</li><li>从星洞随时能「回第一宇宙」，回来的位置记着；星洞进度按星洞各存一份</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星章按合计算 · 身份不再只认当前星球 · 商人能买了</h4><ul><li>修了「星球里明明有 20 枚星章，身份却只说有 4 枚」：身份判定和「下一站」进度条以前只看<b>当前这颗星球</b>的余量，进度条那处还错取成了小游戏星章，所以两个数字对不上</li><li>现在身份判定、「还差什么」提示、下一站进度条、顶部星章、天赋树、星章商店、金曜星祭坛全部按<b>所有星球合计</b>算；买东西也从合计里扣，先扣当前星球，不够自动用别的星球的零头</li><li>修了<b>星章商人点不动</b>：商人的面板和星章商店用了同一个弹窗 id，结果货画进了商店里，点按钮又被商店的点击处理接走，认不出药水。现在两边彻底分开，药水也从星章合计里扣</li><li>每颗星球自己的余额没变，星系总览里仍能看到每颗星的明细</li></ul>',
     '<h4>v' + NOTICE_VER + ' 星章合起来花 · 日冕耀斑能放了 · 新星章图标</h4><ul><li>天赋树、星章商店、金曜星祭坛、星球药水商店现在都按<b>所有星球的星章合计</b>扣钱：以前各存各的、必须凑够某一颗星球，散着攒也买不了；天赋面板顶部直接显示「可用星章」</li><li>修了太阳的<b>日冕耀斑</b>充能满了却点不动的问题：按钮建出来的时机晚于事件绑定，点击没接上；同时把「充满」判定放宽 1 点，充满后不会再被小数差一点卡住</li><li>星章换新图标了：金色六边棱章 + 青色水晶核心 + 暖色光晕，顶部、天赋树、星章商店、小游戏面板统一换成这个</li></ul>',
@@ -8243,6 +8343,24 @@
     if (!root) return;
     gxBound = true;
     root.addEventListener('click', e => {
+      // 宇宙切换：第二宇宙没开启时点不进去，直接说明原因
+      const tabBtn = e.target.closest('[data-uni-tab]');
+      if (tabBtn) {
+        const t = Number(tabBtn.dataset.uniTab);
+        if (t === 2 && !uni2Unlocked()) {
+          toast('第二宇宙封印中：先打通第一宇宙 13 颗星球，再完成一次轮回', 3200);
+          return;
+        }
+        gxUniTab = t;
+        renderGalaxy();
+        return;
+      }
+      const rbBtn = e.target.closest('[data-rebirth]');
+      if (rbBtn) { doRebirth(); renderGalaxy(); return; }
+      const goBtn = e.target.closest('[data-goto]');
+      if (goBtn) { gxEnterPlanet(Number(goBtn.dataset.goto)); return; }
+      const holeCard = e.target.closest('[data-hole]');
+      if (holeCard) { hideGalaxy(); enterHole(Number(holeCard.dataset.hole)); return; }
       const card = e.target.closest('[data-planet]');
       if (card) { gxEnterPlanet(Number(card.dataset.planet)); return; }
       if (e.target.closest('[data-sat]')) { renderGoldModal(); openGxModal('goldModal'); return; }

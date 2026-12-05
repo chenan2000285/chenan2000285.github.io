@@ -5409,3 +5409,287 @@ body[data-world='13'] .travel-box,
 body[data-world='14'] .travel-box {
   display: none;
 }
+
+/* ============================================================
+   v1.35 星系总览重制：深空 + 行星球体（不用 emoji）
+   ============================================================ */
+.galaxy-view{
+  padding:14px 12px 150px;
+  background:
+    radial-gradient(92% 50% at 50% -8%, #23346b 0%, rgba(10,14,26,0) 60%),
+    radial-gradient(70% 46% at 100% 96%, rgba(96,44,160,.26), rgba(6,8,14,0) 62%),
+    radial-gradient(60% 40% at 0% 74%, rgba(30,90,160,.18), rgba(6,8,14,0) 60%),
+    linear-gradient(180deg,#080b14 0%,#05070d 100%);
+}
+.galaxy-view::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.7;
+  background-image:
+    radial-gradient(1.1px 1.1px at 12% 8%, rgba(255,255,255,.85), transparent),
+    radial-gradient(1px 1px at 78% 6%, rgba(200,225,255,.8), transparent),
+    radial-gradient(1.4px 1.4px at 42% 16%, rgba(255,255,255,.7), transparent),
+    radial-gradient(1px 1px at 88% 22%, rgba(255,255,255,.55), transparent),
+    radial-gradient(1px 1px at 22% 34%, rgba(210,230,255,.6), transparent),
+    radial-gradient(1.2px 1.2px at 64% 44%, rgba(255,255,255,.5), transparent),
+    radial-gradient(1px 1px at 8% 56%, rgba(255,255,255,.5), transparent),
+    radial-gradient(1px 1px at 92% 62%, rgba(210,235,255,.6), transparent),
+    radial-gradient(1.3px 1.3px at 36% 72%, rgba(255,255,255,.45), transparent),
+    radial-gradient(1px 1px at 72% 84%, rgba(255,255,255,.45), transparent),
+    radial-gradient(1.1px 1.1px at 16% 92%, rgba(210,230,255,.5), transparent),
+    radial-gradient(1px 1px at 54% 96%, rgba(255,255,255,.4), transparent);
+}
+.galaxy-view > *{position:relative;z-index:1;}
+
+/* ---- 顶部 ---- */
+.gx-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 14px;}
+.gx-brand{display:flex;align-items:center;gap:10px;min-width:0;}
+.gx-mark{width:38px;height:38px;flex:none;fill:none;stroke:rgba(150,190,255,.8);stroke-width:1.5;}
+.gx-mark .mk-core{fill:#9fd0ff;stroke:none;filter:drop-shadow(0 0 7px #6fa8ff);}
+.gx-mark .mk-ring{opacity:.7;transform-origin:24px 24px;animation:mkOrb 14s linear infinite;}
+.gx-mark .r2{opacity:.42;animation-duration:18s;animation-direction:reverse;}
+.gx-mark .mk-dot{fill:#ffe9a8;stroke:none;}
+@keyframes mkOrb{to{rotate:360deg;}}
+.gx-name-wrap{display:flex;flex-direction:column;min-width:0;}
+.gx-name-wrap b{font-size:18px;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-shadow:0 0 18px rgba(120,170,255,.45);}
+.gx-name-wrap span{font-size:10.5px;opacity:.6;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gx-top-acts{display:flex;align-items:center;gap:7px;}
+.gx-icon-btn{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%;
+  border:1px solid rgba(150,180,255,.16);background:rgba(255,255,255,.06);color:#cfd8ea;padding:0;}
+.gx-icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.gx-icon-btn:active{transform:scale(.93);border-color:rgba(150,190,255,.45);}
+
+/* ---- 宇宙切换：两个宇宙彻底分开 ---- */
+.gx-uni{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;margin:0 0 12px;
+  border-radius:15px;background:rgba(255,255,255,.045);border:1px solid rgba(140,170,255,.13);overflow:hidden;}
+.gx-uni-ind{position:absolute;top:4px;left:4px;width:calc(50% - 4px);height:calc(100% - 8px);
+  border-radius:11px;pointer-events:none;
+  background:linear-gradient(135deg,rgba(110,170,255,.34),rgba(150,110,255,.3));
+  border:1px solid rgba(170,200,255,.34);box-shadow:0 6px 16px -8px rgba(90,140,255,.9);
+  transition:translate .3s cubic-bezier(.4,0,.2,1);}
+.gx-uni[data-tab="2"] .gx-uni-ind{translate:100% 0;}
+.gx-uni button{position:relative;z-index:1;border:0;background:none;color:#a8b4cc;
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:11px;}
+.gx-uni button b{font-size:12.5px;font-weight:650;letter-spacing:.5px;}
+.gx-uni button em{font-style:normal;font-size:9px;opacity:.62;}
+.gx-uni button.on{color:#eef4ff;}
+.gx-uni button.locked em{color:#ffb27a;opacity:.9;}
+
+/* ---- 指标 ---- */
+.gx-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px;}
+.gx-m{border-radius:13px;border:1px solid rgba(130,160,230,.14);
+  background:linear-gradient(160deg,rgba(40,52,80,.55),rgba(12,16,26,.72));
+  padding:9px 5px;display:flex;flex-direction:column;gap:4px;text-align:center;}
+.gx-m span{font-size:9px;letter-spacing:.4px;opacity:.5;display:flex;align-items:center;justify-content:center;gap:2px;}
+.gx-m b{font-size:13.5px;font-weight:650;color:#e8f0ff;text-shadow:0 0 14px rgba(120,180,255,.4);
+  overflow:hidden;text-overflow:ellipsis;}
+.gx-sky{width:100%;border-radius:12px;border:1px solid rgba(140,170,230,.14);
+  background:rgba(255,255,255,.04);color:#b9c8e2;font-size:11px;padding:9px 12px;
+  text-align:left;margin-bottom:12px;}
+
+/* ---- 分区标题 ---- */
+.gx-sec{display:flex;align-items:baseline;justify-content:space-between;margin:2px 2px 10px;}
+.gx-sec b{font-size:12.5px;letter-spacing:2px;color:#cfe0ff;text-shadow:0 0 12px rgba(120,180,255,.5);}
+.gx-sec i{font-style:normal;font-size:10.5px;opacity:.5;}
+
+/* ---- 星球卡 ---- */
+.pl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.pl-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:11px 11px 10px;
+  border-radius:16px;cursor:pointer;overflow:hidden;
+  background:linear-gradient(158deg,rgba(34,44,70,.9),rgba(12,16,26,.94));
+  border:1px solid rgba(130,160,230,.15);
+  box-shadow:0 8px 20px -14px #000,inset 0 1px 0 rgba(255,255,255,.06);
+  transition:transform .14s ease,border-color .2s ease,box-shadow .2s ease;}
+.pl-card:active{transform:scale(.975);}
+.pl-card.cur{border-color:rgba(120,185,255,.6);
+  box-shadow:0 0 0 1px rgba(120,185,255,.22) inset,0 0 22px -8px rgba(90,160,255,.9);}
+.pl-card.done{border-color:rgba(226,188,96,.32);}
+.pl-card.next{border-color:rgba(150,255,215,.38);}
+.pl-card.locked{opacity:.44;}
+.pl-card.locked .pl-orb{filter:grayscale(.85) brightness(.62);}
+.pl-head{display:flex;align-items:center;gap:9px;}
+.pl-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.pl-id b{font-size:13.5px;font-weight:650;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pl-id span{font-size:10px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pl-tag{flex:none;font-size:9px;padding:2px 6px;border-radius:999px;border:1px solid rgba(255,255,255,.16);
+  color:#b9c6de;background:rgba(255,255,255,.06);letter-spacing:.4px;}
+.pl-card.cur .pl-tag{color:#08111f;background:linear-gradient(135deg,#a5d4ff,#6aa8ff);border-color:transparent;font-weight:700;}
+.pl-card.done .pl-tag{color:#ffdf9a;border-color:rgba(255,215,120,.4);background:rgba(255,200,80,.1);}
+.pl-nums{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+.pl-nums div{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.pl-nums span{font-size:9px;opacity:.45;letter-spacing:.4px;}
+.pl-nums b{font-size:12.5px;font-weight:600;color:#e6eefc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pl-card.done .pl-nums b{color:#ffe2a6;}
+.pl-bar{height:3px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;}
+.pl-bar i{display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,#5aa9ff,#8ee8ff);box-shadow:0 0 8px rgba(110,190,255,.7);
+  transition:width .4s ease;}
+.pl-card.done .pl-bar i{background:linear-gradient(90deg,#e8b95c,#ffe9a8);box-shadow:0 0 8px rgba(255,214,120,.6);}
+.pl-card.locked .pl-bar i{background:rgba(255,255,255,.18);box-shadow:none;}
+.pl-card.sat{border-style:dashed;}
+.pl-card.sat.gold{border-color:rgba(255,210,90,.6);
+  background:linear-gradient(158deg,rgba(90,70,20,.6),rgba(20,16,8,.94));
+  box-shadow:0 0 20px -8px rgba(255,210,90,.9);}
+
+/* ---- 行星球体 ---- */
+.pl-orb{position:relative;flex:none;width:46px;height:46px;border-radius:50%;
+  background:radial-gradient(circle at 34% 28%, var(--c1) 0%, var(--c1) 16%, var(--c2) 64%, #05070d 100%);
+  box-shadow:inset -5px -7px 12px rgba(0,0,0,.62);}
+.pl-orb::before{content:'';position:absolute;left:20%;top:14%;width:38%;height:33%;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.92),rgba(255,255,255,0) 72%);filter:blur(.6px);}
+.pl-orb::after{content:'';position:absolute;inset:-3px;border-radius:50%;
+  box-shadow:0 0 14px 1px var(--c1);opacity:.2;z-index:-1;}
+.pl-orb.ringed .pl-ring{position:absolute;left:50%;top:50%;width:152%;height:42%;
+  translate:-50% -50%;rotate:-16deg;border-radius:50%;
+  border:2px solid rgba(255,232,180,.72);border-bottom-color:rgba(255,232,180,.1);
+  box-shadow:0 0 10px rgba(255,215,150,.35);}
+.pl-orb.star{background:radial-gradient(circle at 48% 44%,#fffbe0 0%,var(--c1) 30%,var(--c2) 74%,#a83d00 100%);
+  box-shadow:0 0 22px 4px rgba(255,170,60,.55),inset 0 0 9px rgba(255,240,180,.8);
+  animation:pl-breathe 3.6s ease-in-out infinite;}
+.pl-flare{position:absolute;inset:-10px;border-radius:50%;z-index:-1;
+  background:radial-gradient(circle,rgba(255,190,90,.42),rgba(255,120,40,0) 68%);}
+@keyframes pl-breathe{
+  0%,100%{box-shadow:0 0 18px 2px rgba(255,170,60,.5),inset 0 0 8px rgba(255,240,180,.75);}
+  50%{box-shadow:0 0 30px 7px rgba(255,190,90,.78),inset 0 0 11px rgba(255,250,210,.9);}
+}
+.pl-orb.neutron{background:radial-gradient(circle at 42% 34%,#ffffff 0%,#d8f6ff 16%,var(--c2) 58%,#04121c 100%);
+  box-shadow:0 0 16px 3px rgba(150,225,255,.6);}
+.pl-beam{position:absolute;left:50%;top:50%;width:3px;height:196%;
+  translate:-50% -50%;rotate:18deg;border-radius:2px;z-index:-1;opacity:.85;filter:blur(.7px);
+  background:linear-gradient(180deg,transparent,rgba(170,235,255,.85) 38%,rgba(255,255,255,.95) 50%,rgba(170,235,255,.85) 62%,transparent);}
+.pl-orb.hole{background:radial-gradient(circle at 50% 50%,#000 0 34%,var(--c1) 46%,var(--c2) 68%,#05070d 88%);
+  box-shadow:0 0 20px 3px rgba(139,124,240,.5);}
+.pl-disk{position:absolute;left:50%;top:50%;width:170%;height:52%;
+  translate:-50% -50%;rotate:-14deg;border-radius:50%;z-index:-1;opacity:.55;filter:blur(2px);
+  background:conic-gradient(from 0deg,rgba(160,130,255,.9),rgba(255,120,200,.45),rgba(120,220,255,.85),rgba(160,130,255,.9));
+  animation:pl-disk-spin 7s linear infinite;}
+@keyframes pl-disk-spin{to{rotate:346deg;}}
+.pl-orb.gold{background:radial-gradient(circle at 32% 26%,#fff3c2,var(--c1) 28%,var(--c2) 70%,#3a2400 100%);
+  box-shadow:0 0 18px 2px rgba(255,205,90,.5);}
+.pl-orb.inf{background:radial-gradient(circle at 50% 50%,#e8fffb 0 22%,var(--c1) 40%,var(--c2) 78%,#04090b 100%);
+  box-shadow:0 0 20px 3px rgba(140,240,220,.42);}
+.pl-orb.neb{filter:saturate(1.15);box-shadow:0 0 20px 4px rgba(220,150,255,.4);}
+.pl-orb.ice{box-shadow:0 0 18px 2px rgba(170,235,255,.45);}
+.pl-orb.melt{box-shadow:0 0 20px 3px rgba(255,120,40,.55);animation:pl-breathe 4.4s ease-in-out infinite;}
+.pl-orb.crystal{background:linear-gradient(150deg,var(--c1),var(--c2) 55%,#2a0f5e);
+  box-shadow:0 0 18px 2px rgba(190,150,255,.5);border-radius:34%;}
+.pl-orb.void{box-shadow:0 0 18px 3px rgba(120,255,200,.35);opacity:.92;}
+.pl-orb.event{width:56px;height:56px;
+  background:radial-gradient(circle at 50% 50%,#000 0 42%,var(--c1) 54%,var(--c2) 74%,#05070d 92%);
+  box-shadow:0 0 26px 5px rgba(120,80,220,.55),0 0 44px 10px rgba(255,150,60,.16);}
+.pl-orb.event .pl-disk{opacity:.72;width:182%;height:60%;}
+
+/* ---- 分界按钮 ---- */
+.gx-divider{display:flex;align-items:center;gap:10px;width:100%;margin:18px 0 6px;padding:0;
+  border:0;background:none;color:#b9c6de;}
+.gx-divider .dv{flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(150,180,255,.3),transparent);}
+.gx-divider .dvt{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.gx-divider b{font-size:12px;letter-spacing:2px;color:#c8b7ff;}
+.gx-divider i{font-style:normal;font-size:9.5px;opacity:.5;}
+
+/* ---- 第二宇宙封印门 ---- */
+.gx-gate{position:relative;margin:6px 0 0;padding:22px 18px 20px;border-radius:20px;text-align:center;
+  border:1px dashed rgba(180,140,255,.34);overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(108,60,190,.3),rgba(10,8,20,.92) 62%,rgba(6,6,12,.96));}
+.gx-gate h3{margin:14px 0 6px;font-size:16px;letter-spacing:1px;color:#e6dcff;}
+.gx-gate p{margin:0 0 12px;font-size:11.5px;line-height:1.65;color:#a9b3c9;}
+.gx-gate ul{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:7px;text-align:left;}
+.gx-gate li{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#98a3b8;
+  padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);}
+.gx-gate li i{width:16px;height:16px;flex:none;display:grid;place-items:center;border-radius:50%;
+  font-style:normal;font-size:10px;background:rgba(255,255,255,.1);}
+.gx-gate li.ok{color:#d8f7e6;border-color:rgba(110,230,170,.25);background:rgba(60,200,140,.09);}
+.gx-gate li.ok i{background:rgba(80,220,160,.22);color:#8ff0c4;}
+.gx-gate li.cur{color:#ffe6b8;border-color:rgba(255,200,110,.28);background:rgba(255,190,90,.08);}
+.gx-gate li.cur i{background:rgba(255,200,110,.25);color:#ffd479;}
+.gate-btn{width:100%;border:0;border-radius:12px;padding:12px;font-size:13px;font-weight:650;color:#0a0d17;
+  background:linear-gradient(135deg,#b48bff,#7c5cff 55%,#5aa9ff);
+  box-shadow:0 10px 24px -12px rgba(140,110,255,.9);}
+.gate-btn:active{transform:scale(.98);}
+.gate-btn.ghost{background:rgba(255,255,255,.07);color:#cfd8ea;border:1px solid rgba(160,180,255,.24);box-shadow:none;}
+.gate-note{margin:10px 0 0;font-size:10px;opacity:.45;}
+.gate-orb{position:relative;width:76px;height:76px;margin:0 auto;border-radius:50%;
+  background:radial-gradient(circle,#000 0 44%,#2b1a4d 58%,rgba(120,80,220,.35) 74%,transparent 82%);
+  box-shadow:0 0 34px 8px rgba(120,80,220,.42);}
+.gate-orb::before{content:'';position:absolute;inset:-8px;border-radius:50%;
+  border:1px solid rgba(170,140,255,.36);border-left-color:transparent;border-right-color:transparent;
+  animation:gate-spin 9s linear infinite;}
+.gate-orb span{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,transparent 52%,rgba(150,100,255,.28) 62%,transparent 74%);}
+@keyframes gate-spin{to{rotate:360deg;}}
+
+/* ---- 底部功能栏 ---- */
+.gx-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px 4px;
+  padding:14px 10px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(6,8,14,0),rgba(6,8,14,.95) 34%,#05070d);}
+.gx-nav button{display:flex;flex-direction:column;align-items:center;gap:4px;
+  border:1px solid rgba(140,170,230,.16);border-radius:12px;background:rgba(255,255,255,.045);
+  color:#cfd8ea;padding:8px 2px;font-size:10px;white-space:nowrap;}
+.gx-nav button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;opacity:.85;}
+.gx-nav button:active{transform:scale(.95);border-color:rgba(150,190,255,.5);background:rgba(120,170,255,.12);}
+.gx-nav i{font-style:normal;}
+@media (max-width:380px){.gx-nav button{font-size:9px;}.gx-nav button svg{width:17px;height:17px;}}
+
+/* 卡片尺寸收敛：名字不许被挤成省略号 */
+.pl-head{gap:8px;}
+.pl-orb{width:38px;height:38px;}
+.pl-orb.event{width:48px;height:48px;}
+.pl-id b{font-size:12.5px;letter-spacing:0;}
+.pl-id span{font-size:9.5px;}
+.pl-tag{font-size:8px;padding:1px 5px;letter-spacing:0;font-weight:600;}
+.pl-nums b{font-size:12px;}
+/* 导航条必须固定在最底部（上面 .galaxy-view>* 的 relative 会盖掉旧的 fixed） */
+.galaxy-view > .gx-nav{position:fixed;left:0;right:0;bottom:0;z-index:61;}
+.galaxy-view{padding-bottom:170px;}
+.pl-bar i{width:0;}
+/* 星点加密：固定星空铺满整个视口 */
+.galaxy-view::before{
+  background-image:
+    radial-gradient(1.3px 1.3px at 30px 40px, rgba(255,255,255,.85), transparent),
+    radial-gradient(1px 1px at 130px 96px, rgba(198,224,255,.7), transparent),
+    radial-gradient(1.5px 1.5px at 226px 28px, rgba(255,255,255,.55), transparent),
+    radial-gradient(1px 1px at 70px 200px, rgba(255,255,255,.6), transparent),
+    radial-gradient(1.1px 1.1px at 300px 168px, rgba(210,232,255,.6), transparent),
+    radial-gradient(1px 1px at 190px 250px, rgba(255,255,255,.45), transparent);
+  background-size:260px 260px,320px 320px,380px 380px,300px 300px,360px 360px,280px 280px;
+  opacity:.75;
+}
+.galaxy-view::before{opacity:1;}
+/* 星点直接做进背景（伪元素在部分内核里会被层叠上下文吃掉） */
+.galaxy-view{
+  background-color:#05070d;
+  background-image:
+    radial-gradient(1.3px 1.3px at 30px 40px, rgba(255,255,255,.9), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 130px 96px, rgba(198,224,255,.75), rgba(0,0,0,0)),
+    radial-gradient(1.6px 1.6px at 226px 28px, rgba(255,255,255,.6), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 70px 200px, rgba(255,255,255,.65), rgba(0,0,0,0)),
+    radial-gradient(1.1px 1.1px at 300px 168px, rgba(210,232,255,.65), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 190px 250px, rgba(255,255,255,.5), rgba(0,0,0,0)),
+    radial-gradient(92% 26% at 50% 0%, #23346b 0%, rgba(10,14,26,0) 70%),
+    radial-gradient(80% 26% at 100% 60%, rgba(96,44,160,.3), rgba(6,8,14,0) 70%),
+    linear-gradient(180deg,#080b14 0%,#05070d 100%);
+  background-size:260px 260px,320px 320px,380px 380px,300px 300px,360px 360px,280px 280px,100% 900px,100% 900px,100% 100%;
+  background-repeat:repeat,repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat,no-repeat;
+  background-position:0 0,0 0,0 0,0 0,0 0,0 0,50% 0,100% 60%,0 0;
+}
+.galaxy-view::before{display:none;}
+/* 银河光带：让深空不只是一片黑 */
+.galaxy-view{
+  background-image:
+    linear-gradient(116deg, rgba(0,0,0,0) 34%, rgba(126,86,232,.13) 47%, rgba(86,168,255,.10) 56%, rgba(0,0,0,0) 70%),
+    radial-gradient(1.4px 1.4px at 30px 40px, rgba(255,255,255,.95), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 130px 96px, rgba(198,224,255,.8), rgba(0,0,0,0)),
+    radial-gradient(1.7px 1.7px at 226px 28px, rgba(255,255,255,.7), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 70px 200px, rgba(255,255,255,.7), rgba(0,0,0,0)),
+    radial-gradient(1.1px 1.1px at 300px 168px, rgba(210,232,255,.7), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 190px 250px, rgba(255,255,255,.55), rgba(0,0,0,0)),
+    radial-gradient(92% 26% at 50% 0%, #23346b 0%, rgba(10,14,26,0) 70%),
+    radial-gradient(80% 26% at 100% 60%, rgba(96,44,160,.3), rgba(6,8,14,0) 70%),
+    linear-gradient(180deg,#080b14 0%,#05070d 100%);
+  background-size:100% 100%,260px 260px,320px 320px,380px 380px,300px 300px,360px 360px,280px 280px,100% 900px,100% 900px,100% 100%;
+  background-repeat:no-repeat,repeat,repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat,no-repeat;
+  background-position:0 0,0 0,0 0,0 0,0 0,0 0,0 0,50% 0,100% 60%,0 0;
+}
+.gx-sky{border-color:rgba(150,180,240,.18);
+  background:linear-gradient(120deg,rgba(70,90,150,.22),rgba(20,26,44,.5));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);}

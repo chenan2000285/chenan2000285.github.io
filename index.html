@@ -41,7 +41,7 @@
     <!-- 样式用静态标签加载：浏览器解析到就当普通资源缓存，
      即使下面的脚本出问题，页面也不会变成裸 HTML。
      发新版时把 v= 后面的日期改大一位即可让所有设备重新下载。 -->
-    <link rel="stylesheet" href="style.css?v=1.34.0" />
+    <link rel="stylesheet" href="style.css?v=1.34.10" />
   </head>
   <body data-world="0" data-phase="night">
     <!-- 星章图标：六边棱章 + 水晶核心，各处用 <use href="#icoBadge"/> 引用 -->
@@ -388,7 +388,7 @@
 
       <footer class="bottom">
         <span id="saveTip" class="tip">进度自动保存</span>
-        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.34.0</span>
+        <span class="tip" id="verTip" title="代码版本，用来确认有没有加载到最新的">v1.34.10</span>
         <a class="tip" href="statement/" style="text-decoration: none; color: inherit">© 晨安 · 声明</a>
         <button id="qqLink" class="tip qq-link" type="button">🐧 玩家群</button>
         <button id="reset" class="reset" type="button">重置</button>
@@ -472,51 +472,64 @@
       </div>
     </section>
 
-    <!-- ===== v3 星系总览：主界面 ===== -->
+    <!-- ===== v1.35 星系总览：深空重制 ===== -->
     <section id="galaxyView" class="galaxy-view hidden">
-      <div class="gx-top">
-        <div class="gx-title">
-          <span class="gx-orbit">🌌</span>
+      <header class="gx-head">
+        <div class="gx-brand">
+          <svg class="gx-mark" viewBox="0 0 48 48" aria-hidden="true">
+            <circle class="mk-core" cx="24" cy="24" r="4.4"/>
+            <ellipse class="mk-ring" cx="24" cy="24" rx="19" ry="7.4" transform="rotate(-24 24 24)"/>
+            <ellipse class="mk-ring r2" cx="24" cy="24" rx="13" ry="5.2" transform="rotate(42 24 24)"/>
+            <circle class="mk-dot" cx="9.6" cy="16.4" r="1.7"/>
+          </svg>
           <div class="gx-name-wrap">
             <b id="gxName">我的星系</b>
-            <span id="gxSub">当前星球 · 共 1 颗星球</span>
+            <span id="gxSub">—</span>
           </div>
         </div>
         <div class="gx-top-acts">
-          <button id="gxSettings" class="gx-close" type="button" aria-label="设置">⚙</button>
-          <button id="gxClose" class="gx-close" type="button" aria-label="收起星系">✕</button>
+          <button id="gxSettings" class="gx-icon-btn" type="button" aria-label="设置">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3.9a7.7 7.7 0 0 0-1.7-1L15 3.6H9l-.4 2.4a7.7 7.7 0 0 0-1.7 1L4.6 6.1l-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-.9c.5.4 1.1.8 1.7 1l.4 2.4h6l.4-2.4c.6-.2 1.2-.6 1.7-1l2.3.9 2-3.4-2-1.5Z"/></svg>
+          </button>
+          <button id="gxClose" class="gx-icon-btn" type="button" aria-label="收起星系">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
         </div>
-      </div>
+      </header>
 
-      <div id="gxMap" class="gx-map" aria-label="星系轨道，点星球进入">
-        <div class="gx-sun" aria-hidden="true">☀️</div>
-        <div id="gxRings" class="gx-rings"></div>
-        <div id="gxMapTip" class="gx-map-tip">已拥有 1 颗星球 · 点星球进入</div>
+      <!-- 宇宙分界：第一宇宙 / 第二宇宙 各自独立 -->
+      <div class="gx-uni" id="gxUni" data-tab="1">
+        <span class="gx-uni-ind" aria-hidden="true"></span>
+        <button type="button" data-uni-tab="1" class="on">
+          <b>第一宇宙</b><em>13 颗星球 · 主线</em>
+        </button>
+        <button type="button" data-uni-tab="2" id="gxUni2Tab">
+          <b>第二宇宙</b><em id="gxUni2Note">未开启 · 需轮回</em>
+        </button>
       </div>
 
       <div class="gx-metrics">
         <div class="gx-m"><span>总星尘</span><b id="gxDust">0</b></div>
         <div class="gx-m"><span>每秒</span><b id="gxCps">0</b></div>
-        <div class="gx-m"><span><svg class="badge-ico" aria-hidden="true"><use href="#icoBadge" /></svg>星章合计</span><b id="gxBadge">0</b></div>
+        <div class="gx-m"><span><svg class="badge-ico" aria-hidden="true"><use href="#icoBadge" /></svg>星章</span><b id="gxBadge">0</b></div>
         <div class="gx-m"><span>天赋点</span><b id="gxTp">0</b></div>
       </div>
 
-      <!-- 每日天象：按日期换，点开看说明 -->
       <button class="gx-sky" id="gxSky" type="button"></button>
 
-      <div class="gx-grid" id="gxGrid"></div>
+      <div class="gx-stage" id="gxStage"></div>
 
       <div class="gx-nav">
-        <button data-gx="rank" type="button">🏆 排行榜</button>
-        <button data-gx="preview" type="button">🪐 星球预览</button>
-        <button data-gx="talent" type="button">✨ 天赋树</button>
-        <button data-gx="shop" type="button">🛒 星章商店</button>
-        <button data-gx="stats" type="button">📊 统计</button>
-        <button data-gx="auction" type="button">🔨 拍卖</button>
-        <button data-gx="boss" type="button">🌌 星域共点</button>
-        <button data-gx="signin" type="button">📅 签到</button>
-        <button data-gx="vip" type="button">⭐ VIP</button>
-        <button data-gx="qq" class="gx-qq" type="button">🐧 玩家群</button>
+        <button data-gx="rank" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/><path d="M3.4 20h17.2"/></svg><i>排行榜</i></button>
+        <button data-gx="preview" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.4"/><ellipse cx="12" cy="12" rx="10.4" ry="3.6" transform="rotate(-20 12 12)"/></svg><i>星球预览</i></button>
+        <button data-gx="talent" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z"/></svg><i>天赋树</i></button>
+        <button data-gx="shop" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7z"/><path d="M9 8V6.4a3 3 0 0 1 6 0V8"/></svg><i>星章商店</i></button>
+        <button data-gx="stats" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19l5-6 4 3 6.6-8.4"/><path d="M4 21h16"/></svg><i>统计</i></button>
+        <button data-gx="auction" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.2 3.8l6 6-2.6 2.6-6-6z"/><path d="M10.8 9.6l-6.6 6.6 1.8 1.8 6.6-6.6"/><path d="M7 20h11"/></svg><i>拍卖</i></button>
+        <button data-gx="boss" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><ellipse cx="12" cy="12" rx="9.6" ry="4.2" transform="rotate(18 12 12)"/><ellipse cx="12" cy="12" rx="9.6" ry="4.2" transform="rotate(-42 12 12)"/></svg><i>星域共点</i></button>
+        <button data-gx="signin" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.6" width="16" height="14.4" rx="2.4"/><path d="M4 10h16M9 3.4v4M15 3.4v4M9.4 14.6l1.9 1.9 3.4-3.6"/></svg><i>签到</i></button>
+        <button data-gx="vip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 8.6l4.4 3.2L12 5l4.2 6.8 4.4-3.2-1.7 10H5.1z"/></svg><i>VIP</i></button>
+        <button data-gx="qq" class="gx-qq" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.6c0 4.2-3.6 7.2-8 7.2-1 0-2-.2-2.9-.5L5 20.6l1.2-3.3A6.9 6.9 0 0 1 4 12.6C4 8.4 7.6 5.4 12 5.4s8 3 8 7.2Z"/></svg><i>玩家群</i></button>
       </div>
     </section>
 
@@ -585,13 +598,13 @@
     <!-- ===== v4 更新公告 ===== -->
     <div id="noticeModal" class="gx-modal hidden">
       <div class="gx-box notice-box">
-        <div class="gx-box-head"><b id="noticeTitle">📢 v1.34.0 更新公告</b></div>
+        <div class="gx-box-head"><b id="noticeTitle">📢 v1.34.10 更新公告</b></div>
         <div id="noticeBody" class="notice-body"></div>
         <button id="noticeOk" class="ghost wide" type="button">知道了</button>
       </div>
     </div>
 
-    <!-- ===== v1.34.0 星域共点：全服无限点击炫彩星球 ===== -->
+    <!-- ===== v1.34.10 星域共点：全服无限点击炫彩星球 ===== -->
     <div id="bossModal" class="gx-modal hidden">
       <div class="gx-box boss-box">
         <div class="gx-box-head">
@@ -604,7 +617,7 @@
       </div>
     </div>
 
-    <!-- ===== v1.34.0 每日天象 ===== -->
+    <!-- ===== v1.34.10 每日天象 ===== -->
     <div id="skyModal" class="gx-modal hidden">
       <div class="gx-box sky-box">
         <div class="gx-box-head">
@@ -913,7 +926,7 @@
             <span>📖 玩法说明</span><em>全部规则</em>
           </button>
           <button class="set-row" id="setLog" type="button">
-            <span>📢 更新日志</span><em id="setLogVer">v1.34.0</em>
+            <span>📢 更新日志</span><em id="setLogVer">v1.34.10</em>
           </button>
           <button class="set-row" id="setAccount" type="button">
             <span>👤 登录账号管理</span><em id="setAccName">未登录</em>
@@ -1016,17 +1029,17 @@
      一个请求慢了也不会像串行链那样把后面全卡死。
      版本号 v= 与上面的 style.css 保持一致；发版跑
        node /root/workspace/bump-version.mjs 2.0.0X 一次改完所有 ?v= 和版本标签。 -->
-    <script defer src="scene.js?v=1.34.0"></script>
-    <script defer src="pets.js?v=1.34.0"></script>
-    <script defer src="game.js?v=1.34.0"></script>
-    <script defer src="expand.js?v=1.34.0"></script>
-    <script defer src="minigames.js?v=1.34.0"></script>
-    <script defer src="systems.js?v=1.34.0"></script>
-    <script defer src="fx.js?v=1.34.0"></script>
-    <script defer src="music.js?v=1.34.0"></script>
-    <script defer src="music-hint.js?v=1.34.0"></script>
-    <script defer src="cloud.js?v=1.34.0"></script>
-    <script defer src="boss.js?v=1.34.0"></script>
+    <script defer src="scene.js?v=1.34.10"></script>
+    <script defer src="pets.js?v=1.34.10"></script>
+    <script defer src="game.js?v=1.34.10"></script>
+    <script defer src="expand.js?v=1.34.10"></script>
+    <script defer src="minigames.js?v=1.34.10"></script>
+    <script defer src="systems.js?v=1.34.10"></script>
+    <script defer src="fx.js?v=1.34.10"></script>
+    <script defer src="music.js?v=1.34.10"></script>
+    <script defer src="music-hint.js?v=1.34.10"></script>
+    <script defer src="cloud.js?v=1.34.10"></script>
+    <script defer src="boss.js?v=1.34.10"></script>
     <!-- ===== 玩家群推广条：三天弹一次，点过「查看」就永久不再出现 ===== -->
     <div id="qqPromo" class="qq-promo hidden">
       <div class="qq-promo-ico" aria-hidden="true">🐧</div>

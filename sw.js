@@ -13,7 +13,7 @@
 'use strict';
 
 // 缓存名带版本号：发版时跟着 index.html 的 v= 一起改，激活时会清掉上一版残留
-const CACHE = 'ddx-static-1.34.0';
+const CACHE = 'ddx-static-1.34.10';
 const PRECACHE = [
   './manifest.json',
   './icon-192.png',
