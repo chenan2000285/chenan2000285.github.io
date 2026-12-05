@@ -7640,7 +7640,7 @@
     return done ? '已通关 · 自动收集中' : '已解锁 · 可进入';
   }
   /* ---- v1.35 星系总览：两个宇宙分开看，星球用球体画（不用 emoji） ---- */
-  var gxUniTab = 1; // 1 = 第一宇宙，2 = 第二宇宙
+  var gxUniTab = 0; // 0 = 还没定（打开时按当前所在星球定位），1 = 第一宇宙，2 = 第二宇宙
   // 用函数声明：renderGalaxy 在启动阶段（这个 const 还没初始化前）就会被调用
   function uni2Unlocked() {
     return num(state.holeOpen) >= 1 || num(state.rebirth && state.rebirth.n) > 0;
@@ -7797,7 +7797,7 @@
   function renderGalaxy() {
     const root = gxEl('galaxyView');
     if (!root) return;
-    if (gxUniTab !== 2) gxUniTab = 1; // 启动早期 var 还没赋值
+    if (gxUniTab !== 1 && gxUniTab !== 2) gxUniTab = num(state.world) >= HOLE_FIRST ? 2 : 1;
     let who = '我的';
     try { who = localStorage.getItem('aiweb.clicker.name') || '我的'; } catch (e) {}
     const name = (state.galaxyName || '').trim();
