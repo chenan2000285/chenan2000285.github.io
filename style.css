@@ -5693,3 +5693,101 @@ body[data-world='14'] .travel-box {
 .gx-sky{border-color:rgba(150,180,240,.18);
   background:linear-gradient(120deg,rgba(70,90,150,.22),rgba(20,26,44,.5));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05);}
+
+/* ============================================================
+   v1.36 · 配色统一：星系总览 / 星系弹窗跟随「主页配色」
+   以前只有星球里面跟配色走，星系总览是写死的深蓝，
+   现在整站用同一套 --acc / --glow-rgb，改配色哪里都变。
+   ============================================================ */
+.galaxy-view{
+  background-color: var(--bg3);
+  background-image:
+    linear-gradient(116deg, rgba(0,0,0,0) 34%, rgba(var(--glow-rgb),.12) 47%, rgba(var(--glow-rgb),.08) 56%, rgba(0,0,0,0) 70%),
+    radial-gradient(1.4px 1.4px at 30px 40px, rgba(255,255,255,.95), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 130px 96px, rgba(198,224,255,.8), rgba(0,0,0,0)),
+    radial-gradient(1.7px 1.7px at 226px 28px, rgba(255,255,255,.7), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 70px 200px, rgba(255,255,255,.7), rgba(0,0,0,0)),
+    radial-gradient(1.1px 1.1px at 300px 168px, rgba(210,232,255,.7), rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 190px 250px, rgba(255,255,255,.55), rgba(0,0,0,0)),
+    linear-gradient(180deg, rgba(3,5,9,.34), rgba(3,5,9,.62)),
+    radial-gradient(92% 26% at 50% 0%, rgba(var(--glow-rgb),.30) 0%, rgba(0,0,0,0) 70%),
+    radial-gradient(80% 26% at 100% 60%, rgba(var(--glow-rgb),.20), rgba(0,0,0,0) 70%),
+    linear-gradient(180deg, var(--bg2) 0%, var(--bg3) 100%);
+  background-size:100% 100%,260px 260px,320px 320px,380px 380px,300px 300px,360px 360px,280px 280px,100% 100%,100% 900px,100% 900px,100% 100%;
+  background-repeat:no-repeat,repeat,repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat,no-repeat;
+  background-position:0 0,0 0,0 0,0 0,0 0,0 0,0 0,50% 0,100% 60%,0 0;
+}
+.gx-mark{stroke:rgba(var(--glow-rgb),.8);}
+.gx-mark .mk-core{fill:var(--acc);filter:drop-shadow(0 0 7px rgba(var(--glow-rgb),.85));}
+.gx-mark .mk-dot{fill:var(--acc2);}
+.gx-name-wrap b{text-shadow:0 0 18px rgba(var(--glow-rgb),.5);}
+.gx-icon-btn{border-color:rgba(var(--glow-rgb),.22);color:var(--acc2);}
+.gx-icon-btn:active{border-color:rgba(var(--glow-rgb),.55);}
+.gx-uni{background:rgba(var(--glow-rgb),.07);border-color:rgba(var(--glow-rgb),.16);}
+.gx-uni-ind{background:linear-gradient(135deg,rgba(var(--glow-rgb),.34),rgba(var(--glow-rgb),.18));
+  border-color:rgba(var(--glow-rgb),.45);box-shadow:0 6px 16px -8px rgba(var(--glow-rgb),.9);}
+.gx-uni button{color:var(--acc2);}
+.gx-uni button.on{color:#fff;}
+.gx-m{border-color:rgba(var(--glow-rgb),.22);
+  background:linear-gradient(160deg,rgba(var(--glow-rgb),.16),rgba(6,9,14,.78));}
+.gx-m b{color:var(--acc2);text-shadow:0 0 14px rgba(var(--glow-rgb),.55);}
+.gx-sky{border-color:rgba(var(--glow-rgb),.22);
+  background:linear-gradient(120deg,rgba(var(--glow-rgb),.18),rgba(10,14,22,.62));
+  color:var(--acc2);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);}
+.gx-sec b{color:var(--acc2);text-shadow:0 0 12px rgba(var(--glow-rgb),.5);}
+.pl-card{background:linear-gradient(158deg,rgba(var(--glow-rgb),.18),rgba(5,8,12,.95));
+  border-color:rgba(var(--glow-rgb),.22);}
+.pl-card.cur{border-color:rgba(var(--glow-rgb),.8);
+  box-shadow:0 0 0 1px rgba(var(--glow-rgb),.28) inset,0 0 22px -8px rgba(var(--glow-rgb),.95);}
+.pl-card.done{border-color:rgba(var(--glow-rgb),.42);}
+.pl-card.next{border-color:rgba(var(--glow-rgb),.46);}
+.pl-card.cur .pl-tag{color:#070b12;background:linear-gradient(135deg,var(--acc2),var(--acc));}
+.pl-card.done .pl-tag{color:var(--acc2);border-color:rgba(var(--glow-rgb),.4);background:rgba(var(--glow-rgb),.14);}
+.pl-card.done .pl-nums b{color:var(--acc2);}
+.pl-bar i{background:linear-gradient(90deg,var(--acc),var(--acc2));box-shadow:0 0 8px rgba(var(--glow-rgb),.7);}
+.pl-card.done .pl-bar i{background:linear-gradient(90deg,var(--acc),var(--acc2));box-shadow:0 0 8px rgba(var(--glow-rgb),.7);}
+.pl-card.sat.gold{border-color:rgba(var(--glow-rgb),.6);
+  background:linear-gradient(158deg,rgba(var(--glow-rgb),.2),rgba(8,9,12,.95));
+  box-shadow:0 0 20px -8px rgba(var(--glow-rgb),.9);}
+.gx-divider{color:var(--acc2);}
+.gx-divider .dv{background:linear-gradient(90deg,transparent,rgba(var(--glow-rgb),.35),transparent);}
+.gx-divider b{color:var(--acc2);}
+.gx-gate{border-color:rgba(var(--glow-rgb),.42);
+  background:radial-gradient(120% 90% at 50% 0%,rgba(var(--glow-rgb),.3),rgba(6,7,12,.95) 62%);}
+.gx-gate h3{color:var(--acc2);}
+.gx-gate li.cur{color:var(--acc2);border-color:rgba(var(--glow-rgb),.35);background:rgba(var(--glow-rgb),.1);}
+.gx-gate li.cur i{background:rgba(var(--glow-rgb),.28);color:var(--acc2);}
+.gate-btn{color:#070b12;background:linear-gradient(135deg,var(--acc2),var(--acc) 55%,var(--acc-d));
+  box-shadow:0 10px 24px -12px rgba(var(--glow-rgb),.95);}
+.gate-orb{background:radial-gradient(circle,#000 0 44%,rgba(var(--glow-rgb),.30) 58%,rgba(var(--glow-rgb),.26) 74%,transparent 82%);
+  box-shadow:0 0 34px 8px rgba(var(--glow-rgb),.45);}
+.gate-orb::before{border-color:rgba(var(--glow-rgb),.4);border-left-color:transparent;border-right-color:transparent;}
+.gate-orb span{background:radial-gradient(circle at 50% 50%,transparent 52%,rgba(var(--glow-rgb),.28) 62%,transparent 74%);}
+.gx-nav{background:linear-gradient(180deg,rgba(0,0,0,0),rgba(4,6,10,.96) 34%,var(--bg3));}
+.gx-nav button{border-color:rgba(var(--glow-rgb),.22);color:var(--acc2);}
+.gx-nav button:active{border-color:rgba(var(--glow-rgb),.6);background:rgba(var(--glow-rgb),.16);}
+/* 星系里的弹窗也换成主题面板色 */
+.gx-box{background:var(--panel);border:1px solid rgba(var(--glow-rgb),.18);border-bottom:0;}
+.gx-box-head b{color:var(--acc2);}
+
+/* 星际排行 / 统计（星球外面的独立页）也跟着配色走 */
+.leader-view{
+  background:
+    radial-gradient(120% 80% at 50% -10%, rgba(var(--glow-rgb),.22), rgba(var(--glow-rgb),0) 60%),
+    radial-gradient(90% 70% at 88% 12%, rgba(var(--glow-rgb),.10), rgba(var(--glow-rgb),0) 62%),
+    linear-gradient(180deg, var(--bg2) 0%, var(--bg3) 55%, var(--bg3) 100%);
+  color:var(--acc2);
+}
+.lb-scroll h2{color:var(--acc2);}
+.lb-stat{border-color:rgba(var(--glow-rgb),.2);background:rgba(var(--glow-rgb),.1);}
+.lb-stat b{color:#fff;}
+.lb-planet{border-color:rgba(var(--glow-rgb),.14);background:rgba(var(--glow-rgb),.07);}
+.lb-planet.cur{border-color:rgba(var(--glow-rgb),.6);background:rgba(var(--glow-rgb),.16);}
+.lb-pbar i{background:linear-gradient(90deg,var(--acc),var(--acc2));}
+.lb-ptotal{color:var(--acc2);}
+.lb-row{border-color:rgba(var(--glow-rgb),.12);background:rgba(var(--glow-rgb),.06);}
+.lb-row.me{border-color:rgba(var(--glow-rgb),.55);background:rgba(var(--glow-rgb),.16);}
+.lb-score{color:var(--acc2);}
+.lb-pos{color:var(--acc);}
+/* 旧版底部导航按钮底色（被新版覆盖前先统一） */
+.gx-nav button{background:rgba(var(--glow-rgb),.09);}
