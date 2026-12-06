@@ -628,6 +628,11 @@ class Game {
   }
 
   // ---- hooks from world/entities ------------------------------------------------------------
+  onBlockMeta(x, y, z, meta) {
+    // 门/活板门/作物/音符盒这类只改 meta 的变化也要同步
+    if (!this.net || !this.net.active || this.net.suppress) return;
+    this.net.queueMeta(x, y, z, meta);
+  }
   onBlockChanged(x, y, z, old, id, oldMeta) {
     if (old === id) return;
     // 应用远端方块改动时只改世界，不触发掉落/方块实体之类的本地副作用
@@ -1286,6 +1291,27 @@ class Game {
     p.usingItem = null; p.useT = 0;
     this.useCd = 4;
   }
+  shearMob(e) {
+    if (!e || e.type !== 'sheep' || e.sheared) return false;
+    e.sheared = true;
+    for (let i = 0, n = 1 + ((Math.random() * 3) | 0); i < n; i++) this.dropItem(e.pos[0], e.pos[1] + 1, e.pos[2], makeStack(128 + e.woolColor, 1));
+    Sound.noise(e.pos, { freq: 3000, q: 3, dur: 0.15, vol: 0.4 });
+    return true;
+  }
+  feedMob(e) {
+    if (!e || !e.T || !e.T.food || e.loveT || e.baby) return false;
+    e.loveT = 600;
+    for (let i = 0; i < 6; i++) this.particles.spawn('heart', e.pos[0] + (Math.random() - 0.5), e.pos[1] + e.h + Math.random() * 0.5, e.pos[2] + (Math.random() - 0.5), 0, 0.02, 0);
+    const mate = this.entities.find(o => o !== e && o instanceof Mob && o.type === e.type && o.loveT > 0 && o.distTo(e) < 8);
+    if (mate) {
+      e.loveT = 0; mate.loveT = 0;
+      const baby = new Mob(this, e.type, (e.pos[0] + mate.pos[0]) / 2, e.pos[1], (e.pos[2] + mate.pos[2]) / 2).makeBaby();
+      this.entities.push(baby);
+      for (let i = 0; i < 8; i++) this.particles.spawn('heart', baby.pos[0] + (Math.random() - 0.5), baby.pos[1] + 1 + Math.random() * 0.5, baby.pos[2] + (Math.random() - 0.5), 0, 0.02, 0);
+      this.addXp(1 + ((Math.random() * 7) | 0));
+    }
+    return true;
+  }
   releaseBow() {
     const p = this.player, t = p.useT;
     let f = t / 20; f = (f * f + f * 2) / 3; if (f > 1) f = 1;
@@ -1307,24 +1333,16 @@ class Game {
     if (this.targetEntity && held) {
       const e = this.targetEntity;
       if (def.key === 'shears' && e.type === 'sheep' && !e.sheared) {
-        e.sheared = true;
-        for (let i = 0, n = 1 + ((Math.random() * 3) | 0); i < n; i++) this.dropItem(e.pos[0], e.pos[1] + 1, e.pos[2], makeStack(128 + e.woolColor, 1));
-        Sound.noise(e.pos, { freq: 3000, q: 3, dur: 0.15, vol: 0.4 });
+        if (this.net && this.net.active && this.net.role === 'guest' && e.netId) {
+          this.net.mobUse(e.netId, 'shear');
+          e.sheared = true;   // 本地先剪掉毛，实际掉落由房主生成
+        } else this.shearMob(e);
         this.damageHeld(1); p.swingT = 6; return;
       }
       if (e.T && e.T.food && held.id === item(e.T.food) && !e.loveT && !e.baby) {
-        e.loveT = 600;
-        for (let i = 0; i < 6; i++) this.particles.spawn('heart', e.pos[0] + (Math.random() - 0.5), e.pos[1] + e.h + Math.random() * 0.5, e.pos[2] + (Math.random() - 0.5), 0, 0.02, 0);
+        if (this.net && this.net.active && this.net.role === 'guest' && e.netId) this.net.mobUse(e.netId, 'feed', held.id);
+        else this.feedMob(e);
         if (this.mode !== 'creative') { held.count--; if (!held.count) p.inv.slots[p.inv.sel] = null; }
-        // breed with a nearby partner in love
-        const mate = this.entities.find(o => o !== e && o instanceof Mob && o.type === e.type && o.loveT > 0 && o.distTo(e) < 8);
-        if (mate) {
-          e.loveT = 0; mate.loveT = 0;
-          const baby = new Mob(this, e.type, (e.pos[0] + mate.pos[0]) / 2, e.pos[1], (e.pos[2] + mate.pos[2]) / 2).makeBaby();
-          this.entities.push(baby);
-          for (let i = 0; i < 8; i++) this.particles.spawn('heart', baby.pos[0] + (Math.random() - 0.5), baby.pos[1] + 1 + Math.random() * 0.5, baby.pos[2] + (Math.random() - 0.5), 0, 0.02, 0);
-          this.addXp(1 + ((Math.random() * 7) | 0));
-        }
         p.swingT = 6; return;
       }
     }

@@ -135,6 +135,7 @@ class NetSession {
     this.loaded = false;         // 客机：区块收完
     this.remotePlayers = new Map();
     this.pendingBlockSends = new Map();
+    this.pendingMetas = new Map();
     this.suppress = 0;           // >0 时不广播方块（应用远端改动）
     this._eid = 0;
     this._picked = new Set();    // 客机已捡起、等待房主确认的物品 id
@@ -616,6 +617,14 @@ class NetSession {
         this._removeRemote(m.id);
         break;
       }
+      case 'meta': {
+        const w2 = g.world;
+        if (!w2 || !m.list) return;
+        this.suppress++;
+        try { for (const b of m.list) { if (w2.isLoaded(b[0], b[2])) w2.setMeta(b[0], b[1], b[2], b[3]); } } finally { this.suppress--; }
+        if (this.isHost) this.broadcast({ t: 'meta', list: m.list }, from);
+        break;
+      }
       case 'blk': {
         if (this.isHost && m.list) {
           // 房主没加载的区块里客机放不了方块，回滚成空气
@@ -772,6 +781,14 @@ class NetSession {
         if (e) e.pickup = 40;
         break;
       }
+      case 'mob_use': {
+        if (!this.isHost) return;
+        const e = g.entities.find(en => en.netId === m.id && en instanceof Mob);
+        if (!e || e.dead) return;
+        if (m.act === 'shear') g.shearMob(e);
+        else if (m.act === 'feed') g.feedMob(e);
+        break;
+      }
       case 'got': {
         if (this.isHost) return;
         this._picked.add(m.id);
@@ -851,10 +868,21 @@ class NetSession {
   queueBlock(x, y, z, id, meta) {
     this.pendingBlockSends.set(x + ',' + y + ',' + z, [x, y, z, id, meta]);
   }
+  queueMeta(x, y, z, meta) {
+    this.pendingMetas.set(x + ',' + y + ',' + z, [x, y, z, meta]);
+  }
   flushBlocks() {
-    if (!this.pendingBlockSends.size || !this.active) return;
+    if (!this.active) return;
+    if (this.pendingMetas.size) {
+      const mlist = [...this.pendingMetas.values()];
+      this.pendingMetas.clear();
+      if (this.isHost) this.broadcast({ t: 'meta', list: mlist });
+      else { const hid = this.hostId(); if (hid) this._sendTo(hid, { t: 'meta', list: mlist }); }
+    }
+    if (!this.pendingBlockSends.size) return;
     const list = [...this.pendingBlockSends.values()];
     this.pendingBlockSends.clear();
+    this.pendingMetas.clear();
     if (this.isHost) this.broadcast({ t: 'blk', list });
     else { const hid = this.hostId(); if (hid) this._sendTo(hid, { t: 'blk', list }); }
   }
@@ -1046,6 +1074,11 @@ class NetSession {
     if (this.isHost) return;
     const hid = this.hostId();
     if (hid && stack) this._sendTo(hid, { t: 'drop', x: pos[0], y: pos[1] + (eye || 1.6) - 0.3, z: pos[2], d: dir || [0, 0, -1], s: { id: stack.id, count: stack.count, dmg: stack.dmg || 0 } });
+  }
+  mobUse(id, act, item) {
+    if (this.isHost) return;
+    const hid = this.hostId();
+    if (hid) this._sendTo(hid, { t: 'mob_use', id, act, item });
   }
   sendPick(id) {
     if (this.isHost) return;
