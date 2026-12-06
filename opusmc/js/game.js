@@ -636,11 +636,11 @@ class Game {
   onBlockChanged(x, y, z, old, id, oldMeta) {
     if (old === id) return;
     // 应用远端方块改动时只改世界，不触发掉落/方块实体之类的本地副作用
-    if (this.net && this.net.suppress) {
+    if (this.net && this.net.remoteApply) {
       // 方块没了/换了，客机本地的箱子、熔炉内容也一并清掉（掉落物由房主同步）
       const k0 = `${x},${y},${z}`, be0 = this.blockEntities.get(k0);
       if (be0 && this.net._beWatching !== be0) this.blockEntities.delete(k0);
-      if (this.net.isHost) this.net.beLock.delete(k0);
+      if (this.net.isHost) { this.net.beLock.delete(k0); this.net.beLockT.delete(k0); }
       return;
     }
     if (this.net && this.net.isHost) this.net.beLock.delete(`${x},${y},${z}`);
@@ -768,11 +768,39 @@ class Game {
   }
 
   // ---- mob spawning ----------------------------------------------------------------------
+  // 联机时房主也要围着客机刷新怪，否则客人跑远一点就一只怪都没有
+  mobSpawnCenter() {
+    const p = this.player;
+    const cands = [[p.pos[0], p.pos[2]]];
+    const net = this.net;
+    if (net && net.isHost && net.remotePlayers) {
+      for (const rp of net.remotePlayers.values()) {
+        if (typeof rp.x === 'number' && typeof rp.z === 'number') cands.push([rp.x, rp.z]);
+      }
+    }
+    return cands[(Math.random() * cands.length) | 0];
+  }
+  // 离任意玩家（含客机）最近的水平距离，用来决定生物是否该消失
+  nearestPlayerDist(x, z) {
+    const p = this.player;
+    let best = Math.hypot(p.pos[0] - x, p.pos[2] - z);
+    const net = this.net;
+    if (net && net.isHost && net.remotePlayers) {
+      for (const rp of net.remotePlayers.values()) {
+        if (typeof rp.x !== 'number' || typeof rp.z !== 'number') continue;
+        const d = Math.hypot(rp.x - x, rp.z - z);
+        if (d < best) best = d;
+      }
+    }
+    return best;
+  }
   spawnMobs() {
     if (this.mode === 'creative' && !this.settings.creativeMobs) { }
-    const p = this.player, w = this.world;
+    const w = this.world;
+    const sc = this.mobSpawnCenter();
+    const p = { pos: [sc[0], 0, sc[1]] };
     const hostiles = this.entities.filter(e => e instanceof Mob && e.T.hostile).length;
-    const passives = this.entities.filter(e => e instanceof Mob && e.T.passive && e.distTo(p) < 96).length;
+    const passives = this.entities.filter(e => e instanceof Mob && e.T.passive && Math.hypot(e.pos[0] - p.pos[0], e.pos[2] - p.pos[2]) < 96).length;
     const day = this.daylight();
     for (let attempt = 0; attempt < 3; attempt++) {
       const a = Math.random() * Math.PI * 2, d = 24 + Math.random() * 40;
@@ -835,7 +863,7 @@ class Game {
   }
   markBlockEntity(be) {
     // 客机：容器内容每次变化都即时回传给房主（房主自己改的由保存流程处理）
-    if (be && this.net && this.net.active && this.net.role === 'guest') this.net.sendBE(be);
+    if (be && this.net && this.net.active && this.net.role === 'guest' && this.net.beValid(be.pos[0], be.pos[1], be.pos[2], be.type)) this.net.sendBE(be);
   }
   lockBE(be) {
     if (!be || !be.pos) return true;
@@ -850,7 +878,11 @@ class Game {
     if (!be || !be.pos) return;
     if (!this.net || !this.net.active) return;
     if (this.net.isHost) this.net.unlockBE(be.pos[0], be.pos[1], be.pos[2]);
-    else if (this.net._beWatching === be) { this.net.sendBE(be); this.net.stopWatch(be); }
+    else if (this.net._beWatching === be) {
+      // 容器已经被拆掉时不能再回传槽位：房主会照坐标重建一个空容器把物品塞进去
+      if (this.net.beValid(be.pos[0], be.pos[1], be.pos[2], be.type)) this.net.sendBE(be);
+      this.net.stopWatch(be);
+    }
   }
   openNetContainer(be) {
     if (be.type === 'chest') { this.ui.open(new ChestScreen(this, be)); Sound.door(be.pos, true); }

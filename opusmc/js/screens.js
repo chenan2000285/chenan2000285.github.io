@@ -253,7 +253,7 @@ class MultiplayerScreen extends MenuScreen {
     this.name = this.net.name || this.net.defaultName();
     this.net.setName(this.name);
     if (this.net.role === 'guest') { this.net.leave(); }
-    this.net.role = null;
+    if (this.net.role !== 'host') this.net.role = null;
     this.status = '正在扫描同一 WiFi 里的房间…';
     this.sel = null; this.scroll = 0;
     this.listY = 44;
@@ -362,7 +362,8 @@ class MultiplayerScreen extends MenuScreen {
   }
   back() {
     this.stopScan();
-    if (!this.net.active) this.net.leave();
+    // 正在连接中就点返回时也要真正断开：role 已经是 guest，留着会被房主拉进游戏
+    this.net.leave();
     this.game.ui.open(new TitleScreen(this.game));
   }
   onEsc() { this.back(); }
@@ -579,7 +580,7 @@ class PauseScreen extends MenuScreen {
     const g = this.game;
     if (g.net && g.net.active) {
       const t = g.net.isHost
-        ? '房间 ' + g.net.room + ' · ' + (1 + g.net.peers.size) + '/' + NET.MAX_PLAYERS + ' 人 · 等待同一 WiFi 的玩家'
+        ? '房间 ' + g.net.room + ' · ' + (1 + g.net.connectedCount) + '/' + NET.MAX_PLAYERS + ' 人 · 等待同一 WiFi 的玩家'
         : '已联机 · 房间 ' + g.net.room + ' · 房主 ' + (g.net.hostInfo && g.net.hostInfo.name || '玩家');
       Font.center(ui.ctx, t, ui.w / 2, 24, '#55FF55');
     }

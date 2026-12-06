@@ -255,6 +255,17 @@ class Living extends Entity {
 class Inventory {
   constructor() { this.slots = new Array(40).fill(null); this.sel = 0; }
   get held() { return this.slots[this.sel]; }
+  canHold(stack) {
+    if (!stack) return true;
+    const ms = maxStack(stack.id), dur = !!(ITEMS[stack.id] && ITEMS[stack.id].durability);
+    let n = stack.count;
+    if (!dur) for (let i = 0; i < 36; i++) {
+      const s = this.slots[i];
+      if (s && s.id === stack.id && s.count < ms) { n -= Math.min(n, ms - s.count); if (n <= 0) return true; }
+    }
+    for (let i = 0; i < 36 && n > 0; i++) if (!this.slots[i]) n -= Math.min(n, ms);
+    return n <= 0;
+  }
   add(stack) {
     if (!stack) return 0;
     let n = stack.count;
@@ -467,8 +478,9 @@ class Mob extends Living {
     let lookAt = null;
     const dP = this.distTo(p);
     const day = g.isDay();
-    // despawn hostiles far away
-    if (!this.persistent && (dP > 100 || (dP > 40 && this.age > 600 && Math.random() < 0.001))) { this.dead = true; return; }
+    // despawn hostiles far away（按离任意玩家最近的距离，房主走到远处时不能把客机身边的怪清掉）
+    const dAny = g.nearestPlayerDist ? g.nearestPlayerDist(this.pos[0], this.pos[2]) : dP;
+    if (!this.persistent && (dAny > 100 || (dAny > 40 && this.age > 600 && Math.random() < 0.001))) { this.dead = true; return; }
     // burn in daylight
     if (T.burns && day && !this.inWater && this.age % 20 === 0) {
       const sky = this.world.skyAt(Math.floor(this.pos[0]), Math.floor(this.pos[1] + this.h), Math.floor(this.pos[2]));

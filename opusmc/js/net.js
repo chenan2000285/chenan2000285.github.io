@@ -60,6 +60,7 @@ class NetSignal {
     this.ref = 0; this.reconnectT = 0; this.alive = false;
     this.heartbeat = 0;
     this.onEvent = null;      // (event, payload) => void
+    this.lastMsg = 0;         // 最后一次收到任何消息的时间（毫秒）
     this.onOpen = null;       // () => void
   }
   start(channel) {
@@ -80,15 +81,20 @@ class NetSignal {
     this.ws = ws;
     ws.onopen = () => {
       this.open = true;
+      this.lastMsg = Date.now();
       this.ref++;
       this._send({ topic: 'realtime:' + this.channel, event: 'phx_join', payload: { config: { broadcast: { ack: false, self: false } }, access_token: NET.SIGNAL_KEY }, ref: String(this.ref) });
       clearInterval(this.heartbeat);
       this.heartbeat = setInterval(() => {
-        if (this.open) this._send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++this.ref) });
-      }, 25000);
+        if (!this.open) return;
+        // 服务器静默太久（半死连接）就主动断开重连，否则房间看着在线却收不到任何广播
+        if (this.lastMsg && Date.now() - this.lastMsg > 45000) { try { ws.close(); } catch (e) { } return; }
+        this._send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++this.ref) });
+      }, 15000);
       if (this.onOpen) this.onOpen();
     };
     ws.onmessage = (ev) => {
+      this.lastMsg = Date.now();
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.event === 'broadcast' && m.payload) {
         const evt = m.payload.event, data = m.payload.payload;
@@ -144,12 +150,15 @@ class NetSession {
     this._joinReq = null;        // 客机：重连后要补发的 join
     this.beWatch = new Map();    // 房主：key -> Set(peerId)，正在看这个箱子/熔炉的人
     this.beLock = new Map();     // 房主：key -> 正在使用容器的人（'host' 或 peerId）
+    this.beLockT = new Map();    // 房主：key -> 锁的最后刷新时间
+    this.remoteApply = 0;        // >0 表示正在应用远端方块改动（区别于本地预测）
     this._bePending = null;      // 客机：等待打开容器的坐标
     this._beWatching = null;     // 客机：当前打开的容器
     this.beAcc = 0;
   }
 
   get active() { return this.role === 'host' || this.role === 'guest'; }
+  get connectedCount() { let n = 0; for (const p of this.peers.values()) if (p.joined) n++; return n; }
   get isHost() { return this.role === 'host'; }
 
   // ---- 名字 ----
@@ -221,10 +230,10 @@ class NetSession {
     const g = this.game;
     this.sig.broadcast('m', {
       k: 'ad', room: this.room, host: this.id, name: this.name,
-      players: this.players.size, max: NET.MAX_PLAYERS,
+      players: 1 + this.connectedCount, max: NET.MAX_PLAYERS,
       world: g.worldMeta && g.worldMeta.name || '世界', mode: g.mode,
     });
-    if (this.roomInfo) { this.roomInfo.players = this.players.size; this.roomInfo.t = performance.now(); }
+    if (this.roomInfo) { this.roomInfo.players = 1 + this.connectedCount; this.roomInfo.t = performance.now(); }
   }
 
   _onSignal(m) {
@@ -291,13 +300,19 @@ class NetSession {
     const g = this.game;
     this.role = 'host';
     this.setName(this.name || this.defaultName());
-    this.room = String(1000 + (Math.random() * 9000 | 0));
+    // 同一 WiFi 里已有相同房间号就重取，否则两台设备的房间会互相顶掉
+    for (let i = 0; i < 40; i++) {
+      this.room = String(1000 + (Math.random() * 9000 | 0));
+      if (!this.rooms.has(this.room)) break;
+    }
     this.players.set(this.id, { name: this.name, slot: 0 });
     this.roomInfo = {
       k: 'ad', room: this.room, host: this.id, name: this.name, players: 1, max: NET.MAX_PLAYERS,
       world: g.worldMeta && g.worldMeta.name || '世界', mode: g.mode,
     };
     await this.startDiscovery();
+    // 先听 400ms 别人的房间广播，这样撞号时能避开
+    await new Promise(r => setTimeout(r, 400));
     this.broadcastAd();
     return this.room;
   }
@@ -314,6 +329,13 @@ class NetSession {
     const peer = { pc, dc, name, joined: false };
     this.peers.set(from, peer);
     this._wireDc(from, peer);
+    // 对方可能根本收不到 offer（信令丢包 / 已经离开）：15 秒没连上就释放占位，
+    // 否则 peers 里会堆一堆永远不连的幽灵，房间会一直显示"已满"
+    clearTimeout(peer._joinDeadline);
+    peer._joinDeadline = setTimeout(() => {
+      const p2 = this.peers.get(from);
+      if (p2 && !p2.joined) this._dropPeer(from, '');
+    }, 15000);
     pc.onicecandidate = (e) => {
       if (e.candidate) this.sig.broadcast('m', { k: 'ice', to: from, from: this.id, c: e.candidate });
     };
@@ -406,7 +428,7 @@ class NetSession {
   _wireDc(id, peer) {
     const dc = peer.dc;
     if (!dc) return;
-    dc.onopen = () => { peer.joined = true; this._onPeerOpen(id); };
+    dc.onopen = () => { clearTimeout(peer._joinDeadline); peer.joined = true; this._onPeerOpen(id); };
     dc.onmessage = (e) => {
       let m; try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m) this._onData(id, m);
@@ -449,6 +471,16 @@ class NetSession {
       if (m.cook !== undefined) be.cook = m.cook;
     }
   }
+  // 这个坐标现在还是不是对应的容器：客机可能还开着已经被拆掉的箱子/熔炉，
+  // 这时若按老坐标重建 be，物品会被写进空气里（能复制，也能吞掉）
+  beValid(x, y, z, type) {
+    const w = this.game.world;
+    if (!w) return false;
+    const id = w.getBlock(x, y, z);
+    if (!id) return false;
+    const b = BLOCKS[id];
+    return !!(b && b.onUse === type);
+  }
   _hostBE(x, y, z, type) {
     const g = this.game, be = g.getBlockEntity(x, y, z, type);
     if (type === 'chest' && (g.world.getMeta(x, y, z) & 8)) {
@@ -461,7 +493,11 @@ class NetSession {
     const g = this.game, be = g.getBlockEntity(m.x, m.y, m.z, m.type);
     // 自己正打开这个容器时以本地改动为准，只在关闭时回传，避免被每秒推送覆盖丢物品
     if (this._beWatching === be) {
-      if (be.type !== 'chest') { be.burn = m.burn; be.burnMax = m.burnMax; be.cook = m.cook; }
+      if (be.type !== 'chest') {
+        be.burn = m.burn; be.burnMax = m.burnMax; be.cook = m.cook;
+        // 产物是房主烧出来的，必须同步过来，否则客机开着熔炉永远看不到新烧好的东西
+        if (m.output !== undefined) be.output = m.output;
+      }
       return;
     }
     this._fillBE(be, m);
@@ -481,8 +517,8 @@ class NetSession {
     if (!owner || owner === this.id) return null;
     return (this.players.get(owner) || {}).name || '其他玩家';
   }
-  lockBE(x, y, z) { if (this.isHost) this.beLock.set(x + ',' + y + ',' + z, this.id); }
-  unlockBE(x, y, z) { if (this.isHost) this.beLock.delete(x + ',' + y + ',' + z); }
+  lockBE(x, y, z) { if (this.isHost) { const k = x + ',' + y + ',' + z; this.beLock.set(k, this.id); this.beLockT.set(k, Date.now()); } }
+  unlockBE(x, y, z) { if (this.isHost) { const k = x + ',' + y + ',' + z; this.beLock.delete(k); this.beLockT.delete(k); } }
 
   requestBE(x, y, z, type) {
     if (this.isHost) return false;
@@ -495,8 +531,9 @@ class NetSession {
     clearTimeout(this._beT);
     this._beT = setTimeout(() => {
       if (this._bePending !== pd) return;
+      // 房主没回应时不能拿一个本地空容器顶上：玩家一放东西就会把房主那边的真实内容覆盖掉
       this._bePending = null;
-      this.game.openNetContainer(this.game.getBlockEntity(x, y, z, type));
+      this.game.ui.message('打开容器失败：房主没有响应', '#FF5555');
     }, 2000);
     return true;
   }
@@ -620,8 +657,8 @@ class NetSession {
       case 'meta': {
         const w2 = g.world;
         if (!w2 || !m.list) return;
-        this.suppress++;
-        try { for (const b of m.list) { if (w2.isLoaded(b[0], b[2])) w2.setMeta(b[0], b[1], b[2], b[3]); } } finally { this.suppress--; }
+        this.suppress++; this.remoteApply++;
+        try { for (const b of m.list) { if (w2.isLoaded(b[0], b[2])) w2.setMeta(b[0], b[1], b[2], b[3]); } } finally { this.suppress--; this.remoteApply--; }
         if (this.isHost) this.broadcast({ t: 'meta', list: m.list }, from);
         break;
       }
@@ -653,8 +690,8 @@ class NetSession {
         if (!this.isHost) return;
         const w = g.world;
         if (!w || !w.isLoaded(m.x, m.z)) return;
-        this.suppress++;
-        try { w.setBlock(m.x, m.y, m.z, m.id, m.meta | 0); } finally { this.suppress--; }
+        this.suppress++; this.remoteApply++;
+        try { w.setBlock(m.x, m.y, m.z, m.id, m.meta | 0); } finally { this.suppress--; this.remoteApply--; }
         break;
       }
       case 'chat': {
@@ -687,7 +724,7 @@ class NetSession {
         if (e && !e.dead) {
           // 客机没有本地 Mob 实体，伤害在房主这边结算，掉落物再由房主同步回去
           e.hurt(Math.max(1, m.dmg | 0), { type: 'player', player: true, knockFrom: m.from, knock: m.knock ?? 0.4 });
-          this.broadcast({ t: 'hitfx', id: m.id }, from);
+          this.broadcast({ t: 'hitfx', id: m.id });
         }
         break;
       }
@@ -699,6 +736,7 @@ class NetSession {
       }
       case 'be_get': {
         if (!this.isHost) return;
+        if (!this.beValid(m.x, m.y, m.z, m.type)) return;
         const key = m.x + ',' + m.y + ',' + m.z;
         const owner = this.beLock.get(key);
         if (owner && owner !== from && owner !== this.id) {
@@ -709,12 +747,13 @@ class NetSession {
           this._sendTo(from, { t: 'be_busy', name: '房主' });
           return;
         }
-        this.beLock.set(key, from);
+        this.beLock.set(key, from); this.beLockT.set(key, Date.now());
         this._sendTo(from, this._beSnapshot(this._hostBE(m.x, m.y, m.z, m.type)));
         break;
       }
       case 'be_watch': {
         if (!this.isHost) return;
+        if (!this.beValid(m.x, m.y, m.z, m.type)) return;
         const key = m.x + ',' + m.y + ',' + m.z;
         let set = this.beWatch.get(key);
         if (!set) this.beWatch.set(key, set = new Set());
@@ -733,6 +772,8 @@ class NetSession {
       }
       case 'be_set': {
         if (!this.isHost) return;
+        if (!this.beValid(m.x, m.y, m.z, m.type)) return;
+        this.beLockT.set(m.x + ',' + m.y + ',' + m.z, Date.now());
         const be = this._hostBE(m.x, m.y, m.z, m.type);
         this._fillBE(be, m);
         this.broadcast(this._beSnapshot(be), from);
@@ -799,6 +840,8 @@ class NetSession {
           const left = p.inv.add(st);
           const got = (m.count || 1) - left;
           if (got > 0) { g.onPickup(m.sid, got); Sound.pop(p.pos); }
+          // 背包塞不下的部分退回给房主重新掉出来，不能凭空消失
+          if (left > 0) this.sendDrop(p.pos, 0.4, [0, 0, 1], { id: m.sid, count: left, dmg: m.dmg || 0 });
         }
         const e = g.netEntities && g.netEntities.get('i' + m.id);
         if (e) { e.dead = true; g.netEntities.delete('i' + m.id); }
@@ -889,7 +932,7 @@ class NetSession {
   _applyBlocks(list) {
     const g = this.game, w = g.world;
     if (!w) return;
-    this.suppress++;
+    this.suppress++; this.remoteApply++;
     try {
       for (const b of list) {
         const x = b[0], y = b[1], z = b[2], id = b[3], meta = b[4];
@@ -897,7 +940,7 @@ class NetSession {
         w.setBlock(x, y, z, id, meta | 0);
       }
       g.flushMesh();
-    } finally { this.suppress--; }
+    } finally { this.suppress--; this.remoteApply--; }
   }
 
   // ---- 实体 ----
@@ -943,12 +986,20 @@ class NetSession {
   _collectEnts(cx, cz) {
     const g = this.game;
     const mobs = [], items = [];
-    let nm = 0, ni = 0;
+    // 数量上限只约束"发多少"：按距离排序取最近的，否则远处的怪会把近处的挤掉，
+    // 客机上表现为怪物一闪一闪地消失又出现
+    const near = [];
     for (const e of g.entities) {
       if (e.dead) continue;
       if (window.RemotePlayer && e instanceof RemotePlayer) continue;
-      const dx = e.pos[0] - cx, dz = e.pos[2] - cz;
-      if (dx * dx + dz * dz > 48 * 48) continue;
+      if (!(e instanceof Mob || e instanceof ItemEntity)) continue;
+      const dx = e.pos[0] - cx, dz = e.pos[2] - cz, d2 = dx * dx + dz * dz;
+      if (d2 > 48 * 48) continue;
+      near.push([d2, e]);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    let nm = 0, ni = 0;
+    for (const [, e] of near) {
       if (!e.netId) e.netId = ++this._eid;
       if (e instanceof Mob) {
         if (nm++ >= 60) continue;
@@ -1006,6 +1057,9 @@ class NetSession {
   }
 
   _pushBE() {
+    // 客机崩溃/断网时不会发 be_unwatch，锁会一直占着让谁都打不开：超过 60 秒自动释放
+    const now = Date.now();
+    for (const [k, t] of this.beLockT) if (now - t > 60000) { this.beLock.delete(k); this.beLockT.delete(k); }
     if (!this.beWatch.size) return;
     for (const [key, set] of this.beWatch) {
       const be = this.game.blockEntities.get(key);
@@ -1028,6 +1082,7 @@ class NetSession {
       if (this._pickSent.has(eid) || this._picked.has(eid)) continue;
       if (now - (e.netBorn || 0) < 600) continue;
       if (e.pos[0] > b[0] - 1 && e.pos[0] < b[3] + 1 && e.pos[1] > b[1] - 0.5 && e.pos[1] < b[4] + 0.5 && e.pos[2] > b[2] - 1 && e.pos[2] < b[5] + 1) {
+        if (e.stack && p.inv.canHold && !p.inv.canHold(e.stack)) continue;
         this._pickSent.add(eid);
         this._sendTo(hid, { t: 'pick', id: eid });
       }
@@ -1113,7 +1168,7 @@ class NetSession {
     this.players.delete(id);
     this._iceQ.delete(id);
     for (const [k, set] of this.beWatch) { set.delete(id); if (!set.size) this.beWatch.delete(k); }
-    for (const [k, owner] of this.beLock) if (owner === id) this.beLock.delete(k);
+    for (const [k, owner] of this.beLock) if (owner === id) { this.beLock.delete(k); this.beLockT.delete(k); }
     if (this.game.netPlayerList) {
       const rp = this.game.netPlayerList.get(id);
       if (rp) { rp.dead = true; this.game.netPlayerList.delete(id); }
@@ -1140,7 +1195,7 @@ class NetSession {
     this.joined = false; this.loaded = false;
     this.pendingBlockSends.clear();
     this._picked.clear(); this._pickSent.clear(); this._iceQ.clear();
-    this.beWatch.clear(); this.beLock.clear();
+    this.beWatch.clear(); this.beLock.clear(); this.beLockT.clear();
     this._bePending = null; this._beWatching = null;
     this._joinReq = null;
   }
