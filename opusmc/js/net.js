@@ -141,6 +141,10 @@ class NetSession {
     this._pickSent = new Set();  // 客机已发出拾取请求的物品 id
     this._iceQ = new Map();      // id -> 收到远端描述前暂存的 ICE
     this._joinReq = null;        // 客机：重连后要补发的 join
+    this.beWatch = new Map();    // 房主：key -> Set(peerId)，正在看这个箱子/熔炉的人
+    this._bePending = null;      // 客机：等待打开容器的坐标
+    this._beWatching = null;     // 客机：当前打开的容器
+    this.beAcc = 0;
   }
 
   get active() { return this.role === 'host' || this.role === 'guest'; }
@@ -426,6 +430,63 @@ class NetSession {
     }
   }
 
+  _beSnapshot(be) {
+    const m = { t: 'be', type: be.type, x: be.pos[0], y: be.pos[1], z: be.pos[2] };
+    if (be.type === 'chest') m.slots = (be.slots || []).map(s => s ? { id: s.id, count: s.count, dmg: s.dmg || 0 } : null);
+    else { m.input = be.input; m.fuel = be.fuel; m.output = be.output; m.burn = be.burn; m.burnMax = be.burnMax; m.cook = be.cook; }
+    return m;
+  }
+  _fillBE(be, m) {
+    if (m.type === 'chest' || be.type === 'chest') { be.slots = (m.slots || []).map(s => s ? { id: s.id, count: s.count, dmg: s.dmg || 0 } : null); }
+    else { be.input = m.input; be.fuel = m.fuel; be.output = m.output; be.burn = m.burn; be.burnMax = m.burnMax; be.cook = m.cook; }
+  }
+  _hostBE(x, y, z, type) {
+    const g = this.game, be = g.getBlockEntity(x, y, z, type);
+    if (type === 'chest' && (g.world.getMeta(x, y, z) & 8)) {
+      g.fillLoot(be, x, y, z);
+      g.world.setMeta(x, y, z, g.world.getMeta(x, y, z) & 7);
+    }
+    return be;
+  }
+  _applyBE(m) {
+    const g = this.game, be = g.getBlockEntity(m.x, m.y, m.z, m.type);
+    // 自己正打开这个容器时以本地改动为准，只在关闭时回传，避免被每秒推送覆盖丢物品
+    if (this._beWatching === be) {
+      if (be.type !== 'chest') { be.burn = m.burn; be.burnMax = m.burnMax; be.cook = m.cook; }
+      return;
+    }
+    this._fillBE(be, m);
+    const pd = this._bePending;
+    if (pd && pd.x === m.x && pd.y === m.y && pd.z === m.z) {
+      this._bePending = null;
+      this._beWatching = be;
+      if (g.openNetContainer) g.openNetContainer(be);
+      const hid = this.hostId();
+      if (hid) this._sendTo(hid, { t: 'be_watch', x: m.x, y: m.y, z: m.z });
+    }
+  }
+  requestBE(x, y, z, type) {
+    if (this.isHost) return false;
+    const hid = this.hostId();
+    if (!hid) return false;
+    this._bePending = { x, y, z, type };
+    this._sendTo(hid, { t: 'be_get', x, y, z, type });
+    return true;
+  }
+  sendBE(be) {
+    if (this.isHost || !be || !be.pos) return;
+    const hid = this.hostId();
+    if (!hid) return;
+    const m = this._beSnapshot(be);
+    m.t = 'be_set';
+    this._sendTo(hid, m);
+  }
+  stopWatch(be) {
+    const hid = this.hostId();
+    if (hid && be && be.pos) this._sendTo(hid, { t: 'be_unwatch', x: be.pos[0], y: be.pos[1], z: be.pos[2] });
+    this._beWatching = null;
+  }
+
   playerInfo(id) {
     const nm = (this.players.get(id) || {}).name || '玩家';
     if (id === this.id) {
@@ -585,6 +646,40 @@ class NetSession {
         if (this.isHost) return;
         const e = g.netEntities && g.netEntities.get('m' + m.id);
         if (e) e.hurtTime = 8;
+        break;
+      }
+      case 'be_get': {
+        if (!this.isHost) return;
+        this._sendTo(from, this._beSnapshot(this._hostBE(m.x, m.y, m.z, m.type)));
+        break;
+      }
+      case 'be_watch': {
+        if (!this.isHost) return;
+        const key = m.x + ',' + m.y + ',' + m.z;
+        let set = this.beWatch.get(key);
+        if (!set) this.beWatch.set(key, set = new Set());
+        set.add(from);
+        const be = this.game.blockEntities.get(key);
+        if (be) this._sendTo(from, this._beSnapshot(be));
+        break;
+      }
+      case 'be_unwatch': {
+        if (!this.isHost) return;
+        const key = m.x + ',' + m.y + ',' + m.z;
+        const set = this.beWatch.get(key);
+        if (set) { set.delete(from); if (!set.size) this.beWatch.delete(key); }
+        break;
+      }
+      case 'be_set': {
+        if (!this.isHost) return;
+        const be = this._hostBE(m.x, m.y, m.z, m.type);
+        this._fillBE(be, m);
+        this.broadcast(this._beSnapshot(be), from);
+        break;
+      }
+      case 'be': {
+        if (this.isHost) return;
+        this._applyBE(m);
         break;
       }
       case 'got': {
@@ -764,7 +859,11 @@ class NetSession {
         for (const id of this.remotePlayers.keys()) { const o = this.playerInfo(id); if (o) list.push(o); }
         this.broadcast({ t: 'players', list });
         this.envAcc += 100;
-        if (this.envAcc >= 1000) { this.envAcc = 0; this.broadcast({ t: 'env', time: this.game.worldTime, weather: this.game.weather, rain: this.game.rainTarget }); }
+        if (this.envAcc >= 1000) {
+          this.envAcc = 0;
+          this.broadcast({ t: 'env', time: this.game.worldTime, weather: this.game.weather, rain: this.game.rainTarget });
+          this._pushBE();
+        }
         this.entAcc += 100;
         if (this.entAcc >= 200) {
           this.entAcc = 0;
@@ -775,6 +874,16 @@ class NetSession {
       }
     }
     this.flushBlocks();
+  }
+
+  _pushBE() {
+    if (!this.beWatch.size) return;
+    for (const [key, set] of this.beWatch) {
+      const be = this.game.blockEntities.get(key);
+      if (!be) continue;
+      const data = this._beSnapshot(be);
+      for (const id of set) this._sendTo(id, data);
+    }
   }
 
   // 客机不模拟物品，走到掉落物上就让房主判定并回发
@@ -876,6 +985,8 @@ class NetSession {
     this.joined = false; this.loaded = false;
     this.pendingBlockSends.clear();
     this._picked.clear(); this._pickSent.clear(); this._iceQ.clear();
+    this.beWatch.clear();
+    this._bePending = null; this._beWatching = null;
     this._joinReq = null;
   }
 }

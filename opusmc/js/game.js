@@ -630,7 +630,12 @@ class Game {
   onBlockChanged(x, y, z, old, id, oldMeta) {
     if (old === id) return;
     // 应用远端方块改动时只改世界，不触发掉落/方块实体之类的本地副作用
-    if (this.net && this.net.suppress) return;
+    if (this.net && this.net.suppress) {
+      // 方块没了/换了，客机本地的箱子、熔炉内容也一并清掉（掉落物由房主同步）
+      const k0 = `${x},${y},${z}`, be0 = this.blockEntities.get(k0);
+      if (be0 && this.net._beWatching !== be0) this.blockEntities.delete(k0);
+      return;
+    }
     // 联机：把本机产生的方块变化同步出去（房主广播 / 客机发给房主）
     if (this.net && this.net.active) this.net.queueBlock(x, y, z, id, this.world.getMeta(x, y, z));
     const k = `${x},${y},${z}`;
@@ -820,7 +825,17 @@ class Game {
       }
     }
   }
-  markBlockEntity() { }
+  markBlockEntity(be) {
+    // 客机：容器关闭时把内容回传给房主（房主自己改的由保存流程处理）
+    if (be && this.net && this.net.active && this.net.role === 'guest') {
+      this.net.sendBE(be);
+      this.net.stopWatch(be);
+    }
+  }
+  openNetContainer(be) {
+    if (be.type === 'chest') { this.ui.open(new ChestScreen(this, be)); Sound.door(be.pos, true); }
+    else this.ui.open(new FurnaceScreen(this, be));
+  }
   getBlockEntity(x, y, z, type) {
     const k = `${x},${y},${z}`;
     let be = this.blockEntities.get(k);
@@ -1287,8 +1302,12 @@ class Game {
       const b = BLOCKS[t.id];
       const [x, y, z] = t.pos;
       if (b.onUse === 'crafting') { this.ui.open(new CraftingScreen(this, 3)); return; }
-      if (b.onUse === 'furnace') { this.ui.open(new FurnaceScreen(this, this.getBlockEntity(x, y, z, 'furnace'))); return; }
+      if (b.onUse === 'furnace') {
+        if (this.net && this.net.active && this.net.role === 'guest' && this.net.requestBE(x, y, z, 'furnace')) return;
+        this.ui.open(new FurnaceScreen(this, this.getBlockEntity(x, y, z, 'furnace'))); return;
+      }
       if (b.onUse === 'chest') {
+        if (this.net && this.net.active && this.net.role === 'guest' && this.net.requestBE(x, y, z, 'chest')) return;
         const be = this.getBlockEntity(x, y, z, 'chest');
         if (w.getMeta(x, y, z) & 8) { this.fillLoot(be, x, y, z); w.setMeta(x, y, z, w.getMeta(x, y, z) & 7); }
         this.ui.open(new ChestScreen(this, be)); Sound.door([x, y, z], true); return;
