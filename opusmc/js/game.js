@@ -511,6 +511,13 @@ class Game {
       if (!this.world.isLoaded(Math.floor(e.pos[0]), Math.floor(e.pos[2])) || !this.world.isLoaded(Math.floor(e.pos[0]) + 16, Math.floor(e.pos[2])) || !this.world.isLoaded(Math.floor(e.pos[0]) - 16, Math.floor(e.pos[2]))) { e.savePrev(); continue; }
       e.tick();
     }
+    else for (const e of this.entities) {
+      // 客机：网络同步的实体（有 netId）位置由房主决定，只 tick 自己在本地生成的（箭、雪球等）
+      if (e.dead) continue;
+      if (e.netId) { if (e.savePrev) e.savePrev(); continue; }
+      if (!this.world.isLoaded(Math.floor(e.pos[0]), Math.floor(e.pos[2]))) { e.savePrev(); continue; }
+      e.tick();
+    }
     this.entities = this.entities.filter(e => !e.dead);
     this.particles.tick();
     if (hostSim) {
@@ -1132,11 +1139,14 @@ class Game {
     if (b.tool === 'shears') return true;
     return !!(def && def.tool && def.tool.type === b.tool && def.tool.level >= b.level);
   }
-  breakBlock(x, y, z, natural, silent) {
+  breakBlock(x, y, z, natural, silent, heldOverride) {
     const w = this.world, id = w.getBlock(x, y, z), meta = w.getMeta(x, y, z);
     if (!id || IS_FLUID[id]) return;
     const b = BLOCKS[id];
-    const p = this.player, held = natural ? null : p.inv.held;
+    const p = this.player;
+    const localHeld = heldOverride === undefined;
+    // 房主替客机结算掉落时，要用客机手上的工具判定，但不能改房主的工具/背包
+    const held = natural ? null : (localHeld ? p.inv.held : heldOverride);
     // 联机客机：本机只做视觉移除，方块掉落和经验交给房主决定
     const remote = !!(this.net && this.net.suppress > 0);
     const guest = !!(this.net && this.net.role === 'guest' && !remote);
@@ -1147,8 +1157,8 @@ class Game {
     if (!worldOnly && (this.mode !== 'creative' || natural)) {
       if (natural || this.canHarvest(id, held)) this.dropBlockLoot(x, y, z, id, meta, held);
       if (!natural) {
-        p.exhaust(0.005);
-        if (held && ITEMS[held.id].durability && b.hardness > 0) this.damageHeld(1);
+        if (localHeld) p.exhaust(0.005);
+        if (localHeld && held && ITEMS[held.id] && ITEMS[held.id].durability && b.hardness > 0) this.damageHeld(1);
         const xp = { coal_ore: [0, 2], deepslate_coal_ore: [0, 2], diamond_ore: [3, 7], deepslate_diamond_ore: [3, 7], redstone_ore: [1, 5], lapis_ore: [2, 5], emerald_ore: [3, 7] }[b.key];
         if (xp && this.canHarvest(id, held)) this.addXp(xp[0] + Math.floor(Math.random() * (xp[1] - xp[0] + 1)));
         this.stats.mined++;
@@ -1165,7 +1175,12 @@ class Game {
     w.setBlock(x, y, z, 0, 0);
     if (id === 35 && w.getBlock(x, y - 1, z) !== 0 && this.mode !== 'creative' && !natural) w.setBlock(x, y, z, WATER, 0);
     if (!natural) this.flushMesh();
-    if (guest) { this.net.suppress--; this.net.sendDig(x, y, z); }
+    if (guest) {
+      // 客机：耐久在本机扣，耐久度/掉落由房主按 m.held 判定
+      if (held && ITEMS[held.id] && ITEMS[held.id].durability && b.hardness > 0) this.damageHeld(1);
+      this.net.suppress--;
+      this.net.sendDig(x, y, z, held ? held : null);
+    }
   }
   damageHeld(n) {
     const p = this.player, h = p.inv.held;
@@ -1190,6 +1205,16 @@ class Game {
     const crit = p.vel[1] < -0.05 && !p.onGround && !p.inWater;
     if (crit) { dmg *= 1.5; for (let i = 0; i < 12; i++) this.particles.spawn('crit', e.pos[0] + (Math.random() - 0.5) * e.w, e.pos[1] + Math.random() * e.h, e.pos[2] + (Math.random() - 0.5) * e.w, (Math.random() - 0.5) * 0.3, Math.random() * 0.3, (Math.random() - 0.5) * 0.3); }
     const knock = p.sprinting ? 0.8 : 0.4;
+    // 联机客机：怪物由房主模拟，伤害发给房主结算，避免本地击杀后掉落两份
+    if (this.net && this.net.role === 'guest' && e.netId) {
+      this.net.sendHit(e.netId, Math.round(dmg), p.pos, knock, crit);
+      p.swingT = 6;
+      this.attackCd = 10;
+      if (def && def.durability) this.damageHeld(def.tool && def.tool.type === 'sword' ? 1 : 2);
+      p.exhaust(0.1);
+      if (p.sprinting) p.sprinting = false;
+      return;
+    }
     if (e.hurt(dmg, { type: 'player', attacker: p, knockFrom: p.pos, knock, player: true })) {
       if (def && def.durability) this.damageHeld(def.tool && def.tool.type === 'sword' ? 1 : 2);
       p.exhaust(0.1);

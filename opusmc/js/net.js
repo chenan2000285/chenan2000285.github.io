@@ -312,7 +312,16 @@ class NetSession {
       if (e.candidate) this.sig.broadcast('m', { k: 'ice', to: from, from: this.id, c: e.candidate });
     };
     pc.onconnectionstatechange = () => {
-      if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) this._dropPeer(from, '');
+      const st = pc.connectionState;
+      if (st === 'failed' || st === 'closed') { this._dropPeer(from, ''); return; }
+      // 手机切后台/短暂抖动会先变 disconnected，给 8 秒恢复时间，避免被瞬间踢掉
+      if (st === 'disconnected') {
+        clearTimeout(peer._dcT);
+        peer._dcT = setTimeout(() => {
+          const s2 = pc.connectionState;
+          if (s2 === 'disconnected' || s2 === 'failed') this._dropPeer(from, '');
+        }, 8000);
+      } else if (st === 'connected') clearTimeout(peer._dcT);
     };
     pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => {
       this.sig.broadcast('m', { k: 'offer', to: from, from: this.id, sdp: pc.localDescription.sdp });
@@ -370,7 +379,15 @@ class NetSession {
     };
     pc.ondatachannel = (e) => { peer.dc = e.channel; this._wireDc(from, peer); };
     pc.onconnectionstatechange = () => {
-      if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) this._dropPeer(from, '');
+      const st = pc.connectionState;
+      if (st === 'failed' || st === 'closed') { this._dropPeer(from, ''); return; }
+      if (st === 'disconnected') {
+        clearTimeout(peer._dcT);
+        peer._dcT = setTimeout(() => {
+          const s2 = pc.connectionState;
+          if (s2 === 'disconnected' || s2 === 'failed') this._dropPeer(from, '');
+        }, 8000);
+      } else if (st === 'connected') clearTimeout(peer._dcT);
     };
     pc.setRemoteDescription({ type: 'offer', sdp })
       .then(() => this._flushIce(from, pc))
@@ -424,19 +441,22 @@ class NetSession {
   _sendChunks(id) {
     const w = this.game.world;
     if (!w || !w.chunks) return;
-    let list = [];
+    let list = [], bytes = 0;
     const flush = () => {
       if (!list.length) return;
       this._sendTo(id, { t: 'chunks', list, last: false });
-      list = [];
+      list = []; bytes = 0;
     };
     for (const ch of w.chunks.values()) {
       // modified 会在保存后被清零，所以还要看 savedChunks：凡是改动过的区块都补发
       const saved = w.savedChunks && w.savedChunks.has(ckey(ch.cx, ch.cz));
       if (!ch.modified && !saved) continue;
       const pack = netChunkPack(ch);
+      const sz = pack.b.length + pack.m.length;
+      // 单条 DataChannel 消息有上限，按体积切包，否则大区块会 send 失败且丢内容
+      if (list.length && (bytes + sz > 180000 || list.length >= 8)) flush();
       list.push({ cx: ch.cx, cz: ch.cz, b: pack.b, m: pack.m });
-      if (list.length >= 12) flush();
+      bytes += sz;
     }
     flush();
     this._sendTo(id, { t: 'chunks', list: [], last: true });
@@ -516,7 +536,7 @@ class NetSession {
         if (!this.isHost) return;
         const w = g.world;
         if (!w || !w.isLoaded(m.x, m.z)) return;
-        g.breakBlock(m.x, m.y, m.z, false);
+        g.breakBlock(m.x, m.y, m.z, false, false, m.held ? { id: m.held.id, dmg: m.held.dmg || 0 } : null);
         break;
       }
       case 'place': {
@@ -549,6 +569,22 @@ class NetSession {
           e.dead = true;
           this._sendTo(from, { t: 'got', id: m.id, sid: e.stack.id, count: e.stack.count, dmg: e.stack.dmg || 0 });
         }
+        break;
+      }
+      case 'hit': {
+        if (!this.isHost) return;
+        const e = g.entities.find(en => en.netId === m.id && en instanceof Mob);
+        if (e && !e.dead) {
+          // 客机没有本地 Mob 实体，伤害在房主这边结算，掉落物再由房主同步回去
+          e.hurt(Math.max(1, m.dmg | 0), { type: 'player', player: true, knockFrom: m.from, knock: m.knock ?? 0.4 });
+          this.broadcast({ t: 'hitfx', id: m.id }, from);
+        }
+        break;
+      }
+      case 'hitfx': {
+        if (this.isHost) return;
+        const e = g.netEntities && g.netEntities.get('m' + m.id);
+        if (e) e.hurtTime = 8;
         break;
       }
       case 'got': {
@@ -721,6 +757,8 @@ class NetSession {
         const hid = this.hostId();
         if (hid && info) this._sendTo(hid, Object.assign({ t: 'me' }, info));
         this._tryPickup();
+        // 客机不 tick 怪物，受伤闪红时间在这里自己递减
+        if (this.game.netEntities) for (const e of this.game.netEntities.values()) if (e.hurtTime > 0) e.hurtTime--;
       } else {
         const list = [this.playerInfo(this.id)];
         for (const id of this.remotePlayers.keys()) { const o = this.playerInfo(id); if (o) list.push(o); }
@@ -759,10 +797,10 @@ class NetSession {
   }
 
   // ---- 客机动作 ----
-  sendDig(x, y, z) {
+  sendDig(x, y, z, held) {
     if (this.isHost) return;
     const hid = this.hostId();
-    if (hid) this._sendTo(hid, { t: 'dig', x, y, z });
+    if (hid) this._sendTo(hid, { t: 'dig', x, y, z, held: held ? { id: held.id, dmg: held.dmg || 0 } : null });
   }
   sendPlace(x, y, z, id, meta) {
     if (this.isHost) return;
@@ -774,6 +812,11 @@ class NetSession {
     if (this.isHost) this.broadcast({ t: 'chat', name: this.name, text });
     else { const hid = this.hostId(); if (hid) this._sendTo(hid, { t: 'chat', name: this.name, text }); else return false; }
     return true;
+  }
+  sendHit(id, dmg, from, knock, crit) {
+    if (this.isHost) return;
+    const hid = this.hostId();
+    if (hid) this._sendTo(hid, { t: 'hit', id, dmg, from, knock });
   }
   sendPick(id) {
     if (this.isHost) return;

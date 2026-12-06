@@ -813,7 +813,10 @@ class Arrow extends Entity {
         if (nx > b[0] - 0.15 && nx < b[3] + 0.15 && ny > b[1] && ny < b[4] && nz > b[2] - 0.15 && nz < b[5] + 0.15) {
           const dmg = this.snowball ? 0 : Math.ceil(Math.hypot(v[0], v[1], v[2]) * 2);
           if (this.snowball) { this.breakSnowball(); }
-          e.hurt(dmg, { type: 'arrow', attacker: this.shooter, knockFrom: [this.pos[0] - v[0], 0, this.pos[2] - v[2]], knock: 0.3, player: this.fromPlayer });
+          if (dmg > 0 && this.game.net && this.game.net.role === 'guest' && e.netId) {
+            // 客机的怪物由房主模拟，命中伤害交给房主结算
+            this.game.net.sendHit(e.netId, dmg, this.pos, 0.3);
+          } else e.hurt(dmg, { type: 'arrow', attacker: this.shooter, knockFrom: [this.pos[0] - v[0], 0, this.pos[2] - v[2]], knock: 0.3, player: this.fromPlayer });
           Sound.arrowHit(this.pos);
           this.dead = true; return;
         }
