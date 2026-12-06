@@ -200,7 +200,7 @@ class Game {
   }
   async saveWorld(quiet) {
     if (!this.worldMeta || this.state !== 'play') return;
-    if (this.netWorld) return;   // 联机客机的世界来自房主，不写本地存档
+    if (this.netWorld || (this.worldMeta && this.worldMeta.id === 'net')) return;   // 联机客机的世界来自房主，不写本地存档
     const w = this.world, p = this.player, list = [];
     for (const ch of w.chunks.values()) if (ch.modified) { const rec = encodeChunk(ch); w.savedChunks.set(ckey(ch.cx, ch.cz), rec); list.push([ch.cx, ch.cz, rec]); ch.modified = false; }
     for (const k of this.dirtySaved) { const rec = w.savedChunks.get(k); if (rec) { const cx = Math.floor(k / 65536) - 32768, cz = (k % 65536) - 32768; list.push([cx, cz, rec]); } }
@@ -266,7 +266,7 @@ class Game {
   netChunksDone() {
     const w = this.world;
     if (!w) return;
-    for (const c of this.netChunkQueue) {
+    for (const c of (this.netChunkQueue || [])) {
       try { w.savedChunks.set(ckey(c.cx, c.cz), netChunkUnpack(c)); } catch (e) { }
     }
     this.netChunkQueue = [];
@@ -507,6 +507,7 @@ class Game {
     const hostSim = !this.net || this.net.isHost;
     if (hostSim) for (const e of this.entities) {
       if (e.dead) continue;
+      if (window.RemotePlayer && e instanceof RemotePlayer) continue; // 位置由网络包驱动
       if (!this.world.isLoaded(Math.floor(e.pos[0]), Math.floor(e.pos[2])) || !this.world.isLoaded(Math.floor(e.pos[0]) + 16, Math.floor(e.pos[2])) || !this.world.isLoaded(Math.floor(e.pos[0]) - 16, Math.floor(e.pos[2]))) { e.savePrev(); continue; }
       e.tick();
     }
@@ -621,8 +622,10 @@ class Game {
   // ---- hooks from world/entities ------------------------------------------------------------
   onBlockChanged(x, y, z, old, id, oldMeta) {
     if (old === id) return;
+    // 应用远端方块改动时只改世界，不触发掉落/方块实体之类的本地副作用
+    if (this.net && this.net.suppress) return;
     // 联机：把本机产生的方块变化同步出去（房主广播 / 客机发给房主）
-    if (this.net && this.net.active && !this.net.suppress) this.net.queueBlock(x, y, z, id, this.world.getMeta(x, y, z));
+    if (this.net && this.net.active) this.net.queueBlock(x, y, z, id, this.world.getMeta(x, y, z));
     const k = `${x},${y},${z}`;
     const be = this.blockEntities.get(k);
     if (be && id !== 52 && id !== 20 && id !== 117) {
@@ -1135,11 +1138,13 @@ class Game {
     const b = BLOCKS[id];
     const p = this.player, held = natural ? null : p.inv.held;
     // 联机客机：本机只做视觉移除，方块掉落和经验交给房主决定
-    const guest = !!(this.net && this.net.role === 'guest' && !natural);
+    const remote = !!(this.net && this.net.suppress > 0);
+    const guest = !!(this.net && this.net.role === 'guest' && !remote);
+    const worldOnly = guest || remote;
     if (guest) this.net.suppress++;
     if (!silent) { Sound.block('break', b.sound, [x + 0.5, y + 0.5, z + 0.5]); this.particles.blockBreak(x, y, z, id, meta); }
     else this.particles.blockBreak(x, y, z, id, meta);
-    if (!guest && (this.mode !== 'creative' || natural)) {
+    if (!worldOnly && (this.mode !== 'creative' || natural)) {
       if (natural || this.canHarvest(id, held)) this.dropBlockLoot(x, y, z, id, meta, held);
       if (!natural) {
         p.exhaust(0.005);
@@ -1154,7 +1159,7 @@ class Game {
     if (b.bed) {
       const R = [4, 1, 5, 0][meta & 3], D2 = DIRS[(meta & 4) ? OPP[R] : R];
       const ox = x + D2[0], oz = z + D2[2];
-      if (w.getBlock(ox, y, oz) === id) { if ((meta & 4) && !guest && this.mode !== 'creative' && !natural) this.dropBlockLoot(ox, y, oz, id, 0, null); w.setBlock(ox, y, oz, 0, 0, 1); }
+      if (w.getBlock(ox, y, oz) === id) { if ((meta & 4) && !worldOnly && this.mode !== 'creative' && !natural) this.dropBlockLoot(ox, y, oz, id, 0, null); w.setBlock(ox, y, oz, 0, 0, 1); }
     }
     // water fills in when breaking next to water? (handled by fluid ticks via notify)
     w.setBlock(x, y, z, 0, 0);
