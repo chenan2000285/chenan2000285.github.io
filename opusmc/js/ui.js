@@ -190,12 +190,13 @@ class UI {
     el.style.display = 'block';
     el.style.left = (x * s) + 'px'; el.style.top = (y * s) + 'px'; el.style.width = (w * s) + 'px'; el.style.height = (h * s) + 'px';
     el.style.fontSize = Math.max(12, (h - 6) * s) + 'px';
+    el.type = opts.type || 'text';
     el.value = value || ''; el.maxLength = opts.max || 100;
     el.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') onEnter(el.value); if (e.key === 'Escape') { if (opts.onEsc) opts.onEsc(); } };
     el.oninput = () => { if (opts.onInput) opts.onInput(el.value); };
     setTimeout(() => el.focus(), 0);
   }
-  hideInput() { this.input.style.display = 'none'; this.input.onkeydown = null; this.input.blur(); }
+  hideInput() { this.input.style.display = 'none'; this.input.onkeydown = null; this.input.type = 'text'; this.input.blur(); }
 
   // ---- HUD ---------------------------------------------------------------------------
   drawHUD() {
@@ -358,14 +359,22 @@ class UI {
     if (this.screen) this.screen.draw(this);
     if (this.cursor) this.drawItem(this.cursor, this.mouse.x - 8, this.mouse.y - 8);
   }
+  // 暗角渐变（按尺寸缓存）：中心浅、四周深，整体压暗
+  vignetteGradient(c, W, H) {
+    if (!this._vigGrad || this._vigGradW !== W || this._vigGradH !== H) {
+      const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.18, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      g.addColorStop(0, 'rgba(0,0,0,0.10)');
+      g.addColorStop(0.55, 'rgba(0,0,0,0.20)');
+      g.addColorStop(1, 'rgba(0,0,0,0.50)');
+      this._vigGrad = g; this._vigGradW = W; this._vigGradH = H;
+    }
+    return this._vigGrad;
+  }
   drawOverlays() {
     const g = this.game, p = g.player, c = this.ctx, W = this.w, H = this.h;
-    // vignette
-    c.globalAlpha = 0.35; c.globalCompositeOperation = 'multiply';
-    c.imageSmoothingEnabled = true;
-    c.drawImage(this.img.vignette, 0, 0, W, H);
-    c.imageSmoothingEnabled = false;
-    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+    // 暗角：中心轻微压暗、四周更暗，让画面整体沉一点（不再是贴图 multiply 的怪效果）
+    c.fillStyle = this.vignetteGradient(c, W, H);
+    c.fillRect(0, 0, W, H);
     if (g.headInWater) {
       c.globalAlpha = 0.25; c.imageSmoothingEnabled = true;
       const ox = (p.yaw * 64) % 64, oy = (p.pitch * 64) % 64;

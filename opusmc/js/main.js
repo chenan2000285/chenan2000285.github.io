@@ -54,6 +54,7 @@ function bindInput(g) {
   });
   // 锁定失败时给个明确提示，而不是让玩家对着能看见的光标发呆
   document.addEventListener('pointerlockerror', () => {
+    if (window.DEVICE && DEVICE.isTouch()) return;   // 触屏模式不需要鼠标锁定，别弹提示
     const d = document.getElementById('err');
     if (!d) return;
     d.style.display = 'block'; d.style.fontSize = '15px';
@@ -64,7 +65,8 @@ function bindInput(g) {
   window.addEventListener('pointermove', (e) => {
     if (g.state === 'play' && !ui.screen) {
       // 未锁定时（手机浏览器常锁不住指针）按住鼠标也能转视角
-      const dragging = !locked() && (e.buttons & 3) !== 0;
+      // 触屏设备不启用：摇杆/按钮的 pointermove 会被当成拖拽，导致移动时视角乱转
+      const dragging = !window.__opusTouch && !locked() && (e.buttons & 3) !== 0;
       if (locked() || dragging) {
         const p = g.player, s = g.settings.sens * 0.006 + 0.0006;
         if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // browser glitch spikes
@@ -146,10 +148,13 @@ Renderer.prototype.playerPreview = function (game, ui, x, y, w, h) {
 
 window.addEventListener('load', async () => {
   const g = window.game = new Game();
+  // 有登录缓存就静默续期，下次打开不用重新登录
+  if (window.CLOUD) { try { CLOUD.restore(); } catch (e) { /* 忽略 */ } }
   try { await g.init(); }
   catch (e) {
     console.error(e);
     const d = document.getElementById('err');
+    window.__bootFail = true;
     d.style.display = 'block';
     d.textContent = '启动失败：' + (e && e.message || e) + '\n\n请使用最新版 Chrome / Edge / Firefox 浏览器打开，并确保已启用 WebGL2 / 硬件加速。';
   }

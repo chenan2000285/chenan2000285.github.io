@@ -175,7 +175,7 @@ class Renderer {
       const d = document.getElementById('err');
       if (d) {
         d.style.display = 'block';
-        d.style.fontSize = '15px';
+        d.style.fontSize = '13px';
         d.style.cursor = 'pointer';
         d.style.pointerEvents = 'auto';
         d.textContent = this.softGL
@@ -183,6 +183,12 @@ class Renderer {
           : '画面渲染中断了（显存不足），已自动降低画质并保存。\n点击这里重新加载。';
         d.onclick = () => location.reload();
       }
+    }, false);
+    // 上下文恢复后把提示收掉，别一直挡在界面上
+    canvas.addEventListener('webglcontextrestored', () => {
+      window.__opusCtxLost = false;
+      const d = document.getElementById('err');
+      if (d && !window.__bootFail) { d.style.display = 'none'; }
     }, false);
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     this.progChunk = compile(gl, CHUNK_VS, CHUNK_FS);

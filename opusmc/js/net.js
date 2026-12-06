@@ -1,0 +1,740 @@
+'use strict';
+// ---------------------------------------------------------------------------
+// 局域网多人（最多 10 人）
+//
+// 设计要点：
+//  - 只用 WebRTC 点对点，游戏数据不出局域网；不配置 STUN，因此只有同一
+//    局域网里的设备能真正连通。
+//  - 「自动扫描房间」靠一个极轻的信令通道（Supabase Realtime broadcast），
+//    只用来交换房间信息和 WebRTC 的 offer/answer/ICE，几 KB 流量。
+//    频道名用「公网出口 IP 的哈希」生成，所以只有同一网络的人能互相看见。
+//  - 房主是权威端：世界种子、方块改动、时间天气、生物都由房主模拟，
+//    其他人只渲染 + 上报自己的位置和操作。
+//  - 客机不写本地存档，退出即结束。
+// ---------------------------------------------------------------------------
+const NET = {
+  MAX_PLAYERS: 10,                 // 含房主
+  SIGNAL_URL: 'wss://hspmhmtnhirygxnffjgq.supabase.co/realtime/v1/websocket',
+  SIGNAL_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzcG1obXRuaGlyeWd4bmZmamdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NzcwMDQsImV4cCI6MjExMjA1MzAwNH0.WTezrwA9h6yKXH1qvMxi9gij9N55-CZFfwB96ujPoxk',
+  net: null,                       // 当前会话（Game.net）
+};
+
+function netRnd(n = 6) {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < n; i++) s += c[Math.random() * c.length | 0];
+  return s;
+}
+// 稳定哈希：用于把公网 IP 变成频道后缀（不传输明文 IP）
+function netHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+function netB64FromU16(arr) {
+  const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function netU16FromB64(b64) {
+  const s = atob(b64);
+  const bytes = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+  return new Uint16Array(bytes.buffer);
+}
+function netChunkPack(ch) {
+  const e = encodeChunk(ch);
+  return { b: netB64FromU16(e.b), m: netB64FromU16(e.m) };
+}
+function netChunkUnpack(rec) {
+  return { b: netU16FromB64(rec.b), m: netU16FromB64(rec.m) };
+}
+
+// ---------------------------------------------------------------------------
+// 极简 Phoenix / Supabase Realtime 客户端：一个频道，broadcast 收发
+// ---------------------------------------------------------------------------
+class NetSignal {
+  constructor() {
+    this.ws = null; this.channel = null; this.open = false;
+    this.ref = 0; this.reconnectT = 0; this.alive = false;
+    this.heartbeat = 0;
+    this.onEvent = null;      // (event, payload) => void
+    this.onOpen = null;       // () => void
+  }
+  start(channel) {
+    this.channel = channel; this.alive = true;
+    this._connect();
+  }
+  stop() {
+    this.alive = false;
+    clearTimeout(this.reconnectT); clearInterval(this.heartbeat);
+    if (this.ws) { try { this.ws.close(); } catch (e) { } }
+    this.ws = null; this.open = false;
+  }
+  _connect() {
+    if (!this.alive) return;
+    const url = NET.SIGNAL_URL + '?apikey=' + encodeURIComponent(NET.SIGNAL_KEY) + '&vsn=1.0.0';
+    let ws;
+    try { ws = new WebSocket(url); } catch (e) { this._retry(); return; }
+    this.ws = ws;
+    ws.onopen = () => {
+      this.open = true;
+      this.ref++;
+      this._send({ topic: 'realtime:' + this.channel, event: 'phx_join', payload: { config: { broadcast: { ack: false, self: false } }, access_token: NET.SIGNAL_KEY }, ref: String(this.ref) });
+      clearInterval(this.heartbeat);
+      this.heartbeat = setInterval(() => {
+        if (this.open) this._send({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(++this.ref) });
+      }, 25000);
+      if (this.onOpen) this.onOpen();
+    };
+    ws.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.event === 'broadcast' && m.payload) {
+        const evt = m.payload.event, data = m.payload.payload;
+        if (this.onEvent) this.onEvent(evt, data);
+      }
+    };
+    ws.onclose = () => { this.open = false; clearInterval(this.heartbeat); this._retry(); };
+    ws.onerror = () => { try { ws.close(); } catch (e) { } };
+  }
+  _retry() {
+    if (!this.alive) return;
+    clearTimeout(this.reconnectT);
+    this.reconnectT = setTimeout(() => this._connect(), 1500 + Math.random() * 1500);
+  }
+  _send(obj) {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    try { this.ws.send(JSON.stringify(obj)); } catch (e) { }
+  }
+  broadcast(event, payload) {
+    this._send({ topic: 'realtime:' + this.channel, event: 'broadcast', payload: { type: 'broadcast', event, payload }, ref: String(++this.ref) });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 一次联机会话：房主 / 客机
+// ---------------------------------------------------------------------------
+class NetSession {
+  constructor(game) {
+    this.game = game;
+    this.role = null;            // 'host' | 'guest'
+    this.id = netRnd(6);
+    this.name = '';
+    this.room = '';              // 房间号
+    this.roomInfo = null;        // 广播的房间信息
+    this.sig = new NetSignal();
+    this.netKey = '';
+    this.peers = new Map();      // id -> {pc, dc, name, joined, host}
+    this.rooms = new Map();      // roomId -> {info, t}
+    this.players = new Map();    // id -> {name, slot}
+    this.discovering = false;
+    this.meAcc = 0; this.envAcc = 0; this.entAcc = 0;
+    this.pendingChunks = null;
+    this.joined = false;         // 客机：收到 welcome
+    this.loaded = false;         // 客机：区块收完
+    this.remotePlayers = new Map();
+    this.pendingBlockSends = new Map();
+    this.suppress = 0;           // >0 时不广播方块（应用远端改动）
+    this._eid = 0;
+  }
+
+  get active() { return this.role === 'host' || this.role === 'guest'; }
+  get isHost() { return this.role === 'host'; }
+
+  // ---- 名字 ----
+  defaultName() {
+    let n = '';
+    try { n = localStorage.getItem('mcjs-net-name') || ''; } catch (e) { }
+    if (!n) n = (window.CLOUD && CLOUD.st && CLOUD.st.name) || '玩家' + netRnd(2);
+    return String(n).slice(0, 12);
+  }
+  setName(n) {
+    this.name = String(n || '').trim().slice(0, 12) || this.defaultName();
+    try { localStorage.setItem('mcjs-net-name', this.name); } catch (e) { }
+  }
+
+  // ---- 网络指纹（决定信令频道）----
+  async resolveKey() {
+    if (this.netKey) return this.netKey;
+    let ip = '';
+    try {
+      const r = await fetch('https://ipinfo.io/json', { cache: 'no-store' });
+      if (r.ok) ip = (await r.json()).ip || '';
+    } catch (e) { }
+    if (!ip) {
+      try {
+        const t = await (await fetch('https://www.cloudflare.com/cdn-cgi/trace', { cache: 'no-store' })).text();
+        const m = t.match(/^ip=(.+)$/m); if (m) ip = m[1].trim();
+      } catch (e) { }
+    }
+    // 同一局域网 IPv4 完全一致；IPv6 只比前 64 位
+    const norm = ip ? (ip.indexOf(':') >= 0 ? ip.split(':').slice(0, 4).join(':') : ip) : 'offline';
+    this.netKey = netHash('opusmc-lan-v1:' + norm);
+    return this.netKey;
+  }
+
+  // ---- 发现 ----
+  async startDiscovery() {
+    if (this.discovering) return;
+    this.discovering = true;
+    await this.resolveKey();
+    this.sig.onEvent = (evt, data) => this._onSignal(data);
+    this.sig.onOpen = () => {
+      if (this.role === 'host') this.broadcastAd();
+      else this.sig.broadcast('m', { k: 'who', from: this.id });
+    };
+    this.sig.start('opusmc-lan-' + this.netKey);
+    this._discoTimer = setInterval(() => {
+      if (this.role === 'host') this.broadcastAd();
+      else if (this.discovering && !this.joined) this.sig.broadcast('m', { k: 'who', from: this.id });
+      this._pruneRooms();
+    }, 2500);
+  }
+  stopDiscovery() {
+    this.discovering = false;
+    clearInterval(this._discoTimer);
+    this.sig.stop();
+    this.rooms.clear();
+  }
+  _pruneRooms() {
+    const now = performance.now();
+    for (const [id, r] of this.rooms) if (now - r.t > 8000) this.rooms.delete(id);
+  }
+
+  broadcastAd() {
+    if (this.role !== 'host' || !this.room) return;
+    const g = this.game;
+    this.sig.broadcast('m', {
+      k: 'ad', room: this.room, host: this.id, name: this.name,
+      players: this.players.size, max: NET.MAX_PLAYERS,
+      world: g.worldMeta && g.worldMeta.name || '世界', mode: g.mode,
+    });
+    if (this.roomInfo) { this.roomInfo.players = this.players.size; this.roomInfo.t = performance.now(); }
+  }
+
+  _onSignal(m) {
+    if (!m || typeof m !== 'object') return;
+    switch (m.k) {
+      case 'ad': {
+        if (m.host === this.id) return;
+        this.rooms.set(m.room, { info: m, t: performance.now() });
+        break;
+      }
+      case 'who': {
+        if (this.role === 'host') this.broadcastAd();
+        break;
+      }
+      case 'join': {
+        if (this.role !== 'host' || m.room !== this.room || m.to !== this.id) return;
+        this._acceptJoin(m.from, m.name || '玩家');
+        break;
+      }
+      case 'full': {
+        if (m.to !== this.id) return;
+        this.game.ui.message('房间已满（最多 ' + NET.MAX_PLAYERS + ' 人）', '#FF5555');
+        break;
+      }
+      case 'offer': {
+        if (m.to !== this.id || this.role !== 'guest') return;
+        this._onOffer(m.from, m.sdp);
+        break;
+      }
+      case 'answer': {
+        if (m.to !== this.id) return;
+        const p = this.peers.get(m.from);
+        if (p && p.pc) p.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => { });
+        break;
+      }
+      case 'ice': {
+        if (m.to !== this.id) return;
+        const p = this.peers.get(m.from);
+        if (p && p.pc && m.c) p.pc.addIceCandidate(m.c).catch(() => { });
+        break;
+      }
+      case 'bye': {
+        if (m.to && m.to !== this.id) return;
+        this._dropPeer(m.from, m.reason);
+        break;
+      }
+    }
+  }
+
+  // ---- 房主：开房 ----
+  async hostRoom() {
+    const g = this.game;
+    this.role = 'host';
+    this.setName(this.name || this.defaultName());
+    this.room = String(1000 + (Math.random() * 9000 | 0));
+    this.players.set(this.id, { name: this.name, slot: 0 });
+    this.roomInfo = {
+      k: 'ad', room: this.room, host: this.id, name: this.name, players: 1, max: NET.MAX_PLAYERS,
+      world: g.worldMeta && g.worldMeta.name || '世界', mode: g.mode,
+    };
+    await this.startDiscovery();
+    this.broadcastAd();
+    return this.room;
+  }
+
+  _acceptJoin(from, name) {
+    if (!this.room) return;
+    if (this.peers.size >= NET.MAX_PLAYERS - 1) {
+      this.sig.broadcast('m', { k: 'full', to: from, from: this.id });
+      return;
+    }
+    if (this.peers.has(from)) return;
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    const dc = pc.createDataChannel('mc', { ordered: true });
+    const peer = { pc, dc, name, joined: false };
+    this.peers.set(from, peer);
+    this._wireDc(from, peer);
+    pc.onicecandidate = (e) => {
+      if (e.candidate) this.sig.broadcast('m', { k: 'ice', to: from, from: this.id, c: e.candidate });
+    };
+    pc.onconnectionstatechange = () => {
+      if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) this._dropPeer(from, '');
+    };
+    pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => {
+      this.sig.broadcast('m', { k: 'offer', to: from, from: this.id, sdp: pc.localDescription.sdp });
+    }).catch(() => this._dropPeer(from, ''));
+  }
+
+  // ---- 客机：加入 ----
+  async joinRoom(roomId) {
+    const g = this.game;
+    const room = this.rooms.get(roomId);
+    if (!room) { g.ui.message('房间已经关闭了', '#FF5555'); return; }
+    this.role = 'guest';
+    this.setName(this.name || this.defaultName());
+    this.room = roomId;
+    this.roomInfo = room.info;
+    await this.startDiscovery();
+    this.sig.broadcast('m', { k: 'join', room: roomId, to: room.info.host, from: this.id, name: this.name });
+    g.ui.message('正在连接「' + (room.info.world || '世界') + '」…', '#FFFF55');
+    clearTimeout(this._joinT);
+    this._joinT = setTimeout(() => {
+      if (!this.joined) {
+        this.game.ui.message('连接超时：请确认和房主在同一个 WiFi 下', '#FF5555');
+        this.leave();
+      }
+    }, 15000);
+  }
+
+  _onOffer(from, sdp) {
+    if (this.peers.has(from)) return;
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    const peer = { pc, dc: null, name: '', joined: false, host: from };
+    this.peers.set(from, peer);
+    pc.onicecandidate = (e) => {
+      if (e.candidate) this.sig.broadcast('m', { k: 'ice', to: from, from: this.id, c: e.candidate });
+    };
+    pc.ondatachannel = (e) => { peer.dc = e.channel; this._wireDc(from, peer); };
+    pc.onconnectionstatechange = () => {
+      if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) this._dropPeer(from, '');
+    };
+    pc.setRemoteDescription({ type: 'offer', sdp }).then(() => pc.createAnswer())
+      .then(a => pc.setLocalDescription(a))
+      .then(() => this.sig.broadcast('m', { k: 'answer', to: from, from: this.id, sdp: pc.localDescription.sdp }))
+      .catch(() => this._dropPeer(from, ''));
+  }
+
+  _wireDc(id, peer) {
+    const dc = peer.dc;
+    if (!dc) return;
+    dc.onopen = () => { peer.joined = true; this._onPeerOpen(id); };
+    dc.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m) this._onData(id, m);
+    };
+    dc.onclose = () => this._dropPeer(id, '');
+    dc.onerror = () => this._dropPeer(id, '');
+  }
+
+  _onPeerOpen(id) {
+    const g = this.game;
+    if (this.isHost) {
+      if (!this.players.has(id)) this.players.set(id, { name: this.peers.get(id).name || '玩家', slot: this.players.size });
+      this._sendTo(id, {
+        t: 'welcome', seed: g.world.seed, flat: !!g.world.flat, mode: g.mode,
+        time: g.worldTime, weather: g.weather, rain: g.rainTarget,
+        name: this.name, room: this.room, world: g.worldMeta && g.worldMeta.name || '世界',
+        players: [...this.players].map(([pid, v]) => ({ id: pid, name: v.name })),
+        spawn: [...g.player.pos], max: NET.MAX_PLAYERS,
+      });
+      this._sendChunks(id);
+    } else {
+      this._sendTo(id, { t: 'hello', name: this.name });
+    }
+  }
+
+  playerInfo(id) {
+    if (id === this.id) {
+      const p = this.game.player;
+      if (!p) return null;
+      return { id, x: p.pos[0], y: p.pos[1], z: p.pos[2], yaw: p.yaw, pitch: p.pitch, sneak: p.sneaking ? 1 : 0, hp: p.health, food: p.food, item: p.inv.held ? p.inv.held.id : -1, swing: p.swingT };
+    }
+    const rp = this.remotePlayers.get(id);
+    if (!rp) return null;
+    return { id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pitch: rp.pitch, sneak: rp.sneak, hp: rp.hp, food: rp.food, item: rp.item, swing: rp.swing };
+  }
+
+  _sendChunks(id) {
+    const w = this.game.world;
+    if (!w || !w.chunks) return;
+    let list = [];
+    const flush = () => {
+      if (!list.length) return;
+      this._sendTo(id, { t: 'chunks', list, last: false });
+      list = [];
+    };
+    for (const ch of w.chunks.values()) {
+      if (!ch.modified) continue;
+      const pack = netChunkPack(ch);
+      list.push({ cx: ch.cx, cz: ch.cz, b: pack.b, m: pack.m });
+      if (list.length >= 12) flush();
+    }
+    flush();
+    this._sendTo(id, { t: 'chunks', list: [], last: true });
+  }
+
+  // ---- 发送 ----
+  _sendTo(id, obj) {
+    const p = this.peers.get(id);
+    if (!p || !p.dc || p.dc.readyState !== 'open') return;
+    try { p.dc.send(JSON.stringify(obj)); } catch (e) { }
+  }
+  broadcast(obj, except) {
+    for (const id of this.peers.keys()) if (id !== except) this._sendTo(id, obj);
+  }
+
+  // ---- 数据回调 ----
+  _onData(from, m) {
+    const g = this.game;
+    switch (m.t) {
+      case 'hello': {
+        if (!this.isHost) return;
+        const peer = this.peers.get(from);
+        if (peer) peer.name = String(m.name || '玩家').slice(0, 12);
+        if (this.players.has(from)) this.players.get(from).name = peer.name;
+        this.broadcastAd();
+        break;
+      }
+      case 'welcome': {
+        if (this.isHost) return;
+        this._applyWelcome(m);
+        break;
+      }
+      case 'chunks': {
+        if (this.isHost) return;
+        this._applyChunks(m);
+        break;
+      }
+      case 'ready': {
+        if (!this.isHost) return;
+        const nm = (this.players.get(from) || {}).name || '玩家';
+        this.broadcast({ t: 'spawn', id: from, name: nm }, from);
+        g.ui.message(nm + ' 加入了游戏', '#55FF55');
+        this.broadcastAd();
+        break;
+      }
+      case 'me': {
+        if (!this.isHost) return;
+        let rp = this.remotePlayers.get(from);
+        if (!rp) { rp = {}; this.remotePlayers.set(from, rp); }
+        Object.assign(rp, m);
+        break;
+      }
+      case 'players': {
+        if (this.isHost) return;
+        for (const o of m.list) this._applyRemotePlayer(o);
+        break;
+      }
+      case 'spawn': {
+        if (this.isHost) return;
+        this._applyRemotePlayer({ id: m.id, x: 0, y: 0, z: 0, name: m.name, yaw: 0, pitch: 0, sneak: 0, hp: 20, food: 20, item: -1, swing: 0 });
+        g.ui.message((m.name || '玩家') + ' 加入了游戏', '#55FF55');
+        break;
+      }
+      case 'leave': {
+        this._removeRemote(m.id);
+        break;
+      }
+      case 'blk': {
+        this._applyBlocks(m.list);
+        if (this.isHost) this.broadcast({ t: 'blk', list: m.list }, from);
+        break;
+      }
+      case 'dig': {
+        if (!this.isHost) return;
+        const w = g.world;
+        if (!w || !w.isLoaded(m.x, m.z)) return;
+        g.breakBlock(m.x, m.y, m.z, false);
+        break;
+      }
+      case 'place': {
+        if (!this.isHost) return;
+        const w = g.world;
+        if (!w || !w.isLoaded(m.x, m.z)) return;
+        this.suppress++;
+        try { w.setBlock(m.x, m.y, m.z, m.id, m.meta | 0); } finally { this.suppress--; }
+        break;
+      }
+      case 'chat': {
+        g.ui.message('<' + (m.name || '玩家') + '> ' + String(m.text || '').slice(0, 200), '#FFFFFF');
+        if (this.isHost) this.broadcast({ t: 'chat', name: m.name, text: m.text }, from);
+        break;
+      }
+      case 'env': {
+        if (this.isHost) return;
+        g.worldTime = m.time; g.weather = m.weather; g.rainTarget = m.rain;
+        break;
+      }
+      case 'ents': {
+        if (this.isHost) return;
+        this._applyEnts(m);
+        break;
+      }
+      case 'pick': {
+        if (!this.isHost) return;
+        const e = g.entities.find(en => en.netId === m.id && en instanceof ItemEntity);
+        if (e && !e.dead) e.dead = true;
+        break;
+      }
+    }
+  }
+
+  // ---- 客机：进入世界 ----
+  _applyWelcome(m) {
+    if (this.joined) return;
+    this.joined = true;
+    clearTimeout(this._joinT);
+    this.hostInfo = m;
+    this.game.startNetClient(m);
+  }
+
+  _applyChunks(m) {
+    const g = this.game;
+    if (!g.netChunkQueue) g.netChunkQueue = [];
+    for (const c of m.list) g.netChunkQueue.push(c);
+    if (m.last) {
+      this.loaded = true;
+      g.netChunksDone();
+      this._sendTo(this.hostId(), { t: 'ready' });
+    }
+  }
+
+  hostId() {
+    if (this.isHost) return this.id;
+    for (const [id, p] of this.peers) if (p.host) return id;
+    return '';
+  }
+
+  _applyRemotePlayer(o) {
+    const g = this.game;
+    if (!o || o.id === this.id) return;
+    if (!g.netPlayerList) g.netPlayerList = new Map();
+    let rp = g.netPlayerList.get(o.id);
+    if (!rp) {
+      if (!window.RemotePlayer) return;
+      rp = new window.RemotePlayer(g, o.id, o.name || '玩家');
+      g.netPlayerList.set(o.id, rp);
+      g.entities.push(rp);
+    }
+    if (o.name) rp.netName = o.name;
+    rp.netSet(o);
+  }
+
+  _removeRemote(id) {
+    const g = this.game;
+    if (g.netPlayerList) {
+      const rp = g.netPlayerList.get(id);
+      if (rp) { rp.dead = true; g.netPlayerList.delete(id); }
+    }
+  }
+
+  // ---- 方块 ----
+  queueBlock(x, y, z, id, meta) {
+    this.pendingBlockSends.set(x + ',' + y + ',' + z, [x, y, z, id, meta]);
+  }
+  flushBlocks() {
+    if (!this.pendingBlockSends.size || !this.active) return;
+    const list = [...this.pendingBlockSends.values()];
+    this.pendingBlockSends.clear();
+    if (this.isHost) this.broadcast({ t: 'blk', list });
+    else { const hid = this.hostId(); if (hid) this._sendTo(hid, { t: 'blk', list }); }
+  }
+  _applyBlocks(list) {
+    const g = this.game, w = g.world;
+    if (!w) return;
+    this.suppress++;
+    try {
+      for (const b of list) {
+        const x = b[0], y = b[1], z = b[2], id = b[3], meta = b[4];
+        if (!w.isLoaded(x, z)) continue;
+        w.setBlock(x, y, z, id, meta | 0);
+      }
+      g.flushMesh();
+    } finally { this.suppress--; }
+  }
+
+  // ---- 实体 ----
+  _applyEnts(m) {
+    const g = this.game;
+    const list = g.netEntities || (g.netEntities = new Map());
+    const seen = new Set();
+    if (m.mobs) for (const a of m.mobs) {
+      const eid = a[0], type = a[1], x = a[2], y = a[3], z = a[4], yaw = a[5], hp = a[6], flags = a[7];
+      seen.add('m' + eid);
+      let e = list.get('m' + eid);
+      if (!e) {
+        if (!MOB_TYPES[type]) continue;
+        e = new Mob(g, type, x, y, z);
+        e.netId = eid;
+        e.persistent = false;
+        g.entities.push(e); list.set('m' + eid, e);
+      }
+      e.pos[0] = x; e.pos[1] = y; e.pos[2] = z; e.yaw = yaw; e.bodyYaw = yaw;
+      e.health = hp;
+      if (flags & 1) e.sheared = true;
+      if (flags & 2 && !e.baby) { e.baby = true; e.w *= 0.5; e.h *= 0.5; }
+    }
+    if (m.items) for (const a of m.items) {
+      const eid = a[0], x = a[1], y = a[2], z = a[3], sid = a[4], count = a[5], dmg = a[6];
+      seen.add('i' + eid);
+      let e = list.get('i' + eid);
+      if (!e) {
+        e = new ItemEntity(g, x, y, z, { id: sid, count: count || 1, dmg: dmg || 0 }, [0, 0, 0]);
+        e.netId = eid; e.netGhost = true;
+        g.entities.push(e); list.set('i' + eid, e);
+      }
+      e.pos[0] = x; e.pos[1] = y; e.pos[2] = z;
+    }
+    for (const [k, e] of list) if (!seen.has(k)) { e.dead = true; list.delete(k); }
+  }
+
+  _collectEnts() {
+    const g = this.game, p = g.player;
+    const mobs = [], items = [];
+    let n = 0;
+    for (const e of g.entities) {
+      if (e.dead) continue;
+      const dx = e.pos[0] - p.pos[0], dz = e.pos[2] - p.pos[2];
+      if (dx * dx + dz * dz > 64 * 64) continue;
+      if (!e.netId) e.netId = ++this._eid;
+      if (e instanceof Mob) {
+        if (n++ > 120) break;
+        let flags = 0;
+        if (e.sheared) flags |= 1;
+        if (e.baby) flags |= 2;
+        mobs.push([e.netId, e.type, r2(e.pos[0]), r2(e.pos[1]), r2(e.pos[2]), r2(e.yaw), Math.round(e.health), flags]);
+      } else if (e instanceof ItemEntity) {
+        if (n++ > 120) break;
+        const s = e.stack;
+        items.push([e.netId, r2(e.pos[0]), r2(e.pos[1]), r2(e.pos[2]), s.id, s.count, s.dmg || 0]);
+      }
+    }
+    return { mobs, items };
+  }
+
+  // ---- 每帧 ----
+  update(dt) {
+    if (!this.active) return;
+    this.meAcc += dt;
+    if (this.meAcc >= 100) {
+      this.meAcc = 0;
+      if (this.role === 'guest') {
+        const info = this.playerInfo(this.id);
+        const hid = this.hostId();
+        if (hid && info) this._sendTo(hid, Object.assign({ t: 'me' }, info));
+      } else {
+        const list = [this.playerInfo(this.id)];
+        for (const id of this.remotePlayers.keys()) { const o = this.playerInfo(id); if (o) list.push(o); }
+        this.broadcast({ t: 'players', list });
+        this.envAcc += 100;
+        if (this.envAcc >= 1000) { this.envAcc = 0; this.broadcast({ t: 'env', time: this.game.worldTime, weather: this.game.weather, rain: this.game.rainTarget }); }
+        this.entAcc += 100;
+        if (this.entAcc >= 200) {
+          this.entAcc = 0;
+          const e = this._collectEnts();
+          if (e.mobs.length || e.items.length) this.broadcast({ t: 'ents', mobs: e.mobs, items: e.items });
+        }
+      }
+    }
+    this.flushBlocks();
+  }
+
+  // ---- 客机动作 ----
+  sendDig(x, y, z) {
+    if (this.isHost) return;
+    const hid = this.hostId();
+    if (hid) this._sendTo(hid, { t: 'dig', x, y, z });
+  }
+  sendPlace(x, y, z, id, meta) {
+    if (this.isHost) return;
+    const hid = this.hostId();
+    if (hid) this._sendTo(hid, { t: 'place', x, y, z, id, meta });
+  }
+  sendChat(text) {
+    if (!this.active) return false;
+    if (this.isHost) this.broadcast({ t: 'chat', name: this.name, text });
+    else { const hid = this.hostId(); if (hid) this._sendTo(hid, { t: 'chat', name: this.name, text }); else return false; }
+    return true;
+  }
+  sendPick(id) {
+    if (this.isHost) return;
+    const hid = this.hostId();
+    if (hid) this._sendTo(hid, { t: 'pick', id });
+  }
+
+  // ---- 离开 ----
+  leave(reason) {
+    const g = this.game;
+    if (this.role === 'host') {
+      for (const id of this.peers.keys()) this._sendTo(id, { t: 'leave', id: this.id });
+    } else if (this.role === 'guest') {
+      const hid = this.hostId();
+      if (hid) {
+        this._sendTo(hid, { t: 'leave', id: this.id });
+        this.sig.broadcast('m', { k: 'bye', from: this.id, to: hid, reason });
+      }
+    }
+    this._teardown();
+    if (g) g.netLeft();
+  }
+
+  _dropPeer(id, reason) {
+    const p = this.peers.get(id);
+    if (p) {
+      try { if (p.pc) p.pc.close(); } catch (e) { }
+      this.peers.delete(id);
+    }
+    this.remotePlayers.delete(id);
+    this.players.delete(id);
+    if (this.game.netPlayerList) {
+      const rp = this.game.netPlayerList.get(id);
+      if (rp) { rp.dead = true; this.game.netPlayerList.delete(id); }
+    }
+    if (this.isHost) {
+      this.broadcast({ t: 'leave', id });
+      this.broadcastAd();
+      if (this.game.ui) this.game.ui.message('有玩家离开了游戏', '#AAAAAA');
+    } else if (id === this.hostId()) {
+      this.game.ui.message('房主关闭了房间', '#FF5555');
+      this.leave('host-left');
+    }
+  }
+
+  _teardown() {
+    clearTimeout(this._joinT);
+    for (const p of this.peers.values()) { try { if (p.pc) p.pc.close(); } catch (e) { } }
+    this.peers.clear();
+    this.remotePlayers.clear();
+    this.players.clear();
+    this.stopDiscovery();
+    this.role = null; this.room = ''; this.roomInfo = null;
+    this.joined = false; this.loaded = false;
+    this.pendingBlockSends.clear();
+  }
+}
+
+function r2(v) { return Math.round(v * 100) / 100; }

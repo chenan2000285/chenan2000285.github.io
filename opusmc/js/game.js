@@ -22,11 +22,12 @@ const TUTORIAL = [
 class Game {
   constructor() {
     // 触屏设备默认用更轻的画质（可用设置界面再调回）
-    const touchDev = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
-      || (navigator.maxTouchPoints || 0) > 0 || ('ontouchstart' in window);
+    const touchDev = window.DEVICE ? DEVICE.isTouch()
+      : (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        || (navigator.maxTouchPoints || 0) > 0 || ('ontouchstart' in window);
     const defaults = touchDev
-      ? { fov: 70, renderDist: 4, sens: 0.5, volume: 0.8, music: 0.45, gamma: 0.5, guiScale: 0, clouds: false, bobbing: true, advTooltips: false, resScale: 0.75 }
-      : { fov: 70, renderDist: 8, sens: 0.5, volume: 0.8, music: 0.45, gamma: 0.5, guiScale: 0, clouds: true, bobbing: true, advTooltips: false, resScale: 1 };
+      ? { fov: 70, renderDist: 4, sens: 0.5, volume: 0.8, music: 0.45, gamma: 0.5, guiScale: 0, clouds: false, bobbing: true, advTooltips: false, resScale: 0.75, quality: 'auto', cloudAuto: true }
+      : { fov: 70, renderDist: 8, sens: 0.5, volume: 0.8, music: 0.45, gamma: 0.5, guiScale: 0, clouds: true, bobbing: true, advTooltips: false, resScale: 1, quality: 'auto', cloudAuto: true };
     this.settings = Object.assign(defaults, this.loadSettings());
     this.state = 'boot';
     this.mode = 'survival';
@@ -40,6 +41,14 @@ class Game {
     this.adv = {};
     this.lastTap = {};
     this.sleepFade = 0;
+    // 联机
+    this.net = null;                 // NetSession
+    this.netPlayerList = new Map();  // id -> RemotePlayer
+    this.netEntities = new Map();    // 房主广播的实体
+    this.netWorld = false;           // 客机：当前世界来自联机，不写存档
+    this.netChunkQueue = [];
+    this.netWaitChunks = false;
+    this.pendingHost = false;
   }
   loadSettings() { try { return JSON.parse(localStorage.getItem('mcjs-settings') || '{}'); } catch (e) { return {}; } }
   saveSettings() { try { localStorage.setItem('mcjs-settings', JSON.stringify(this.settings)); } catch (e) { } }
@@ -54,6 +63,7 @@ class Game {
     this.ui = new UI(this, document.getElementById('ui'));
     this.particles = new Particles(this);
     this.applySettings();
+    if (window.PERF) PERF.init(this);
     await DB.open();
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -74,6 +84,7 @@ class Game {
         while (acc >= 50 && n < 5) { this.tick(); acc -= 50; n++; }
         if (n === 5) acc = 0;
         this.render(acc / 50, now);
+        if (window.PERF) PERF.update(this, dt);
       } catch (e) { console.error(e); this.showError(e); }
     };
     requestAnimationFrame(loop);
@@ -97,6 +108,8 @@ class Game {
     this.world.grassMap = this.renderer.grassMap; this.world.foliageMap = this.renderer.foliageMap;
     this.world.listener = this;
     this.entities = []; this.blockEntities = new Map(); this.particles.list = [];
+    this.netPlayerList.clear(); this.netEntities.clear();
+    this.netChunkQueue = []; this.netWaitChunks = false;
     this.genQueue = []; this.meshQueue = [];
   }
   unloadAll() {
@@ -187,6 +200,7 @@ class Game {
   }
   async saveWorld(quiet) {
     if (!this.worldMeta || this.state !== 'play') return;
+    if (this.netWorld) return;   // 联机客机的世界来自房主，不写本地存档
     const w = this.world, p = this.player, list = [];
     for (const ch of w.chunks.values()) if (ch.modified) { const rec = encodeChunk(ch); w.savedChunks.set(ckey(ch.cx, ch.cz), rec); list.push([ch.cx, ch.cz, rec]); ch.modified = false; }
     for (const k of this.dirtySaved) { const rec = w.savedChunks.get(k); if (rec) { const cx = Math.floor(k / 65536) - 32768, cz = (k % 65536) - 32768; list.push([cx, cz, rec]); } }
@@ -204,10 +218,88 @@ class Game {
     } catch (e) { this.ui.message('保存失败: ' + e.message, '#FF5555'); }
   }
   async quitToTitle() {
+    if (this.net && this.net.active) { this._netQuitting = true; this.net.leave(); }
+    this.netWorld = false;
     await this.saveWorld(true);
     this.worldMeta = null;
     this.ui.cursor = null;
     this.startTitle();
+  }
+
+  // ---- 局域网联机 -------------------------------------------------------------------
+  // 房主：世界进入 play 后开房，等待同一 WiFi 的人自动发现
+  async startHost() {
+    if (this.net && this.net.active) return;
+    const s = this.net = new NetSession(this);
+    const room = await s.hostRoom();
+    this.ui.message('房间已开启：' + room + ' —— 同一 WiFi 的玩家会自动看到', '#55FF55');
+    this.ui.message('按 Esc → 离开房间 可结束联机', '#AAAAAA');
+  }
+  // 客机：收到房主的世界信息后加载
+  startNetClient(info) {
+    this.netWorld = true;
+    this.worldMeta = { id: 'net', name: info.world || '联机世界', seed: info.seed, mode: info.mode, flat: !!info.flat, time: info.time, spawn: info.spawn };
+    this.setupWorld(info.seed);
+    this.world.flat = !!info.flat;
+    this.world.savedChunks = new Map();
+    this.dirtySaved = new Set();
+    this.mode = info.mode;
+    this.worldTime = info.time || 1000;
+    this.weather = info.weather || 0; this.rainTarget = info.rain || 0;
+    this.adv = {}; this.stats = { kills: 0, placed: 0, mined: 0 };
+    this.tutorial = -1; this.tutStat = { moved: 0 };
+    const sp = info.spawn || [0, 80, 0];
+    const p = this.player = new Player(this, sp[0] + 0.5, sp[1] + 1, sp[2] + 0.5);
+    p.spawn = [sp[0], sp[1], sp[2]];
+    this.pendingMobs = []; this.blockEntities = new Map();
+    this.state = 'loading';
+    this.netWaitChunks = true;
+    this.loadStart = performance.now();
+    this.noticeNet = '已加入「' + (info.world || '联机世界') + '」（房主：' + (info.name || '玩家') + '）';
+    // 已经在房间里的其他玩家
+    const net = this.net;
+    if (net && info.players) for (const o of info.players) {
+      if (o.id === net.id) continue;
+      net._applyRemotePlayer({ id: o.id, name: o.name, x: sp[0] + 0.5, y: sp[1] + 1, z: sp[2] + 0.5, yaw: 0, pitch: 0, sneak: 0, hp: 20, food: 20, item: -1, swing: 0 });
+    }
+  }
+  netChunksDone() {
+    const w = this.world;
+    if (!w) return;
+    for (const c of this.netChunkQueue) {
+      try { w.savedChunks.set(ckey(c.cx, c.cz), netChunkUnpack(c)); } catch (e) { }
+    }
+    this.netChunkQueue = [];
+    this.netWaitChunks = false;
+  }
+  netLeft() {
+    this.netWorld = false;
+    this.pendingHost = false;
+    if (this._netQuitting) { this._netQuitting = false; return; }
+    if (this.state === 'play' || this.state === 'loading') this.quitToTitle();
+  }
+  // 远程玩家头顶名字
+  drawNametags(a) {
+    if (!this.netPlayerList || !this.netPlayerList.size) return;
+    const r = this.renderer, ui = this.ui, c = ui.ctx, vp = r.vp;
+    for (const rp of this.netPlayerList.values()) {
+      if (rp.dead) continue;
+      const ip = rp.ipos(a);
+      const x = ip[0], y = ip[1] + rp.h + 0.5, z = ip[2];
+      const w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+      if (w <= 0.05) continue;
+      const nx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w;
+      const ny = (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w;
+      if (nx < -1.3 || nx > 1.3 || ny < -1.3 || ny > 1.3) continue;
+      const sx = (nx * 0.5 + 0.5) * ui.w, sy = (-ny * 0.5 + 0.5) * ui.h;
+      Font.center(c, rp.netName, sx, sy, '#FFFFFF');
+      // 血量
+      const hp = Math.max(0, Math.min(20, rp.netHp | 0));
+      const bw = 30, bx = Math.round(sx - bw / 2), by = Math.round(sy + 9);
+      c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(bx - 1, by - 1, bw + 2, 4);
+      c.fillStyle = hp > 10 ? '#55FF55' : hp > 5 ? '#FFFF55' : '#FF5555';
+      c.fillRect(bx, by, Math.round(bw * hp / 20), 2);
+    }
   }
 
   // ---- chunk streaming ------------------------------------------------------------
@@ -216,12 +308,15 @@ class Game {
     const center = this.state === 'title' ? this.titleCam : this.player.pos;
     const pcx = Math.floor(center[0]) >> 4, pcz = Math.floor(center[2]) >> 4;
     const t0 = performance.now();
-    // generation queue: nearest missing chunks within R+1
+    // generation queue: nearest missing chunks。
+    // 半径要够到「渲染范围内的区块」四周一圈，否则边缘区块永远缺邻居、网格建不出来，
+    // 加载进度会卡在中间不动（渲染距离被调小到 2~3 时必现）。
     if (!this.genQueue.length || this._lastCC !== pcx + ',' + pcz) {
       this._lastCC = pcx + ',' + pcz;
       const q = [];
-      for (let dx = -R - 1; dx <= R + 1; dx++) for (let dz = -R - 1; dz <= R + 1; dz++) {
-        if (dx * dx + dz * dz > (R + 1.5) * (R + 1.5)) continue;
+      const RG = Math.SQRT2 * (R + 1.5), RGi = Math.ceil(RG);
+      for (let dx = -RGi; dx <= RGi; dx++) for (let dz = -RGi; dz <= RGi; dz++) {
+        if (dx * dx + dz * dz > RG * RG) continue;
         if (!w.chunks.has(ckey(pcx + dx, pcz + dz))) q.push([pcx + dx, pcz + dz, dx * dx + dz * dz]);
       }
       q.sort((a, b) => b[2] - a[2]);
@@ -342,10 +437,19 @@ class Game {
       return;
     }
     if (this.state === 'loading') {
+      if (this.netWaitChunks) { this.loadProgress = 0.1; return; }
       this.updateChunks(30);
       const p = this.player, pcx = Math.floor(p.pos[0]) >> 4, pcz = Math.floor(p.pos[2]) >> 4;
       let ready = 0, need = 0;
-      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { need++; const ch = this.world.getChunk(pcx + dx, pcz + dz); if (ch && !ch.dirty) ready++; }
+      // 只等「真正会建网格、也一定会被渲染」的区块；渲染距离小于 2.5 时，
+      // 2 格外的斜角区块永远建不出来，会让加载卡在 50% 左右进不了游戏。
+      const lim = (this.settings.renderDist + 0.5) * (this.settings.renderDist + 0.5);
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+        if (dx * dx + dz * dz > lim) continue;
+        need++;
+        const ch = this.world.getChunk(pcx + dx, pcz + dz); if (ch && !ch.dirty) ready++;
+      }
+      if (!need) { need = 1; ready = 1; }
       this.loadProgress = ready / need;
       if (ready === need) {
         if (p.needsGround) {
@@ -357,15 +461,25 @@ class Game {
         }
         this.state = 'play';
         this.ui.close();
-        this.ui.message(`欢迎来到 ${this.worldMeta.name}！按 H 查看操作说明。`, '#FFFF55');
+        if (this.netWaitChunks) this.netWaitChunks = false;
+        if (this.noticeNet) { this.ui.message(this.noticeNet, '#55FF55'); this.noticeNet = null; }
+        else this.ui.message(`欢迎来到 ${this.worldMeta.name}！按 H 查看操作说明。`, '#FFFF55');
         this.lastSave = now;
+        this.lastCloud = now;
         Sound.init();
+        if (this.pendingHost) { this.pendingHost = false; this.startHost(); }
       }
       return;
     }
     if (this.state !== 'play') return;
     this.updateChunks(6);
+    if (this.net && this.net.active) this.net.update(dt);
     if (now - this.lastSave > 45000) { this.lastSave = now; this.saveWorld(true); }
+    // 云存档自动上传：默认每 60 秒一次（登录后生效，可在单人游戏页开关）
+    if (!this.netWorld && window.CLOUD && CLOUD.autoOn && CLOUD.loggedIn && now - (this.lastCloud || 0) > 60000) {
+      this.lastCloud = now;
+      CLOUD.autoUpload(this);
+    }
     Sound.updateMusic(true);
     // mouse look handled in input; continuous mining handled in tick
   }
@@ -381,7 +495,7 @@ class Game {
     this.worldTime++;
     const p = this.player;
     // weather
-    if (--this.weatherTimer < 0) { this.rainTarget = this.rainTarget ? 0 : 1; this.weatherTimer = this.rainTarget ? 6000 + Math.random() * 12000 : 12000 + Math.random() * 36000; }
+    if ((!this.net || this.net.isHost) && --this.weatherTimer < 0) { this.rainTarget = this.rainTarget ? 0 : 1; this.weatherTimer = this.rainTarget ? 6000 + Math.random() * 12000 : 12000 + Math.random() * 36000; }
     this.weather += clamp(this.rainTarget - this.weather, -0.01, 0.01);
     const input = this.ui.screen ? { fwd: 0, strafe: 0, jump: false, sneak: false, sprint: false } : this.readInput();
     if (this.tickSleep()) { }
@@ -389,18 +503,21 @@ class Game {
     else p.tick(input);
     if (p.pos[1] < SEA - 30 && !this.adv.deep && p.pos[1] < 16) this.grant('deep');
     this.handleInteraction();
-    // entities
-    for (const e of this.entities) {
+    // entities（联机时只有房主模拟生物和掉落物，客机只渲染）
+    const hostSim = !this.net || this.net.isHost;
+    if (hostSim) for (const e of this.entities) {
       if (e.dead) continue;
       if (!this.world.isLoaded(Math.floor(e.pos[0]), Math.floor(e.pos[2])) || !this.world.isLoaded(Math.floor(e.pos[0]) + 16, Math.floor(e.pos[2])) || !this.world.isLoaded(Math.floor(e.pos[0]) - 16, Math.floor(e.pos[2]))) { e.savePrev(); continue; }
       e.tick();
     }
     this.entities = this.entities.filter(e => !e.dead);
     this.particles.tick();
-    this.world.tickScheduled();
-    this.world.randomTick(Math.floor(p.pos[0]), Math.floor(p.pos[2]), this.rng || (this.rng = RNG(12345)));
-    this.tickFurnaces();
-    if (this.tickCount % 20 === 0) this.spawnMobs();
+    if (hostSim) {
+      this.world.tickScheduled();
+      this.world.randomTick(Math.floor(p.pos[0]), Math.floor(p.pos[2]), this.rng || (this.rng = RNG(12345)));
+      this.tickFurnaces();
+      if (this.tickCount % 20 === 0) this.spawnMobs();
+    }
     if (this.tutorial >= 0) {
       this.tutStat.moved += Math.hypot(p.pos[0] - p.prev[0], p.pos[2] - p.prev[2]);
       if (this.ui.screen instanceof ContainerScreen) this.tutStat.inv = true;
@@ -504,6 +621,8 @@ class Game {
   // ---- hooks from world/entities ------------------------------------------------------------
   onBlockChanged(x, y, z, old, id, oldMeta) {
     if (old === id) return;
+    // 联机：把本机产生的方块变化同步出去（房主广播 / 客机发给房主）
+    if (this.net && this.net.active && !this.net.suppress) this.net.queueBlock(x, y, z, id, this.world.getMeta(x, y, z));
     const k = `${x},${y},${z}`;
     const be = this.blockEntities.get(k);
     if (be && id !== 52 && id !== 20 && id !== 117) {
@@ -1015,9 +1134,12 @@ class Game {
     if (!id || IS_FLUID[id]) return;
     const b = BLOCKS[id];
     const p = this.player, held = natural ? null : p.inv.held;
+    // 联机客机：本机只做视觉移除，方块掉落和经验交给房主决定
+    const guest = !!(this.net && this.net.role === 'guest' && !natural);
+    if (guest) this.net.suppress++;
     if (!silent) { Sound.block('break', b.sound, [x + 0.5, y + 0.5, z + 0.5]); this.particles.blockBreak(x, y, z, id, meta); }
     else this.particles.blockBreak(x, y, z, id, meta);
-    if (this.mode !== 'creative' || natural) {
+    if (!guest && (this.mode !== 'creative' || natural)) {
       if (natural || this.canHarvest(id, held)) this.dropBlockLoot(x, y, z, id, meta, held);
       if (!natural) {
         p.exhaust(0.005);
@@ -1032,12 +1154,13 @@ class Game {
     if (b.bed) {
       const R = [4, 1, 5, 0][meta & 3], D2 = DIRS[(meta & 4) ? OPP[R] : R];
       const ox = x + D2[0], oz = z + D2[2];
-      if (w.getBlock(ox, y, oz) === id) { if ((meta & 4) && this.mode !== 'creative' && !natural) this.dropBlockLoot(ox, y, oz, id, 0, null); w.setBlock(ox, y, oz, 0, 0, 1); }
+      if (w.getBlock(ox, y, oz) === id) { if ((meta & 4) && !guest && this.mode !== 'creative' && !natural) this.dropBlockLoot(ox, y, oz, id, 0, null); w.setBlock(ox, y, oz, 0, 0, 1); }
     }
     // water fills in when breaking next to water? (handled by fluid ticks via notify)
     w.setBlock(x, y, z, 0, 0);
     if (id === 35 && w.getBlock(x, y - 1, z) !== 0 && this.mode !== 'creative' && !natural) w.setBlock(x, y, z, WATER, 0);
     if (!natural) this.flushMesh();
+    if (guest) { this.net.suppress--; this.net.sendDig(x, y, z); }
   }
   damageHeld(n) {
     const p = this.player, h = p.inv.held;
@@ -1435,6 +1558,7 @@ class Game {
       if (this.perspective === 0 && p.deathTime === 0) this.drawHand(a, env);
     }
     this.ui.draw();
+    if (this.state === 'play' && !this.ui.screen) this.drawNametags(a);
   }
 
   drawSelection(env) {
@@ -1482,7 +1606,7 @@ class Game {
       if (dx * dx + dz * dz > (r.renderDist * 16) ** 2) continue;
       if (!aabbInFrustum(r.planes, ip[0] - 2, ip[1] - 1, ip[2] - 2, ip[0] + 2, ip[1] + 3, ip[2] + 2)) continue;
       const l = e.lightAt();
-      if (e instanceof Mob || e === this.player) this.drawMob(e, ip, a, env, l);
+      if (e instanceof Mob || e === this.player || (window.RemotePlayer && e instanceof RemotePlayer)) this.drawMob(e, ip, a, env, l);
       else if (e instanceof ItemEntity) {
         const st = e.stack, def = ITEMS[st.id];
         const t = (e.age + a) / 20;

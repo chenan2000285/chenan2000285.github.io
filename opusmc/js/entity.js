@@ -651,6 +651,53 @@ class Mob extends Living {
 // ---------------------------------------------------------------------------
 // Item entity
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 远程玩家：联机时别人在自己屏幕上的形象（位置由网络包驱动）
+// ---------------------------------------------------------------------------
+class RemotePlayer extends Living {
+  constructor(game, id, name) {
+    super(game, 0, -100, 0, 0.6, 1.8, 20);
+    this.netId = id; this.netName = name || '玩家';
+    this.type = 'steve';
+    this.T = { model: 'steve', cn: '玩家', w: 0.6, h: 1.8, scale: 0.9375 };
+    this.inv = { held: null, slots: [] };
+    this.hurtTime = 0; this.deathTime = 0; this.fire = 0; this.baby = false;
+    this.sneaking = false; this.sprint = false;
+    this.limbSwing = 0; this.limbAmt = 0;
+    this.swingT = 0; this.netHeld = -1; this.netHp = 20;
+    this.bodyYaw = 0; this.prevBodyYaw = 0; this.persistent = false;
+  }
+  eye() { return this.sneaking ? 1.27 : 1.62; }
+  // 把网络包里的状态写进实体，带一点插值/动画
+  netSet(o) {
+    this.savePrev();
+    const nx = o.x ?? this.pos[0], ny = o.y ?? this.pos[1], nz = o.z ?? this.pos[2];
+    const dx = nx - this.pos[0], dz = nz - this.pos[2];
+    const moved = Math.hypot(dx, dz);
+    this.pos[0] = nx; this.pos[1] = ny; this.pos[2] = nz;
+    if (o.yaw !== undefined) this.yaw = o.yaw;
+    if (o.pitch !== undefined) this.pitch = o.pitch;
+    this.sneaking = !!o.sneak;
+    this.h = this.sneaking ? 1.5 : 1.8;
+    this.netHp = o.hp ?? this.netHp;
+    this.netHeld = o.item ?? -1;
+    this.swingT = o.swing | 0;
+    this.sprint = moved > 0.16;
+    const targetAmt = moved > 0.02 ? 1 : 0;
+    this.limbAmt += (targetAmt - this.limbAmt) * 0.4;
+    this.limbSwing += moved * 2.4;
+    this.prevBodyYaw = this.bodyYaw;
+    if (moved > 0.015) this.bodyYaw = Math.atan2(-dx, -dz);
+    else if (o.yaw !== undefined) this.bodyYaw = o.yaw;
+  }
+  pose(a) {
+    const swing = this.limbSwing * 0.6662, amt = this.limbAmt;
+    const l = Math.cos(swing) * 1.4 * amt, r = -l;
+    const sw = this.swingT > 0 ? Math.sin((6 - this.swingT + a) / 6 * Math.PI) : 0;
+    return { head: { rx: this.pitch }, rarm: { rx: r * 0.7 - sw * 1.2 }, larm: { rx: l * 0.7 }, rleg: { rx: l }, lleg: { rx: r } };
+  }
+}
+
 class ItemEntity extends Entity {
   constructor(game, x, y, z, stack, vel) {
     super(game, x, y, z, 0.25, 0.25);
