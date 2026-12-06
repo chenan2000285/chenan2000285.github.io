@@ -656,6 +656,8 @@ class Game {
     }
   }
   onNeighborUpdate(x, y, z, id) {
+    // 应用远端方块改动时不要在本机再跑一遍重力/支撑判定，否则客机会多掉一份方块
+    if (this.net && this.net.remoteApply) return;
     const w = this.world, b = BLOCKS[id];
     if (b.gravity) {
       const below = w.getBlock(x, y - 1, z);
