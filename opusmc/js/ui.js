@@ -746,7 +746,8 @@ class ChestScreen extends ContainerScreen {
     Font.draw(c, this.title, this.x + 8, this.y + 6, '#404040', false);
     Font.draw(c, '物品栏', this.x + 8, this.y + 74, '#404040', false);
   }
-  close() { this.game.markBlockEntity(this.be); Sound.door(this.be.pos, false); }
+  changed() { this.game.markBlockEntity(this.be); }
+  close() { this.game.markBlockEntity(this.be); if (this.game.net) this.game.net.stopWatch(this.be); Sound.door(this.be.pos, false); }
 }
 
 class FurnaceScreen extends ContainerScreen {
@@ -783,7 +784,8 @@ class FurnaceScreen extends ContainerScreen {
     }
     Font.draw(c, '物品栏', this.x + 8, this.y + 73, '#404040', false);
   }
-  close() { this.game.markBlockEntity(this.be); }
+  changed() { this.game.markBlockEntity(this.be); }
+  close() { this.game.markBlockEntity(this.be); if (this.game.net) this.game.net.stopWatch(this.be); }
 }
 
 class CreativeScreen extends ContainerScreen {

@@ -438,7 +438,14 @@ class NetSession {
   }
   _fillBE(be, m) {
     if (m.type === 'chest' || be.type === 'chest') { be.slots = (m.slots || []).map(s => s ? { id: s.id, count: s.count, dmg: s.dmg || 0 } : null); }
-    else { be.input = m.input; be.fuel = m.fuel; be.output = m.output; be.burn = m.burn; be.burnMax = m.burnMax; be.cook = m.cook; }
+    else {
+      if (m.input !== undefined) be.input = m.input;
+      if (m.fuel !== undefined) be.fuel = m.fuel;
+      if (m.output !== undefined) be.output = m.output;
+      if (m.burn !== undefined) be.burn = m.burn;
+      if (m.burnMax !== undefined) be.burnMax = m.burnMax;
+      if (m.cook !== undefined) be.cook = m.cook;
+    }
   }
   _hostBE(x, y, z, type) {
     const g = this.game, be = g.getBlockEntity(x, y, z, type);
@@ -459,6 +466,7 @@ class NetSession {
     const pd = this._bePending;
     if (pd && pd.x === m.x && pd.y === m.y && pd.z === m.z) {
       this._bePending = null;
+      clearTimeout(this._beT);
       this._beWatching = be;
       if (g.openNetContainer) g.openNetContainer(be);
       const hid = this.hostId();
@@ -469,16 +477,26 @@ class NetSession {
     if (this.isHost) return false;
     const hid = this.hostId();
     if (!hid) return false;
-    this._bePending = { x, y, z, type };
+    const pd = { x, y, z, type };
+    this._bePending = pd;
     this._sendTo(hid, { t: 'be_get', x, y, z, type });
+    // 房主没回应时退化成空容器，别让玩家点了箱子没反应
+    clearTimeout(this._beT);
+    this._beT = setTimeout(() => {
+      if (this._bePending !== pd) return;
+      this._bePending = null;
+      this.game.openNetContainer(this.game.getBlockEntity(x, y, z, type));
+    }, 2000);
     return true;
   }
   sendBE(be) {
     if (this.isHost || !be || !be.pos) return;
     const hid = this.hostId();
     if (!hid) return;
-    const m = this._beSnapshot(be);
-    m.t = 'be_set';
+    // 只发包里的槽位，不带烧炼进度，免得把房主的进度覆盖倒退
+    const m = { t: 'be_set', type: be.type, x: be.pos[0], y: be.pos[1], z: be.pos[2] };
+    if (be.type === 'chest') m.slots = (be.slots || []).map(s => s ? { id: s.id, count: s.count, dmg: s.dmg || 0 } : null);
+    else { m.input = be.input; m.fuel = be.fuel; m.output = be.output; }
     this._sendTo(hid, m);
   }
   stopWatch(be) {
@@ -598,6 +616,7 @@ class NetSession {
         const w = g.world;
         if (!w || !w.isLoaded(m.x, m.z)) return;
         g.breakBlock(m.x, m.y, m.z, false, false, m.held ? { id: m.held.id, dmg: m.held.dmg || 0 } : null);
+        if (g._netXp) { this._sendTo(from, { t: 'xp', n: g._netXp }); g._netXp = 0; }
         break;
       }
       case 'place': {
@@ -680,6 +699,11 @@ class NetSession {
       case 'be': {
         if (this.isHost) return;
         this._applyBE(m);
+        break;
+      }
+      case 'xp': {
+        if (this.isHost) return;
+        if (g && m.n > 0) g.addXp(m.n);
         break;
       }
       case 'got': {
@@ -793,6 +817,7 @@ class NetSession {
         e.persistent = false;
         g.entities.push(e); list.set('m' + eid, e);
       }
+      if (e.savePrev) e.savePrev();
       e.pos[0] = x; e.pos[1] = y; e.pos[2] = z; e.yaw = yaw; e.bodyYaw = yaw;
       e.health = hp;
       if (flags & 1) e.sheared = true;
@@ -816,24 +841,24 @@ class NetSession {
     for (const id of this._pickSent) if (!seen.has('i' + id)) this._pickSent.delete(id);
   }
 
-  _collectEnts() {
-    const g = this.game, p = g.player;
+  _collectEnts(cx, cz) {
+    const g = this.game;
     const mobs = [], items = [];
     let nm = 0, ni = 0;
     for (const e of g.entities) {
       if (e.dead) continue;
       if (window.RemotePlayer && e instanceof RemotePlayer) continue;
-      const dx = e.pos[0] - p.pos[0], dz = e.pos[2] - p.pos[2];
-      if (dx * dx + dz * dz > 64 * 64) continue;
+      const dx = e.pos[0] - cx, dz = e.pos[2] - cz;
+      if (dx * dx + dz * dz > 48 * 48) continue;
       if (!e.netId) e.netId = ++this._eid;
       if (e instanceof Mob) {
-        if (nm++ >= 120) continue;
+        if (nm++ >= 60) continue;
         let flags = 0;
         if (e.sheared) flags |= 1;
         if (e.baby) flags |= 2;
         mobs.push([e.netId, e.type, r2(e.pos[0]), r2(e.pos[1]), r2(e.pos[2]), r2(e.yaw), Math.round(e.health), flags]);
       } else if (e instanceof ItemEntity) {
-        if (ni++ >= 120) continue;
+        if (ni++ >= 60) continue;
         const s = e.stack;
         items.push([e.netId, r2(e.pos[0]), r2(e.pos[1]), r2(e.pos[2]), s.id, s.count, s.dmg || 0]);
       }
@@ -845,7 +870,8 @@ class NetSession {
   update(dt) {
     if (!this.active) return;
     this.meAcc += dt;
-    if (this.meAcc >= 100) {
+    // 20Hz：和 Minecraft 的服务端 tick（50ms）一致
+    if (this.meAcc >= 50) {
       this.meAcc = 0;
       if (this.role === 'guest') {
         const info = this.playerInfo(this.id);
@@ -858,18 +884,22 @@ class NetSession {
         const list = [this.playerInfo(this.id)];
         for (const id of this.remotePlayers.keys()) { const o = this.playerInfo(id); if (o) list.push(o); }
         this.broadcast({ t: 'players', list });
-        this.envAcc += 100;
+        this.envAcc += 50;
         if (this.envAcc >= 1000) {
           this.envAcc = 0;
           this.broadcast({ t: 'env', time: this.game.worldTime, weather: this.game.weather, rain: this.game.rainTarget });
           this._pushBE();
         }
-        this.entAcc += 100;
-        if (this.entAcc >= 200) {
+        this.entAcc += 50;
+        if (this.entAcc >= 100) {
           this.entAcc = 0;
-          const e = this._collectEnts();
-          // 即使附近没有实体也要发空包，否则客机上残留的怪物/掉落物永远不消失
-          this.broadcast({ t: 'ents', mobs: e.mobs, items: e.items });
+          const p = this.game.player;
+          for (const id of this.peers.keys()) {
+            const rp = this.remotePlayers.get(id);
+            const e = this._collectEnts(rp ? rp.x : p.pos[0], rp ? rp.z : p.pos[2]);
+            // 即使附近没有实体也要发空包，否则客机上残留的怪物/掉落物永远不消失
+            this._sendTo(id, { t: 'ents', mobs: e.mobs, items: e.items });
+          }
         }
       }
     }
@@ -959,6 +989,7 @@ class NetSession {
     this.remotePlayers.delete(id);
     this.players.delete(id);
     this._iceQ.delete(id);
+    for (const [k, set] of this.beWatch) { set.delete(id); if (!set.size) this.beWatch.delete(k); }
     if (this.game.netPlayerList) {
       const rp = this.game.netPlayerList.get(id);
       if (rp) { rp.dead = true; this.game.netPlayerList.delete(id); }

@@ -251,6 +251,7 @@ class Game {
     const sp = info.spawn || [0, 80, 0];
     const p = this.player = new Player(this, sp[0] + 0.5, sp[1] + 1, sp[2] + 0.5);
     p.spawn = [sp[0], sp[1], sp[2]];
+    p.needsGround = true;   // 出生点如果被方块占住，加载完成后自动落到地面上
     this.pendingMobs = []; this.blockEntities = new Map();
     this.state = 'loading';
     this.netWaitChunks = true;
@@ -826,11 +827,8 @@ class Game {
     }
   }
   markBlockEntity(be) {
-    // 客机：容器关闭时把内容回传给房主（房主自己改的由保存流程处理）
-    if (be && this.net && this.net.active && this.net.role === 'guest') {
-      this.net.sendBE(be);
-      this.net.stopWatch(be);
-    }
+    // 客机：容器内容每次变化都即时回传给房主（房主自己改的由保存流程处理）
+    if (be && this.net && this.net.active && this.net.role === 'guest') this.net.sendBE(be);
   }
   openNetContainer(be) {
     if (be.type === 'chest') { this.ui.open(new ChestScreen(this, be)); Sound.door(be.pos, true); }
@@ -1009,7 +1007,9 @@ class Game {
       if (d > R) continue;
       const imp = 1 - d / R;
       const dir = [(e.pos[0] - x) / (d || 1), (e.pos[1] + e.h / 2 - y) / (d || 1), (e.pos[2] - z) / (d || 1)];
-      if (e instanceof Living) e.hurt(Math.floor((imp * imp + imp) / 2 * 7 * R + 1), { type: 'explosion', attacker: source && source.T ? source : null });
+      // 远端玩家/怪物由各自的一端模拟，本机不结算他们的伤害（否则本地会把别人打死卡住）
+      const remoteEnt = (window.RemotePlayer && e instanceof RemotePlayer) || (e !== this.player && e.netId);
+      if (e instanceof Living && !remoteEnt) e.hurt(Math.floor((imp * imp + imp) / 2 * 7 * R + 1), { type: 'explosion', attacker: source && source.T ? source : null });
       e.vel[0] += dir[0] * imp; e.vel[1] += dir[1] * imp + 0.1; e.vel[2] += dir[2] * imp;
     }
     for (let i = 0; i < 24; i++) this.particles.spawn('explosion', x + (Math.random() - 0.5) * power * 1.5, y + (Math.random() - 0.5) * power * 1.5, z + (Math.random() - 0.5) * power * 1.5, 0, 0, 0);
@@ -1175,7 +1175,10 @@ class Game {
         if (localHeld) p.exhaust(0.005);
         if (localHeld && held && ITEMS[held.id] && ITEMS[held.id].durability && b.hardness > 0) this.damageHeld(1);
         const xp = { coal_ore: [0, 2], deepslate_coal_ore: [0, 2], diamond_ore: [3, 7], deepslate_diamond_ore: [3, 7], redstone_ore: [1, 5], lapis_ore: [2, 5], emerald_ore: [3, 7] }[b.key];
-        if (xp && this.canHarvest(id, held)) this.addXp(xp[0] + Math.floor(Math.random() * (xp[1] - xp[0] + 1)));
+        if (xp && this.canHarvest(id, held)) {
+          const n = xp[0] + Math.floor(Math.random() * (xp[1] - xp[0] + 1));
+          if (localHeld) this.addXp(n); else this._netXp = (this._netXp || 0) + n;   // 客机挖的矿，经验发回客机
+        }
         this.stats.mined++;
       }
     }
