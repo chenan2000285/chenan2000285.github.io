@@ -484,7 +484,7 @@ class Mob extends Living {
         let best = playerOk && dP < 16 ? p : null, bd = best ? dP : 99;
         if (g.net && g.net.isHost && window.RemotePlayer) {
           for (const e of g.entities) {
-            if (!(e instanceof RemotePlayer) || e.dead || e.deathTime > 0) continue;
+            if (!(e instanceof RemotePlayer) || e.dead || e.deathTime > 0 || e.netCreative) continue;
             const d2 = this.distTo(e);
             if (d2 < 16 && d2 < bd) { best = e; bd = d2; }
           }

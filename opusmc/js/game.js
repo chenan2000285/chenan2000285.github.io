@@ -635,8 +635,10 @@ class Game {
       // 方块没了/换了，客机本地的箱子、熔炉内容也一并清掉（掉落物由房主同步）
       const k0 = `${x},${y},${z}`, be0 = this.blockEntities.get(k0);
       if (be0 && this.net._beWatching !== be0) this.blockEntities.delete(k0);
+      if (this.net.isHost) this.net.beLock.delete(k0);
       return;
     }
+    if (this.net && this.net.isHost) this.net.beLock.delete(`${x},${y},${z}`);
     // 联机：把本机产生的方块变化同步出去（房主广播 / 客机发给房主）
     if (this.net && this.net.active) this.net.queueBlock(x, y, z, id, this.world.getMeta(x, y, z));
     const k = `${x},${y},${z}`;
@@ -972,6 +974,10 @@ class Game {
   dropFromPlayer(stack) {
     const p = this.player;
     const dir = this.lookDir();
+    if (this.net && this.net.active && this.net.role === 'guest') {
+      this.net.sendDrop(p.pos, p.eye(), dir, stack);
+      return;
+    }
     const e = this.dropItem(p.pos[0], p.pos[1] + p.eye() - 0.3, p.pos[2], stack, [dir[0] * 0.3, dir[1] * 0.3 + 0.1, dir[2] * 0.3]);
     if (e) e.pickup = 40;
   }
@@ -1219,7 +1225,7 @@ class Game {
       // 客机：耐久在本机扣，耐久度/掉落由房主按 m.held 判定
       if (held && ITEMS[held.id] && ITEMS[held.id].durability && b.hardness > 0) this.damageHeld(1);
       this.net.suppress--;
-      this.net.sendDig(x, y, z, held || null, id, meta);
+      if (!natural) this.net.sendDig(x, y, z, held || null, id, meta);
     }
   }
   damageHeld(n) {

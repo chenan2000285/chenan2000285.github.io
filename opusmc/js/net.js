@@ -520,7 +520,7 @@ class NetSession {
     if (id === this.id) {
       const p = this.game.player;
       if (!p) return null;
-      return { id, name: nm, x: p.pos[0], y: p.pos[1], z: p.pos[2], yaw: p.yaw, pitch: p.pitch, sneak: p.sneaking ? 1 : 0, hp: p.health, food: p.food, item: p.inv.held ? p.inv.held.id : -1, swing: p.swingT };
+      return { id, name: nm, x: p.pos[0], y: p.pos[1], z: p.pos[2], yaw: p.yaw, pitch: p.pitch, sneak: p.sneaking ? 1 : 0, hp: p.health, food: p.food, item: p.inv.held ? p.inv.held.id : -1, swing: p.swingT, creative: p.creative ? 1 : 0 };
     }
     const rp = this.remotePlayers.get(id);
     if (!rp) return null;
@@ -765,6 +765,13 @@ class NetSession {
         if (p2 && p2.deathTime === 0) p2.hurt(Math.max(1, m.amount | 0), { type: m.src || 'mob' });
         break;
       }
+      case 'drop': {
+        if (!this.isHost) return;
+        const d = m.d || [0, 0, -1];
+        const e = g.dropItem(m.x, m.y, m.z, { id: m.s.id, count: m.s.count, dmg: m.s.dmg || 0 }, [d[0] * 0.3, d[1] * 0.3 + 0.1, d[2] * 0.3]);
+        if (e) e.pickup = 40;
+        break;
+      }
       case 'got': {
         if (this.isHost) return;
         this._picked.add(m.id);
@@ -825,6 +832,7 @@ class NetSession {
     }
     if (o.name) rp.netName = o.name;
     rp.netSet(o);
+    if (o.creative !== undefined) rp.netCreative = !!o.creative;
     if (typeof o.hp === 'number') {
       rp.netHp = o.hp; rp.health = o.hp;
       if (o.hp <= 0) rp.deathTime = 1; else if (rp.deathTime === 1) rp.deathTime = 0;
@@ -1033,6 +1041,11 @@ class NetSession {
   sendHurt(id, amount, type) {
     if (!this.isHost) return;
     this._sendTo(id, { t: 'hurt', amount, src: type || 'mob' });
+  }
+  sendDrop(pos, eye, dir, stack) {
+    if (this.isHost) return;
+    const hid = this.hostId();
+    if (hid && stack) this._sendTo(hid, { t: 'drop', x: pos[0], y: pos[1] + (eye || 1.6) - 0.3, z: pos[2], d: dir || [0, 0, -1], s: { id: stack.id, count: stack.count, dmg: stack.dmg || 0 } });
   }
   sendPick(id) {
     if (this.isHost) return;
