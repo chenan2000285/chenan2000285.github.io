@@ -830,6 +830,21 @@ class Game {
     // 客机：容器内容每次变化都即时回传给房主（房主自己改的由保存流程处理）
     if (be && this.net && this.net.active && this.net.role === 'guest') this.net.sendBE(be);
   }
+  lockBE(be) {
+    if (!be || !be.pos) return true;
+    if (!this.net || !this.net.active) return true;
+    if (!this.net.isHost) return true;         // 客机的占用在房主那边判
+    const busy = this.net.beBusyName(be.pos[0], be.pos[1], be.pos[2]);
+    if (busy) { this.ui.message(busy + ' 正在使用这个容器', '#FF5555'); return false; }
+    this.net.lockBE(be.pos[0], be.pos[1], be.pos[2]);
+    return true;
+  }
+  releaseBE(be) {
+    if (!be || !be.pos) return;
+    if (!this.net || !this.net.active) return;
+    if (this.net.isHost) this.net.unlockBE(be.pos[0], be.pos[1], be.pos[2]);
+    else if (this.net._beWatching === be) { this.net.sendBE(be); this.net.stopWatch(be); }
+  }
   openNetContainer(be) {
     if (be.type === 'chest') { this.ui.open(new ChestScreen(this, be)); Sound.door(be.pos, true); }
     else this.ui.open(new FurnaceScreen(this, be));
@@ -927,7 +942,13 @@ class Game {
     this.deathMsg = '玩家' + msg;
     this.ui.message(this.deathMsg, '#FFFFFF');
     // drop inventory
-    for (let i = 0; i < 40; i++) { const s = p.inv.slots[i]; if (s) { this.dropItem(p.pos[0], p.pos[1] + 1, p.pos[2], s, [(Math.random() - 0.5) * 0.5, 0.3, (Math.random() - 0.5) * 0.5]); p.inv.slots[i] = null; } }
+    if (this.net && this.net.active && this.net.role === 'guest') {
+      const list = [];
+      for (let i = 0; i < 40; i++) { const s = p.inv.slots[i]; if (s) { list.push({ id: s.id, count: s.count, dmg: s.dmg || 0 }); p.inv.slots[i] = null; } }
+      if (list.length) this.net.sendDeathDrops(p.pos, list);
+    } else {
+      for (let i = 0; i < 40; i++) { const s = p.inv.slots[i]; if (s) { this.dropItem(p.pos[0], p.pos[1] + 1, p.pos[2], s, [(Math.random() - 0.5) * 0.5, 0.3, (Math.random() - 0.5) * 0.5]); p.inv.slots[i] = null; } }
+    }
     this.deathScore = p.xp; p.xp = 0;
     setTimeout(() => { if (this.state === 'play') this.ui.open(new DeathScreen(this)); }, 1000);
   }
@@ -1008,8 +1029,9 @@ class Game {
       const imp = 1 - d / R;
       const dir = [(e.pos[0] - x) / (d || 1), (e.pos[1] + e.h / 2 - y) / (d || 1), (e.pos[2] - z) / (d || 1)];
       // 远端玩家/怪物由各自的一端模拟，本机不结算他们的伤害（否则本地会把别人打死卡住）
-      const remoteEnt = (window.RemotePlayer && e instanceof RemotePlayer) || (e !== this.player && e.netId);
-      if (e instanceof Living && !remoteEnt) e.hurt(Math.floor((imp * imp + imp) / 2 * 7 * R + 1), { type: 'explosion', attacker: source && source.T ? source : null });
+      const guestSide = this.net && this.net.role === 'guest';
+      const skipHurt = guestSide && e !== this.player && (e.netId || (window.RemotePlayer && e instanceof RemotePlayer));
+      if (e instanceof Living && !skipHurt) e.hurt(Math.floor((imp * imp + imp) / 2 * 7 * R + 1), { type: 'explosion', attacker: source && source.T ? source : null });
       e.vel[0] += dir[0] * imp; e.vel[1] += dir[1] * imp + 0.1; e.vel[2] += dir[2] * imp;
     }
     for (let i = 0; i < 24; i++) this.particles.spawn('explosion', x + (Math.random() - 0.5) * power * 1.5, y + (Math.random() - 0.5) * power * 1.5, z + (Math.random() - 0.5) * power * 1.5, 0, 0, 0);
@@ -1197,7 +1219,7 @@ class Game {
       // 客机：耐久在本机扣，耐久度/掉落由房主按 m.held 判定
       if (held && ITEMS[held.id] && ITEMS[held.id].durability && b.hardness > 0) this.damageHeld(1);
       this.net.suppress--;
-      this.net.sendDig(x, y, z, held ? held : null);
+      this.net.sendDig(x, y, z, held || null, id, meta);
     }
   }
   damageHeld(n) {
@@ -1306,11 +1328,19 @@ class Game {
       const [x, y, z] = t.pos;
       if (b.onUse === 'crafting') { this.ui.open(new CraftingScreen(this, 3)); return; }
       if (b.onUse === 'furnace') {
-        if (this.net && this.net.active && this.net.role === 'guest' && this.net.requestBE(x, y, z, 'furnace')) return;
+        if (this.net && this.net.active) {
+          const be0 = this.getBlockEntity(x, y, z, 'furnace');
+          if (!this.lockBE(be0)) return;
+          if (this.net.role === 'guest' && this.net.requestBE(x, y, z, 'furnace')) return;
+        }
         this.ui.open(new FurnaceScreen(this, this.getBlockEntity(x, y, z, 'furnace'))); return;
       }
       if (b.onUse === 'chest') {
-        if (this.net && this.net.active && this.net.role === 'guest' && this.net.requestBE(x, y, z, 'chest')) return;
+        if (this.net && this.net.active) {
+          const be0 = this.getBlockEntity(x, y, z, 'chest');
+          if (!this.lockBE(be0) && this.net.isHost) return;
+          if (this.net.role === 'guest' && this.net.requestBE(x, y, z, 'chest')) return;
+        }
         const be = this.getBlockEntity(x, y, z, 'chest');
         if (w.getMeta(x, y, z) & 8) { this.fillLoot(be, x, y, z); w.setMeta(x, y, z, w.getMeta(x, y, z) & 7); }
         this.ui.open(new ChestScreen(this, be)); Sound.door([x, y, z], true); return;
@@ -1324,7 +1354,15 @@ class Game {
       }
       if (b.bed) { this.trySleep(x, y, z); p.swingT = 6; return; }
       if (b.trapdoor) { w.setMeta(x, y, z, w.getMeta(x, y, z) ^ 4); Sound.door([x, y, z], true); p.swingT = 6; this.flushMesh(); return; }
-      if (t.id === 26 && def && def.key === 'flint_and_steel') { w.setBlock(x, y, z, 0, 0); this.entities.push(new PrimedTNT(this, x, y, z)); this.damageHeld(1); p.swingT = 6; return; }
+      if (t.id === 26 && def && def.key === 'flint_and_steel') {
+        if (this.net && this.net.active && this.net.role === 'guest') {
+          // 客机点燃的 TNT 由房主模拟爆炸，掉落和伤害都在房主那边结算
+          this.net.placeTNT(x, y, z);
+          w.setBlock(x, y, z, 0, 0);
+          this.damageHeld(1); p.swingT = 6; return;
+        }
+        w.setBlock(x, y, z, 0, 0); this.entities.push(new PrimedTNT(this, x, y, z)); this.damageHeld(1); p.swingT = 6; return;
+      }
     }
     if (!held) return;
     if (def.armor) {

@@ -710,6 +710,10 @@ class ChatScreen extends MenuScreen {
 
 function runCommand(g, text) {
   const p = g.player, ui = g.ui;
+  if (text.startsWith('/') && g.net && g.net.active && g.net.role === 'guest') {
+    const c0 = text.slice(1).trim();
+    if (c0 !== 'help' && c0 !== 'seed') { ui.message('联机时不能使用命令（只有房主可以）', '#FF5555'); return; }
+  }
   if (!text.startsWith('/')) {
     if (g.net && g.net.active) {
       const nm = g.net.name || '玩家';

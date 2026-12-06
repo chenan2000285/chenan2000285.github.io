@@ -479,8 +479,22 @@ class Mob extends Living {
     const playerOk = p.deathTime === 0 && !p.creative;
     if (T.hostile) {
       if (this.type === 'spider' && day && !this.target) { }
-      else if (playerOk && dP < 16 && (!this.target || this.target === p)) this.target = p;
-      if (this.target && (this.target.dead || this.target.deathTime > 0 || (this.target === p && (!playerOk || dP > 24)))) this.target = null;
+      else if (!this.target) {
+        // 选最近的玩家：单机玩家 + 联机客机
+        let best = playerOk && dP < 16 ? p : null, bd = best ? dP : 99;
+        if (g.net && g.net.isHost && window.RemotePlayer) {
+          for (const e of g.entities) {
+            if (!(e instanceof RemotePlayer) || e.dead || e.deathTime > 0) continue;
+            const d2 = this.distTo(e);
+            if (d2 < 16 && d2 < bd) { best = e; bd = d2; }
+          }
+        }
+        if (best) this.target = best;
+      }
+      if (this.target) {
+        const td = this.distTo(this.target);
+        if (this.target.dead || this.target.deathTime > 0 || (this.target === p && (!playerOk || td > 24)) || (this.target !== p && td > 28)) this.target = null;
+      }
       if (this.type === 'spider' && day && this.target && !this.provoked && this.age % 100 === 0) this.target = null;
     }
     if (this.target) {
@@ -668,6 +682,18 @@ class RemotePlayer extends Living {
     this.bodyYaw = 0; this.prevBodyYaw = 0; this.persistent = false;
   }
   eye() { return this.sneaking ? 1.27 : 1.62; }
+  hurt(amount, source) {
+    const net = this.game.net;
+    // 房主端：客机的血量由客机自己结算，这里把伤害转给客机
+    if (net && net.isHost && net.active) {
+      net.sendHurt(this.netId, Math.max(1, amount | 0), source && source.type);
+      this.health = Math.max(0, this.health - amount);
+      this.hurtTime = 10;
+      if (this.health <= 0) { this.health = 0; this.deathTime = 1; }
+      return true;
+    }
+    return super.hurt(amount, source);
+  }
   // 把网络包里的状态写进实体，带一点插值/动画
   netSet(o) {
     this.savePrev();

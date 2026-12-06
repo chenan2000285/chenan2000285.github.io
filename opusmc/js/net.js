@@ -142,6 +142,7 @@ class NetSession {
     this._iceQ = new Map();      // id -> 收到远端描述前暂存的 ICE
     this._joinReq = null;        // 客机：重连后要补发的 join
     this.beWatch = new Map();    // 房主：key -> Set(peerId)，正在看这个箱子/熔炉的人
+    this.beLock = new Map();     // 房主：key -> 正在使用容器的人（'host' 或 peerId）
     this._bePending = null;      // 客机：等待打开容器的坐标
     this._beWatching = null;     // 客机：当前打开的容器
     this.beAcc = 0;
@@ -473,6 +474,15 @@ class NetSession {
       if (hid) this._sendTo(hid, { t: 'be_watch', x: m.x, y: m.y, z: m.z });
     }
   }
+  beBusyName(x, y, z) {
+    if (!this.isHost) return null;
+    const owner = this.beLock.get(x + ',' + y + ',' + z);
+    if (!owner || owner === this.id) return null;
+    return (this.players.get(owner) || {}).name || '其他玩家';
+  }
+  lockBE(x, y, z) { if (this.isHost) this.beLock.set(x + ',' + y + ',' + z, this.id); }
+  unlockBE(x, y, z) { if (this.isHost) this.beLock.delete(x + ',' + y + ',' + z); }
+
   requestBE(x, y, z, type) {
     if (this.isHost) return false;
     const hid = this.hostId();
@@ -607,6 +617,12 @@ class NetSession {
         break;
       }
       case 'blk': {
+        if (this.isHost && m.list) {
+          // 房主没加载的区块里客机放不了方块，回滚成空气
+          const bad = [];
+          for (const b of m.list) if (!g.world || !g.world.isLoaded(b[0], b[2])) bad.push([b[0], b[1], b[2], 0, 0]);
+          if (bad.length) this._sendTo(from, { t: 'blk', list: bad });
+        }
         this._applyBlocks(m.list);
         if (this.isHost) this.broadcast({ t: 'blk', list: m.list }, from);
         break;
@@ -614,7 +630,12 @@ class NetSession {
       case 'dig': {
         if (!this.isHost) return;
         const w = g.world;
-        if (!w || !w.isLoaded(m.x, m.z)) return;
+        if (!w) return;
+        if (!w.isLoaded(m.x, m.z)) {
+          // 房主没加载这块，拒绝并把原方块还给客机，避免两边不一致
+          if (m.oid != null) this._sendTo(from, { t: 'blk', list: [[m.x, m.y, m.z, m.oid, m.ometa | 0]] });
+          return;
+        }
         g.breakBlock(m.x, m.y, m.z, false, false, m.held ? { id: m.held.id, dmg: m.held.dmg || 0 } : null);
         if (g._netXp) { this._sendTo(from, { t: 'xp', n: g._netXp }); g._netXp = 0; }
         break;
@@ -669,6 +690,17 @@ class NetSession {
       }
       case 'be_get': {
         if (!this.isHost) return;
+        const key = m.x + ',' + m.y + ',' + m.z;
+        const owner = this.beLock.get(key);
+        if (owner && owner !== from && owner !== this.id) {
+          this._sendTo(from, { t: 'be_busy', name: (this.players.get(owner) || {}).name || '其他玩家' });
+          return;
+        }
+        if (owner === this.id) {
+          this._sendTo(from, { t: 'be_busy', name: '房主' });
+          return;
+        }
+        this.beLock.set(key, from);
         this._sendTo(from, this._beSnapshot(this._hostBE(m.x, m.y, m.z, m.type)));
         break;
       }
@@ -687,6 +719,7 @@ class NetSession {
         const key = m.x + ',' + m.y + ',' + m.z;
         const set = this.beWatch.get(key);
         if (set) { set.delete(from); if (!set.size) this.beWatch.delete(key); }
+        if (this.beLock.get(key) === from) this.beLock.delete(key);
         break;
       }
       case 'be_set': {
@@ -701,9 +734,35 @@ class NetSession {
         this._applyBE(m);
         break;
       }
+      case 'be_busy': {
+        if (this.isHost) return;
+        this._bePending = null;
+        clearTimeout(this._beT);
+        this.game.ui.message((m.name || '其他玩家') + ' 正在使用这个容器', '#FF5555');
+        break;
+      }
       case 'xp': {
         if (this.isHost) return;
         if (g && m.n > 0) g.addXp(m.n);
+        break;
+      }
+      case 'death_drops': {
+        if (!this.isHost) return;
+        for (const s of m.items || []) {
+          if (!s || !s.count) continue;
+          g.dropItem(m.x, m.y + 1, m.z, { id: s.id, count: s.count, dmg: s.dmg || 0 }, [(Math.random() - 0.5) * 0.5, 0.3, (Math.random() - 0.5) * 0.5]);
+        }
+        break;
+      }
+      case 'tnt': {
+        if (!this.isHost) return;
+        g.entities.push(new PrimedTNT(g, m.x, m.y, m.z));
+        break;
+      }
+      case 'hurt': {
+        if (this.isHost) return;
+        const p2 = g.player;
+        if (p2 && p2.deathTime === 0) p2.hurt(Math.max(1, m.amount | 0), { type: m.src || 'mob' });
         break;
       }
       case 'got': {
@@ -766,6 +825,10 @@ class NetSession {
     }
     if (o.name) rp.netName = o.name;
     rp.netSet(o);
+    if (typeof o.hp === 'number') {
+      rp.netHp = o.hp; rp.health = o.hp;
+      if (o.hp <= 0) rp.deathTime = 1; else if (rp.deathTime === 1) rp.deathTime = 0;
+    }
   }
 
   _removeRemote(id) {
@@ -936,10 +999,10 @@ class NetSession {
   }
 
   // ---- 客机动作 ----
-  sendDig(x, y, z, held) {
+  sendDig(x, y, z, held, oid, ometa) {
     if (this.isHost) return;
     const hid = this.hostId();
-    if (hid) this._sendTo(hid, { t: 'dig', x, y, z, held: held ? { id: held.id, dmg: held.dmg || 0 } : null });
+    if (hid) this._sendTo(hid, { t: 'dig', x, y, z, oid, ometa, held: held ? { id: held.id, dmg: held.dmg || 0 } : null });
   }
   sendPlace(x, y, z, id, meta) {
     if (this.isHost) return;
@@ -956,6 +1019,20 @@ class NetSession {
     if (this.isHost) return;
     const hid = this.hostId();
     if (hid) this._sendTo(hid, { t: 'hit', id, dmg, from, knock });
+  }
+  sendDeathDrops(pos, items) {
+    const hid = this.hostId();
+    if (!hid || !items || !items.length) return;
+    this._sendTo(hid, { t: 'death_drops', x: pos[0], y: pos[1], z: pos[2], items });
+  }
+  placeTNT(x, y, z) {
+    if (this.isHost) return;
+    const hid = this.hostId();
+    if (hid) this._sendTo(hid, { t: 'tnt', x, y, z });
+  }
+  sendHurt(id, amount, type) {
+    if (!this.isHost) return;
+    this._sendTo(id, { t: 'hurt', amount, src: type || 'mob' });
   }
   sendPick(id) {
     if (this.isHost) return;
@@ -990,6 +1067,7 @@ class NetSession {
     this.players.delete(id);
     this._iceQ.delete(id);
     for (const [k, set] of this.beWatch) { set.delete(id); if (!set.size) this.beWatch.delete(k); }
+    for (const [k, owner] of this.beLock) if (owner === id) this.beLock.delete(k);
     if (this.game.netPlayerList) {
       const rp = this.game.netPlayerList.get(id);
       if (rp) { rp.dead = true; this.game.netPlayerList.delete(id); }
@@ -1016,7 +1094,7 @@ class NetSession {
     this.joined = false; this.loaded = false;
     this.pendingBlockSends.clear();
     this._picked.clear(); this._pickSent.clear(); this._iceQ.clear();
-    this.beWatch.clear();
+    this.beWatch.clear(); this.beLock.clear();
     this._bePending = null; this._beWatching = null;
     this._joinReq = null;
   }
