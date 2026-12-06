@@ -21,7 +21,13 @@ const TUTORIAL = [
 
 class Game {
   constructor() {
-    this.settings = Object.assign({ fov: 70, renderDist: 8, sens: 0.5, volume: 0.8, music: 0.45, gamma: 0.5, guiScale: 0, clouds: true, bobbing: true, advTooltips: false, resScale: 1 }, this.loadSettings());
+    // 触屏设备默认用更轻的画质（可用设置界面再调回）
+    const touchDev = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+      || (navigator.maxTouchPoints || 0) > 0 || ('ontouchstart' in window);
+    const defaults = touchDev
+      ? { fov: 70, renderDist: 4, sens: 0.5, volume: 0.8, music: 0.45, gamma: 0.5, guiScale: 0, clouds: false, bobbing: true, advTooltips: false, resScale: 0.75 }
+      : { fov: 70, renderDist: 8, sens: 0.5, volume: 0.8, music: 0.45, gamma: 0.5, guiScale: 0, clouds: true, bobbing: true, advTooltips: false, resScale: 1 };
+    this.settings = Object.assign(defaults, this.loadSettings());
     this.state = 'boot';
     this.mode = 'survival';
     this.entities = []; this.blockEntities = new Map();

@@ -150,6 +150,40 @@ class Renderer {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 不可用');
     this.gl = gl;
+    // 是否在用软件渲染（没有 GPU 加速的手机浏览器常见）
+    this.softGL = false;
+    try {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const rn = dbg ? (gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+      this.softGL = /swiftshader|software|llvmpipe|basic render|mesa offscreen/i.test(rn);
+    } catch (err) { }
+    // 显存不足时浏览器会回收 WebGL 上下文：提示 + 自动降档，避免一直灰屏
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      if (window.__opusCtxLost) return;
+      window.__opusCtxLost = true;
+      try {
+        const g = window.game;
+        if (g && g.settings) {
+          const s = g.settings;
+          s.renderDist = Math.max(2, Math.min(4, s.renderDist - 2));
+          s.resScale = Math.max(0.5, s.resScale * 0.75);
+          s.clouds = false;
+          g.saveSettings();
+        }
+      } catch (err) { }
+      const d = document.getElementById('err');
+      if (d) {
+        d.style.display = 'block';
+        d.style.fontSize = '15px';
+        d.style.cursor = 'pointer';
+        d.style.pointerEvents = 'auto';
+        d.textContent = this.softGL
+          ? '画面渲染中断了：当前浏览器在用软件渲染（没有 GPU 加速）。\n请在 Chrome 设置里打开「图形加速 / 硬件加速」，或换用系统浏览器。'
+          : '画面渲染中断了（显存不足），已自动降低画质并保存。\n点击这里重新加载。';
+        d.onclick = () => location.reload();
+      }
+    }, false);
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     this.progChunk = compile(gl, CHUNK_VS, CHUNK_FS);
     this.progEnt = compile(gl, ENT_VS, ENT_FS);

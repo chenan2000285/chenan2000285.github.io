@@ -61,7 +61,7 @@ function bindInput(g) {
     clearTimeout(window.__lockErrT);
     window.__lockErrT = setTimeout(() => { d.style.display = 'none'; }, 8000);
   });
-  window.addEventListener('mousemove', (e) => {
+  window.addEventListener('pointermove', (e) => {
     if (g.state === 'play' && !ui.screen) {
       // 未锁定时（手机浏览器常锁不住指针）按住鼠标也能转视角
       const dragging = !locked() && (e.buttons & 3) !== 0;
@@ -77,8 +77,9 @@ function bindInput(g) {
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   ui.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('mousedown', (e) => {
+  window.addEventListener('pointerdown', (e) => {
     if (e.target === ui.input) return;
+    if (e.pointerType !== 'mouse') e.preventDefault();
     Sound.init();
     if (ui.screen) { ui.mouseDown(e); return; }
     if (g.state !== 'play') return;
@@ -92,7 +93,7 @@ function bindInput(g) {
     if (e.button === 2) g.useCd = 0;
     if (e.button === 1) { e.preventDefault(); g.pickBlock(); }
   });
-  window.addEventListener('mouseup', (e) => {
+  window.addEventListener('pointerup', (e) => {
     if (ui.screen) { ui.mouseUp(e); }
     g.mouseBtn[e.button] = false;
   });
