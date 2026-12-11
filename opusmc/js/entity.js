@@ -319,7 +319,7 @@ class Player extends Living {
     if (src && ['fall', 'drown', 'starve', 'void', 'fire'].includes(src.type)) return a;
     const armor = this.inv.armorPoints();
     if (armor) {
-      for (let i = 36; i < 40; i++) { const s = this.inv.slots[i]; if (s) { s.dmg = (s.dmg || 0) + 1; if (s.dmg >= ITEMS[s.id].durability) { this.inv.slots[i] = null; Sound.block('break', 'metal', this.pos); } } }
+      for (let i = 36; i < 40; i++) { const s = this.inv.slots[i]; if (s) { s.dmg = (s.dmg || 0) + 1; if (s.dmg >= ITEMS[s.id].durability) { this.inv.slots[i] = null; Sound.itemBreak(this.pos); } } }
     }
     return a * (1 - Math.min(20, armor) / 25);
   }
@@ -735,6 +735,9 @@ class RemotePlayer extends Living {
     return { head: { rx: this.pitch }, rarm: { rx: r * 0.7 - sw * 1.2 }, larm: { rx: l * 0.7 }, rleg: { rx: l }, lleg: { rx: r } };
   }
 }
+
+// net.js 里用 window.RemotePlayer 判断/实例化，class 声明不会自动挂到 window 上
+window.RemotePlayer = RemotePlayer;
 
 class ItemEntity extends Entity {
   constructor(game, x, y, z, stack, vel) {

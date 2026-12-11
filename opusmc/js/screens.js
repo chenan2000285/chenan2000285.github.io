@@ -13,8 +13,9 @@ class TitleScreen extends MenuScreen {
       { x: cx - 100, y: y + 24, w: 200, h: 20, label: '多人游戏 · 局域网', onClick: () => this.game.ui.open(new MultiplayerScreen(this.game)) },
       { x: cx - 100, y: y + 52, w: 200, h: 20, label: '游戏说明', onClick: () => this.game.ui.open(new HelpScreen(this.game, this)) },
       { x: cx - 100, y: y + 80, w: 200, h: 20, label: () => (CLOUD.loggedIn ? '云存档 · ' + (CLOUD.st.name || '已登录') : '账号 / 云存档'), onClick: () => this.game.ui.open(new CloudScreen(this.game, this)) },
-      { x: cx - 100, y: y + 112, w: 98, h: 20, label: '选项…', onClick: () => this.game.ui.open(new OptionsScreen(this.game, this)) },
-      { x: cx + 2, y: y + 112, w: 98, h: 20, label: '全屏', onClick: () => toggleFullscreen() },
+      { x: cx - 100, y: y + 112, w: 64, h: 20, label: '选项…', onClick: () => this.game.ui.open(new OptionsScreen(this.game, this)) },
+      { x: cx - 32, y: y + 112, w: 64, h: 20, label: '模组…', onClick: () => this.game.ui.open(new ModsScreen(this.game, this)) },
+      { x: cx + 36, y: y + 112, w: 64, h: 20, label: '全屏', onClick: () => toggleFullscreen() },
     ];
   }
   drawExtra(ui) {
@@ -242,8 +243,6 @@ class LoadingScreen extends MenuScreen {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 多人游戏：自动扫描同一 WiFi 下的房间（最多 10 人）
 // ---------------------------------------------------------------------------
 class MultiplayerScreen extends MenuScreen {
   constructor(game) {
@@ -522,6 +521,10 @@ class OptionsScreen extends MenuScreen {
       bt(cx - 155, y += 24, () => '高级提示框: ' + (s.advTooltips ? '开' : '关'), () => s.advTooltips = !s.advTooltips),
       bt(cx + 5, y, () => '全屏', () => toggleFullscreen()),
       bt(cx - 155, y += 24, () => '操作方式: ' + (window.DEVICE ? (DEVICE.isAuto() ? '自动(' + (DEVICE.isTouch() ? '触屏' : '电脑') + ')' : DEVICE.label()) : '自动'), () => this.switchDevice()),
+      bt(cx + 5, y, () => '视角: ' + ['第一人称', '第三人称', '第三人称(正面)'][g.perspective] + ' (F5)', () => { g.perspective = (g.perspective + 1) % 3; }),
+      bt(cx - 155, y += 24, () => '个性化…', () => g.ui.open(new PersonalizeScreen(g, this))),
+      bt(cx + 5, y, () => '模组…', () => g.ui.open(new ModsScreen(g, this))),
+      bt(cx - 155, y += 24, () => '光影: ' + (['关', '低', '中'][g.lightLevel()] || '中'), () => { s.lighting = (g.lightLevel() + 1) % 3; if (s.lighting > 0 && window.LIGHT && LIGHT.state === 'off') g.ui.message('光影核心没加载成功，先用基础效果', '#FFAA55'); }),
       bt(cx + 5, y, () => '重置为默认设置', () => this.resetSettings()),
       { x: cx - 100, y: u.h - 30, w: 200, h: 20, label: '完成', onClick: () => this.done() },
     ];
@@ -557,6 +560,203 @@ class OptionsScreen extends MenuScreen {
   onEsc() { this.done(); }
 }
 
+// ---------------------------------------------------------------------------
+// 模组：所有玩法扩展的独立开关，保存在本机，所有世界通用
+// ---------------------------------------------------------------------------
+class ModsScreen extends MenuScreen {
+  constructor(game, parent) {
+    super(game, '模组');
+    this.parent = parent;
+    this.bgDirt = true;
+    this.titleY = 26;
+  }
+  layout() {
+    const u = this.game.ui, cx = u.w / 2, g = this.game, s = g.settings;
+    this.widgets = [
+      {
+        x: cx - 110, y: 54, w: 220, h: 22,
+        label: () => '连锁采集：' + (s.chainMine ? '已开启' : '已关闭'),
+        onClick: () => { g.toggleChainMine(); },
+      },
+      { x: cx - 110, y: 96, w: 220, h: 20, label: '完成', onClick: () => this.done() },
+    ];
+  }
+  drawExtra(ui) {
+    const c = ui.ctx, cx = ui.w / 2;
+    const lines = [
+      ['开关保存在本机，所有世界通用', '#808080'],
+      ['', ''],
+      ['连锁采集：挖原木 / 矿石时，相连的同类方块一起掉落；', '#AAAAAA'],
+      ['挖树叶只掉树叶，不会把木头也带下来。', '#AAAAAA'],
+      ['电脑：长按 A 键 5 秒 开 / 关（聊天栏会提示）', '#FFFFFF'],
+      ['手机：点屏幕上方「连锁」按钮 开 / 关', '#FFFFFF'],
+    ];
+    let y = 120;
+    for (const [t, col] of lines) { if (t) Font.center(c, t, cx, y, col); y += 13; }
+  }
+  done() { this.game.saveSettings(); this.game.ui.open(this.parent); }
+  onEsc() { this.done(); }
+}
+
+// ---------------------------------------------------------------------------
+// 个性化：皮肤与披风（分页网格 + 3D 预览）
+// ---------------------------------------------------------------------------
+// 文本超出宽度时截断加省略号（Font.width 按实际字形量）
+function fitText(t, maxW) {
+  if (typeof Font === 'undefined' || Font.width(t) <= maxW) return t;
+  let s = t;
+  while (s.length > 1 && Font.width(s + '…') > maxW) s = s.slice(0, -1);
+  return s + '…';
+}
+class PersonalizeScreen extends MenuScreen {
+  constructor(game, parent) {
+    super(game, '个性化');
+    this.parent = parent;
+    this.bgDirt = true;
+    this.tab = 'skin';
+    this.scroll = { skin: 0, cape: 0 };
+    this.maxScroll = { skin: 0, cape: 0 };
+  }
+  layout() {
+    const u = this.game.ui, cx = u.w / 2;
+    this.titleY = 12;
+    const ph = Math.round(clamp(u.h * 0.27, 76, 128));
+    this.ps = ph / 38;
+    const total = 16 * this.ps * 2 + 14 * this.ps;
+    const pw = Math.min(Math.round(total + 14), u.w - 16);
+    this.pv = { x: Math.round(cx - pw / 2), y: 20, w: pw, h: ph };
+    // 分页标签
+    const tabY = this.pv.y + ph + 4;
+    const tw = Math.min(122, Math.floor((u.w - 28) / 2));
+    const skins = (window.SKINS ? SKINS.SKINS : [{ id: 'steve', name: '史蒂夫' }]);
+    const capes = (window.SKINS ? SKINS.CAPES : [{ id: 'none', name: '无' }]);
+    this.tabs = [
+      { x: Math.round(cx - tw - 3), y: tabY, w: tw, h: 17, id: 'skin', label: '皮肤 ' + skins.length },
+      { x: Math.round(cx + 3), y: tabY, w: tw, h: 17, id: 'cape', label: '披风 ' + Math.max(0, capes.length - 1) },
+    ];
+    const gap = 5, cols = u.w >= 340 ? 4 : 3;
+    const gw = Math.min(430, u.w - 14);
+    this.area = { x: Math.round(cx - gw / 2), y: tabY + 21, w: gw, h: Math.max(36, u.h - (tabY + 21) - 30) };
+    const cw = Math.floor((gw - gap * (cols - 1)) / cols);
+    const sh = 62;
+    this.skinCards = skins.map((sk, i) => ({
+      x: this.area.x + (i % cols) * (cw + gap),
+      y: this.area.y + Math.floor(i / cols) * (sh + gap),
+      w: cw, h: sh, id: sk.id, name: sk.name,
+    }));
+    this.maxScroll.skin = Math.max(0, Math.ceil(skins.length / cols) * (sh + gap) - this.area.h);
+    const chh = 56;
+    this.capeCards = capes.map((c, i) => ({
+      x: this.area.x + (i % cols) * (cw + gap),
+      y: this.area.y + Math.floor(i / cols) * (chh + gap),
+      w: cw, h: chh, id: c.id, name: c.name,
+    }));
+    this.maxScroll.cape = Math.max(0, Math.ceil(capes.length / cols) * (chh + gap) - this.area.h);
+    this.scroll.skin = clamp(this.scroll.skin, 0, this.maxScroll.skin);
+    this.scroll.cape = clamp(this.scroll.cape, 0, this.maxScroll.cape);
+    this.widgets = [{ x: cx - 80, y: u.h - 25, w: 160, h: 20, label: '完成', onClick: () => this.done() }];
+  }
+  drawExtra(ui) {
+    const c = ui.ctx, s = this.game.settings, pv = this.pv;
+    // 预览窗口
+    c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(pv.x, pv.y, pv.w, pv.h);
+    c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1;
+    c.strokeRect(pv.x + 0.5, pv.y + 0.5, pv.w - 1, pv.h - 1);
+    const sk = window.SKINS ? SKINS.skinById(s.skin) : null;
+    const cp = window.SKINS ? SKINS.capeById(s.cape) : null;
+    const cur = (sk ? sk.name : '') + ' · ' + (cp && cp.id !== 'none' ? cp.name + ' 披风' : '无披风');
+    Font.center(c, cur, pv.x + pv.w / 2, pv.y + 3, '#C0C0C0');
+    const ps = this.ps, total = 16 * ps * 2 + 14 * ps;
+    const x1 = pv.x + (pv.w - total) / 2 + 8 * ps, y0 = pv.y + 13;
+    if (window.SKINS) {
+      SKINS.drawPlayer2D(c, s.skin, s.cape, Math.round(x1), Math.round(y0), ps, false);
+      SKINS.drawPlayer2D(c, s.skin, s.cape, Math.round(x1 + 16 * ps + 14 * ps), Math.round(y0), ps, true);
+    }
+    Font.center(c, '正面', x1, pv.y + pv.h - 9, '#707070');
+    Font.center(c, '背面', x1 + 16 * ps + 14 * ps, pv.y + pv.h - 9, '#707070');
+    // 标签
+    for (const t of this.tabs) {
+      const sel = this.tab === t.id;
+      ui.nine(sel ? 'button_hl' : 'button', t.x, t.y, t.w, t.h, 3);
+      Font.center(c, t.label, t.x + t.w / 2, t.y + (t.h - 8) / 2, sel ? '#FFFF55' : '#FFFFFF');
+    }
+    // 网格
+    const a = this.area;
+    c.save(); c.beginPath(); c.rect(a.x, a.y, a.w, a.h); c.clip();
+    if (this.tab === 'skin') {
+      for (const card of this.skinCards) {
+        const y = Math.round(card.y - this.scroll.skin);
+        if (y + card.h < a.y - 2 || y > a.y + a.h + 2) continue;
+        const sel = card.id === s.skin;
+        ui.nine(sel ? 'button_hl' : 'button', card.x, y, card.w, card.h, 3);
+        const th = window.SKINS ? SKINS.skinThumb(card.id) : null;
+        const sz = Math.min(40, card.w - 14);
+        if (th) {
+          c.imageSmoothingEnabled = false;
+          // 头像下垫一块深色，避免浅色皮肤看不清
+          c.fillStyle = 'rgba(0,0,0,0.28)';
+          c.fillRect(Math.round(card.x + (card.w - sz) / 2) - 2, y + 4, sz + 4, sz + 4);
+          c.drawImage(th, 0, 0, 8, 8, Math.round(card.x + (card.w - sz) / 2), y + 6, sz, sz);
+        }
+        Font.center(c, fitText(card.name, card.w - 6), card.x + card.w / 2, y + card.h - 12, sel ? '#FFFF55' : '#FFFFFF');
+      }
+    } else {
+      for (const card of this.capeCards) {
+        const y = Math.round(card.y - this.scroll.cape);
+        if (y + card.h < a.y - 2 || y > a.y + a.h + 2) continue;
+        const sel = card.id === s.cape;
+        ui.nine(sel ? 'button_hl' : 'button', card.x, y, card.w, card.h, 3);
+        const th = window.SKINS ? SKINS.capeThumb(card.id) : null;
+        c.imageSmoothingEnabled = false;
+        if (th) c.drawImage(th, 0, 0, 10, 16, card.x + card.w / 2 - 10, y + 4, 20, 32);
+        else {
+          c.strokeStyle = '#555'; c.strokeRect(card.x + card.w / 2 - 10.5, y + 4.5, 20, 32);
+          c.beginPath(); c.moveTo(card.x + card.w / 2 - 10, y + 5); c.lineTo(card.x + card.w / 2 + 10, y + 36); c.stroke();
+        }
+        Font.center(c, fitText(card.name, card.w - 6), card.x + card.w / 2, y + card.h - 12, sel ? '#FFFF55' : '#FFFFFF');
+      }
+    }
+    c.restore();
+    // 滚动条
+    const maxS = this.maxScroll[this.tab];
+    if (maxS > 0) {
+      const t = a.h / (a.h + maxS);
+      const bh = Math.max(10, a.h * t), by = a.y + (a.h - bh) * (this.scroll[this.tab] / maxS);
+      c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(a.x + a.w + 2, a.y, 3, a.h);
+      c.fillStyle = 'rgba(200,200,200,0.6)'; c.fillRect(a.x + a.w + 2, by, 3, bh);
+    }
+  }
+  mouseDown(ui, mx, my, b) {
+    const s = this.game.settings;
+    for (const t of this.tabs) {
+      if (mx >= t.x && mx < t.x + t.w && my >= t.y && my < t.y + t.h) {
+        if (this.tab !== t.id) { this.tab = t.id; Sound.click(); }
+        return;
+      }
+    }
+    const a = this.area;
+    if (mx >= a.x && mx < a.x + a.w && my >= a.y && my < a.y + a.h) {
+      const off = this.scroll[this.tab], cards = this.tab === 'skin' ? this.skinCards : this.capeCards;
+      for (const card of cards) {
+        const y = card.y - off;
+        if (mx >= card.x && mx < card.x + card.w && my >= y && my < y + card.h) {
+          const key = this.tab === 'skin' ? 'skin' : 'cape';
+          if (s[key] !== card.id) { s[key] = card.id; this.game.saveSettings(); Sound.click(); }
+          return;
+        }
+      }
+      return;
+    }
+    super.mouseDown(ui, mx, my, b);
+  }
+  wheel(ui, dy) {
+    const k = this.tab;
+    this.scroll[k] = clamp(this.scroll[k] + Math.sign(dy) * 36, 0, this.maxScroll[k]);
+  }
+  done() { this.game.saveSettings(); this.game.ui.open(this.parent); }
+  onEsc() { this.done(); }
+}
+
 class PauseScreen extends MenuScreen {
   constructor(game) { super(game, '游戏菜单'); this.pauses = true; this.titleY = 40; }
   layout() {
@@ -567,8 +767,9 @@ class PauseScreen extends MenuScreen {
       { x: cx + 4, y: y + 24, w: 98, h: 20, label: '统计信息', onClick: () => g.ui.open(new StatsScreen(g, this)) },
       { x: cx - 102, y: y + 48, w: 98, h: 20, label: '游戏说明', onClick: () => g.ui.open(new HelpScreen(g, this)) },
       { x: cx + 4, y: y + 48, w: 98, h: 20, label: () => '模式: ' + (g.mode === 'creative' ? '创造' : '生存'), onClick: () => { g.setMode(g.mode === 'creative' ? 'survival' : 'creative'); } },
-      { x: cx - 102, y: y + 72, w: 98, h: 20, label: '选项…', onClick: () => g.ui.open(new OptionsScreen(g, this)) },
-      { x: cx + 4, y: y + 72, w: 98, h: 20, label: '云存档', onClick: () => g.ui.open(new CloudScreen(g, this)) },
+      { x: cx - 102, y: y + 72, w: 66, h: 20, label: '选项…', onClick: () => g.ui.open(new OptionsScreen(g, this)) },
+      { x: cx - 33, y: y + 72, w: 66, h: 20, label: '模组…', onClick: () => g.ui.open(new ModsScreen(g, this)) },
+      { x: cx + 36, y: y + 72, w: 66, h: 20, label: '云存档', onClick: () => g.ui.open(new CloudScreen(g, this)) },
       {
         x: cx - 102, y: y + 100, w: 204, h: 20,
         label: () => (g.net && g.net.active) ? '离开房间' : '保存并退回到标题屏幕',
@@ -612,7 +813,7 @@ class StatsScreen extends MenuScreen {
   layout() { const u = this.game.ui; this.widgets = [{ x: u.w / 2 - 100, y: u.h - 28, w: 200, h: 20, label: '完成', onClick: () => this.game.ui.open(this.parent) }]; }
   drawExtra(ui) {
     const g = this.game, s = g.stats, c = ui.ctx;
-    const lines = [['游戏天数', Math.floor(g.worldTime / 24000) + 1], ['放置的方块', s.placed], ['挖掘的方块', s.mined], ['击杀的生物', s.kills], ['经验等级', g.xpLevel()], ['世界种子', g.world.seed]];
+    const lines = [['游戏天数', Math.floor(g.worldTime / 24000) + 1], ['放置的方块', s.placed], ['挖掘的方块', s.mined], ['连锁采集的方块', s.chainMined || 0], ['击杀的生物', s.kills], ['经验等级', g.xpLevel()], ['世界种子', g.world.seed]];
     lines.forEach(([a, b], i) => { Font.draw(c, a, ui.w / 2 - 100, 50 + i * 14, '#FFFFFF'); const t = String(b); Font.draw(c, t, ui.w / 2 + 100 - Font.width(t), 50 + i * 14, '#FFFF55'); });
   }
   onEsc() { this.game.ui.open(this.parent); }
@@ -673,13 +874,15 @@ const TOUCH_HELP_LINES = [
   '点快捷栏|选择手持物品（底部那一排）',
   '左上「背包」|打开物品栏',
   '左上「暂停」|游戏菜单 / 设置',
+  '左上「视角」|切换 第一人称 / 第三人称 / 正面（电脑按 F5）',
+  '顶部「连锁」|开 / 关 连锁采集（挖原木/矿石时连挖同类方块）',
   '顶部 ✕|关闭当前界面（等同 Esc）',
   '',
   '选项 → 操作方式：可在「自动 / 触屏 / 电脑」之间切换',
   '平板被识别成电脑时，选「触屏」即可出现摇杆',
 ];
 const HELP_PAGES = [
-  { title: '基本操作', lines: ['W A S D|移动', '空格|跳跃 / 游泳上浮 / (创造) 双击切换飞行', '左 Shift|潜行（不会从边缘掉落）/ 飞行下降', '左 Ctrl 或 双击 W|疾跑', '鼠标移动|转动视角', '鼠标左键|挖掘方块 / 攻击生物（按住持续挖掘）', '鼠标右键|放置方块 / 使用物品 / 打开容器 / 吃东西 / 拉弓', '鼠标中键|选取方块', '滚轮 / 1-9|切换快捷栏', 'E|打开物品栏', 'Q|丢弃物品 (Ctrl+Q 丢弃一组)', 'F1 / F3 / F5|隐藏界面 / 调试信息 / 切换视角', 'T 或 /|打开聊天与命令', 'Esc|游戏菜单（暂停）'] },
+  { title: '基本操作', lines: ['W A S D|移动', '空格|跳跃 / 游泳上浮 / (创造) 双击切换飞行', '左 Shift|潜行（不会从边缘掉落）/ 飞行下降', '左 Ctrl 或 双击 W|疾跑', '鼠标移动|转动视角', '鼠标左键|挖掘方块 / 攻击生物（按住持续挖掘）', '鼠标右键|放置方块 / 使用物品 / 打开容器 / 吃东西 / 拉弓', '鼠标中键|选取方块', '滚轮 / 1-9|切换快捷栏', 'E|打开物品栏', 'Q|丢弃物品 (Ctrl+Q 丢弃一组)', 'F1 / F3 / F5|隐藏界面 / 调试信息 / 切换视角', 'T 或 /|打开聊天与命令', '长按 A 5 秒|开 / 关 连锁采集', 'Esc|游戏菜单（暂停）'] },
   { title: '物品栏操作', lines: ['左键|拿起 / 放下整组物品', '右键|拿起一半 / 放下一个', 'Shift + 左键|快速移动物品', '按住左键拖动|在多个格子之间平均分配', '按住右键拖动|每个格子放一个', '双击|收集同类物品', '悬停 + 数字键|与快捷栏交换', '悬停 + Q|丢弃物品', '', '创造模式物品栏：点击顶部标签切换分类，', '滚轮滚动；最后一个标签可以搜索物品。', '把物品放到右下角的 X 格可以删除。'] },
   { title: '生存入门', lines: ['1. 徒手撸树获得原木，合成木板（在物品栏 2x2 合成格）', '2. 4 个木板合成工作台，右键打开 3x3 合成', '3. 木板竖放 2 个合成木棍，制作木镐', '4. 挖石头获得圆石，制作石镐、熔炉', '5. 煤炭 + 木棍合成火把，照亮洞穴防止怪物生成', '6. 用熔炉把粗铁冶炼成铁锭，制作铁镐与铁甲', '7. 铁镐可以挖掘钻石矿（在 Y<16 的深层）', '', '饥饿值不足时无法疾跑、不能回血，记得吃东西！', '夜晚会生成僵尸、骷髅、苦力怕和蜘蛛。', '摔落、溺水、岩浆、仙人掌都会造成伤害。', '按 Esc → 进度 查看你的成就目标。'] },
   { title: '常用配方', lines: ['工作台|4 木板 (2x2)', '木棍|2 木板竖放', '镐|上排 3 材料 + 中间竖放 2 木棍', '斧 / 锹 / 剑 / 锄|同原版摆法', '熔炉|8 圆石围一圈', '箱子|8 木板围一圈', '火把|煤炭/木炭 在 木棍 上方', '面包|3 小麦横排', 'TNT|火药与沙子交错 (5 火药 + 4 沙子)', '床|3 羊毛 + 3 木板，夜晚右键睡觉跳过黑夜', '弓 / 箭|木棍+线 / 燧石+木棍+羽毛', '桶|3 铁锭 V 形；可装水和熔岩', '盔甲|皮革/铁/钻石，同原版摆法', '其他: 楼梯、台阶、门、梯子、书架、砖块…'] },

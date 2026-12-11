@@ -131,11 +131,20 @@ class UI {
     if (!stack) return;
     const r = this.game.renderer, S = r.iconSize, cols = r.iconCols, c = this.ctx;
     const id = stack.id;
-    c.imageSmoothingEnabled = !!(ITEMS[id] && ITEMS[id].block && !ITEMS[id].flat && BLOCKS[id] && BLOCKS[id].shape !== SH_CROSS);
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(r.iconAtlas, (id % cols) * S, Math.floor(id / cols) * S, S, S, x, y, 16, 16);
-    c.imageSmoothingEnabled = false;
     const def = ITEMS[id];
+    const blk = BLOCKS[id];
+    if (r.iconAtlas) {
+      c.imageSmoothingEnabled = !!(def && def.block && !def.flat && blk && blk.shape !== SH_CROSS);
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(r.iconAtlas, (id % cols) * S, Math.floor(id / cols) * S, S, S, x, y, 16, 16);
+      c.imageSmoothingEnabled = false;
+    } else if (blk && blk.tex) {
+      // 图标图集没生成成功（个别浏览器离屏渲染失败）时，直接在 UI 上画等轴图标
+      r.drawIsoBlockIcon(c, blk, x, y, 16);
+    } else if (def && def.tex != null && r.stripCanvas) {
+      c.imageSmoothingEnabled = false;
+      c.drawImage(r.layerCanvas(def.tex | 0), 0, 0, 16, 16, x, y, 16, 16);
+    }
     if (def && def.durability && stack.dmg > 0) {
       const f = 1 - stack.dmg / def.durability;
       c.fillStyle = '#000'; c.fillRect(x + 2, y + 13, 13, 2);
@@ -372,9 +381,11 @@ class UI {
   }
   drawOverlays() {
     const g = this.game, p = g.player, c = this.ctx, W = this.w, H = this.h;
-    // 暗角：中心轻微压暗、四周更暗，让画面整体沉一点（不再是贴图 multiply 的怪效果）
-    c.fillStyle = this.vignetteGradient(c, W, H);
-    c.fillRect(0, 0, W, H);
+    // 暗角：光影关闭时才在 2D 层画；光影开启时由后处理统一处理，避免叠两层太暗
+    if (g.lightLevel() === 0) {
+      c.fillStyle = this.vignetteGradient(c, W, H);
+      c.fillRect(0, 0, W, H);
+    }
     if (g.headInWater) {
       c.globalAlpha = 0.25; c.imageSmoothingEnabled = true;
       const ox = (p.yaw * 64) % 64, oy = (p.pitch * 64) % 64;
@@ -746,7 +757,6 @@ class ChestScreen extends ContainerScreen {
     Font.draw(c, this.title, this.x + 8, this.y + 6, '#404040', false);
     Font.draw(c, '物品栏', this.x + 8, this.y + 74, '#404040', false);
   }
-  changed() { this.game.markBlockEntity(this.be); }
   close() { this.game.markBlockEntity(this.be); this.game.releaseBE(this.be); Sound.door(this.be.pos, false); }
 }
 
@@ -784,7 +794,6 @@ class FurnaceScreen extends ContainerScreen {
     }
     Font.draw(c, '物品栏', this.x + 8, this.y + 73, '#404040', false);
   }
-  changed() { this.game.markBlockEntity(this.be); }
   close() { this.game.markBlockEntity(this.be); this.game.releaseBE(this.be); }
 }
 
